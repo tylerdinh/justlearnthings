@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	VIDEO_STEPS, chaptersFrom, cloneVoiceId, deletedVoiceMessage, shortRewriteTarget, inParallel, renderSlots, scriptWords, videoSummary, wordTarget,
+	VIDEO_STEPS, chaptersFrom, cloneVoiceId, deletedVoiceMessage, earlierVideos, shortRewriteTarget, inParallel, renderSlots, scriptWords, videoSummary, wordTarget,
 	type VideoRecord, type VideoScene, type VideoScript, type VideoSettings, type VideoStep, type VideoSummary,
 } from "../core/videos.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
@@ -289,9 +289,11 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 				update(id, (r) => ({ ...r, status: "writing" }));
 				const feedback = pendingFeedback.get(id);
 				pendingFeedback.delete(id);
+				// The learner's other videos, so this one takes a different route and example.
+				const earlier = earlierVideos(record, listVideos());
 				const write = async (fb: string | undefined, previous: VideoScript | undefined) => keepEdits(await writeScript({
 					settings: record.settings, sources: readSources(id) ?? { text: [], claims: [], assets: [] }, target: wordTarget(record.settings),
-					...(fb ? { feedback: fb } : {}), ...(previous ? { previous } : {}),
+					...(fb ? { feedback: fb } : {}), ...(previous ? { previous } : {}), earlier,
 					runPython: runPython(projectPaths(id, "video")), engine: main(), signal: ctx.signal, onStep: usageInto(id, "writer"),
 				}), previous);
 				let next = await write(feedback, record.script);
@@ -363,6 +365,7 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 				const renderOne = (name: string) => renderScene(name, paths, record.settings, { signal: ctx.signal, onChild: ctx.onChild, own: true });
 				const failed = new Map<string, unknown>();
 				progress();
+				seedRenderCaches(paths, scenes.map((sc) => sc.name));
 				await inParallel(scenes, renderSlots(os.availableParallelism(), os.totalmem()), async (sc) => {
 					try {
 						await renderOne(sc.name);
@@ -432,6 +435,19 @@ async function holdLock(ctx: RunCtx, step: VideoStep) {
 	update(ctx.id, (r) => ({ ...r, status: "queued", step, progress: PROGRESS.queued }));
 	await acquireLock(ctx.id, ctx.signal);
 	update(ctx.id, (r) => ({ ...r, status: "making" }));
+}
+
+// The layout check already compiled every formula and text into media/: each scene's own Manim folder starts
+// from a copy, so its render doesn't run LaTeX again. No links, because the copy runs outside the sandbox.
+function seedRenderCaches(paths: ProjectPaths, scenes: string[]): void {
+	assertPlainTree(paths.intermediate);
+	const media = path.join(paths.intermediate, "media");
+	for (const name of scenes) for (const cache of ["Tex", "texts"]) {
+		const from = path.join(media, cache);
+		const to = path.join(media, "scenes", name, cache);
+		if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+		fs.cpSync(from, to, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+	}
 }
 
 function readDurations(paths: ProjectPaths): unknown {

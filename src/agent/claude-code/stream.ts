@@ -1,5 +1,5 @@
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -10,6 +10,7 @@ import {
 	type Api,
 	type AssistantMessage,
 	type AssistantMessageEventStream,
+	type CacheRetention,
 	type Message,
 	type Model,
 	type SimpleStreamOptions,
@@ -22,13 +23,14 @@ import {
 } from "@earendil-works/pi-ai";
 import { getCurrentTools } from "@earendil-works/pi-ai/utils/transcript";
 import type { AnthropicEffort } from "@earendil-works/pi-ai/api/anthropic-messages";
-import { parseStreamingJson, parseToolCallArguments } from "@earendil-works/pi-ai/utils/json-parse";
+import { parseToolCallArguments } from "@earendil-works/pi-ai/utils/json-parse";
+import { ToolCallArgumentsStream } from "@earendil-works/pi-ai/utils/streaming-json";
 
 import { externalCliEnv } from "../../core/auth-env.ts";
 import { SEND_TO_USER_TOOL, type LhMessage } from "../../core/native-messages.ts";
 import { offerWorkerContinuation } from "../worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
-import { parseCliLine, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
+import { parseCliEvent, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
 import { ClaudeCodeError } from "./constants.ts";
 import { ContextWindowProbe } from "./context-window.ts";
 import { addLiveProcess, getLiveProcess, removeLiveProcess, type LiveProcess } from "./live-processes.ts";
@@ -152,6 +154,8 @@ class ClaudeTurn {
 	// Display-only text previews of streaming `send_to_user` arguments, keyed by CLI block index.
 	// They are never tool calls, and are removed before any call is admitted or the turn ends.
 	private readonly previews = new Map<number, { type: "text"; text: string }>();
+	// Only previews read partial arguments: reparsing all of a call's text per delta was quadratic.
+	private readonly previewArguments = new Map<number, ToolCallArgumentsStream>();
 	/** Where the current CLI message began, so an abandoned attempt can be rolled back. */
 	private messageStart: { content: number; intents: number; stopReason: StopReason } = { content: 0, intents: 0, stopReason: "pending" };
 	/** The current message called a harness tool by its bare name; the CLI rejects that call itself. */
@@ -216,10 +220,9 @@ class ClaudeTurn {
 				const { block } = found;
 				if (block.type !== "toolCall") return;
 
-				const partialJson = (this.partialJson.get(event.index) ?? "") + event.partialJson;
-				this.partialJson.set(event.index, partialJson);
-				block.arguments = parseStreamingJson(partialJson);
-				this.updatePreview(event.index, block.arguments);
+				this.partialJson.set(event.index, (this.partialJson.get(event.index) ?? "") + event.partialJson);
+				const previewArguments = this.previewArguments.get(event.index);
+				if (previewArguments) this.updatePreview(event.index, previewArguments.append(event.partialJson));
 				return;
 			}
 
@@ -302,6 +305,7 @@ class ClaudeTurn {
 		this.partialJson.clear();
 		this.toolBlocks.clear();
 		this.previews.clear(); // their blocks went with the content splice
+		this.previewArguments.clear();
 		this.awaitingRetry = true;
 	}
 
@@ -342,6 +346,7 @@ class ClaudeTurn {
 				if (toolNameFromMcp(block.name) === SEND_TO_USER_TOOL) {
 					const preview = { type: "text" as const, text: "" };
 					this.previews.set(index, preview);
+					this.previewArguments.set(index, new ToolCallArgumentsStream());
 					this.output.content.push(preview);
 					this.stream.push({ type: "text_start", contentIndex, partial: this.output });
 				}
@@ -367,6 +372,7 @@ class ClaudeTurn {
 			if (at >= 0) this.output.content.splice(at, 1);
 		}
 		this.previews.clear();
+		this.previewArguments.clear();
 	}
 
 	private getBlock(index: number): { contentIndex: number; block: AssistantMessage["content"][number] } | null {
@@ -398,6 +404,7 @@ class ClaudeTurn {
 			case "toolCall": {
 				Object.assign(block, parseToolCallArguments(this.partialJson.get(index) ?? ""));
 				this.partialJson.delete(index);
+				this.previewArguments.delete(index);
 				this.toolBlocks.delete(index);
 				this.intents.push(block);
 				const preview = this.previews.get(index);
@@ -452,28 +459,39 @@ class ClaudeTurn {
 
 type TurnFiles = { cwd: string; privateDir: string; systemPromptFile: string; mcpConfigFile: string };
 
-async function createTurnFiles(systemPrompt: string, mcpConfig: string): Promise<TurnFiles> {
-	const cwd = await mkdtemp(join(tmpdir(), "claude-code-cwd-"));
-	let privateDir: string | undefined;
+// The CLI writes its working directory into every prompt (and keys a ~/.claude/projects folder on
+// it), so all children share one empty directory instead of each getting a new random path.
+let sharedCwd: Promise<string> | undefined;
+
+async function getSharedCwd(): Promise<string> {
+	sharedCwd ??= mkdtemp(join(tmpdir(), "claude-code-cwd-"));
 	try {
-		privateDir = await mkdtemp(join(tmpdir(), "claude-code-private-"));
+		const cwd = await sharedCwd;
+		await mkdir(cwd, { recursive: true, mode: 0o700 }); // a temp cleaner may have removed it
+		return cwd;
+	} catch (error) {
+		sharedCwd = undefined;
+		throw error;
+	}
+}
+
+async function createTurnFiles(systemPrompt: string, mcpConfig: string): Promise<TurnFiles> {
+	const cwd = await getSharedCwd();
+	const privateDir = await mkdtemp(join(tmpdir(), "claude-code-private-"));
+	try {
 		const systemPromptFile = join(privateDir, "system-prompt.md");
 		const mcpConfigFile = join(privateDir, "mcp.json");
 		await writeFile(systemPromptFile, systemPrompt, { mode: PRIVATE_FILE_MODE });
 		await writeFile(mcpConfigFile, mcpConfig, { mode: PRIVATE_FILE_MODE });
 		return { cwd, privateDir, systemPromptFile, mcpConfigFile };
 	} catch (error) {
-		await Promise.all([rm(cwd, { recursive: true, force: true }), ...(privateDir ? [rm(privateDir, { recursive: true, force: true })] : [])]);
+		await rm(privateDir, { recursive: true, force: true });
 		throw error;
 	}
 }
 
 async function removeTurnResources(bridge: ToolBridge, files: TurnFiles): Promise<void> {
-	await Promise.all([
-		bridge.close(),
-		rm(files.cwd, { recursive: true, force: true }),
-		rm(files.privateDir, { recursive: true, force: true }),
-	]);
+	await Promise.all([bridge.close(), rm(files.privateDir, { recursive: true, force: true })]);
 }
 
 class ClaudeProcess implements LiveProcess {
@@ -660,8 +678,9 @@ class ClaudeProcess implements LiveProcess {
 
 	private handleLine(line: string): void {
 		if (this.stopping || !line.trim()) return;
-		if (this.contextProbe?.handle(JSON.parse(line))) return;
-		const event = parseCliLine(line);
+		const value: unknown = JSON.parse(line);
+		if (this.contextProbe?.handle(value)) return;
+		const event = parseCliEvent(value);
 		if (!event) return;
 		if (event.type === "toolResults") {
 			if (event.ids.some((id) => this.sourceCalls.some((call) => call.id === id))) {
@@ -732,7 +751,14 @@ function continueLiveProcess(turn: ClaudeTurn, owner: symbol, sessionId: string 
 	return true;
 }
 
-function toClaudeEnv(): NodeJS.ProcessEnv {
+// Unset keeps the CLI's own TTL: 1 hour on a Claude subscription, 5 minutes on an API key.
+const CACHE_RETENTION_ENV: Record<CacheRetention, Record<string, string>> = {
+	none: { DISABLE_PROMPT_CACHING: "1" },
+	short: { CLAUDE_CODE_PROMPT_CACHE_TTL: "5m" },
+	long: { CLAUDE_CODE_PROMPT_CACHE_TTL: "1h" },
+};
+
+function toClaudeEnv(retention: CacheRetention | undefined): NodeJS.ProcessEnv {
 	// Preserve native CLI auth/routing, including launch-environment credentials.
 	// Claude Code chooses the account and billing method, not LearnHarness.
 	// Loading user settings also loads ~/.claude/CLAUDE.md and memory files;
@@ -742,6 +768,7 @@ function toClaudeEnv(): NodeJS.ProcessEnv {
 		MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
 		CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
 		CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+		...(retention ? CACHE_RETENTION_ENV[retention] : {}),
 	};
 }
 
@@ -807,7 +834,7 @@ export function createClaudeCodeStreamFunction(runClaude: RunClaude): StreamFunc
 		const stream = createAssistantMessageEventStream();
 		const turn = new ClaudeTurn(stream, model, new Set(getCurrentTools(context.messages).map((tool) => tool.name)));
 
-		const env = toClaudeEnv();
+		const env = toClaudeEnv(options?.cacheRetention);
 		// An existing child must not retain stale authentication/routing after env changes.
 		const configuration = { request: configurationForReuse(model, context, toEffort(options?.reasoning)), env };
 		if (continueLiveProcess(turn, owner, options?.sessionId, configuration, context.messages, options?.signal)) return stream;
