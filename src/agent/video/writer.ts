@@ -6,8 +6,8 @@ import { runSubmitAgent } from "../subagents/submit-agent.ts";
 import { toToolResult } from "../tool-execute.ts";
 import { promptFor } from "./prompt-files.ts";
 import {
-	LEGEND_COLORS, SCENE_PARTS, SHORT_MAX_WORDS, allocationText, slugify, validateScript,
-	type GatheredSources, type LegendColor, type ScenePart, type VideoKind, type VideoScript, type VideoSegment, type VideoSettings,
+	APPROACH_IDS, LEGEND_COLORS, SCENE_PARTS, SHORT_MAX_WORDS, VIDEO_APPROACHES, allocationText, scriptWords, segmentWords, slugify, validateScript,
+	type EarlierVideo, type GatheredSources, type LegendColor, type ScenePart, type VideoApproach, type VideoKind, type VideoScript, type VideoSegment, type VideoSettings,
 } from "../../core/videos.ts";
 
 export function writerSystem(kind: VideoKind): string {
@@ -29,24 +29,58 @@ export interface WriterInput {
 	previous?: VideoScript;
 	/** Measured after narration, when the audio ran long or short. */
 	measuredWpm?: number;
+	/** The learner's other videos, newest first, so this one takes a different route. */
+	earlier?: readonly EarlierVideo[];
+}
+
+/** The learner's earlier videos, and how this one should differ from them. */
+export function earlierText(earlier: readonly EarlierVideo[]): string {
+	const lines = earlier.map((e) => [
+		`- [${e.kind}, approach: ${e.approach ? `${e.approach} (${VIDEO_APPROACHES[e.approach]})` : "not recorded"}] "${e.title}"${e.sameTopic ? "  ← SAME TOPIC" : ""}`,
+		`  opened: "${e.opening}"`,
+		`  ended: "${e.ending}"`,
+		...(e.example ? [`  built on: ${e.example}`] : []),
+	].join("\n"));
+	const recent = earlier.slice(0, 2).map((e) => e.approach).filter((a): a is VideoApproach => !!a);
+	return [
+		"THE LEARNER'S EARLIER VIDEOS (newest first). This one must feel new to someone who watched them:",
+		...lines,
+		[
+			recent.length ? `- Take a different approach from ${[...new Set(recent)].join(" and ")}, the most recent videos' approach, unless no other approach fits this idea well.` : "- Pick the approach that fits this idea best, preferring one these videos didn't use.",
+			...(earlier.some((e) => e.sameTopic) ? ["- A SAME TOPIC video already covers this material, so never remake it. Make this one add something: another idea from the material that fits this length, or the same idea by a different route on a different example (a different instance, different numbers). Choose whichever teaches better. Never pick a harder idea just to be different: a viewer who follows every sentence of a familiar idea learns more than one lost in a new one."] : []),
+			"- Never reuse their titles, opening or closing sentences, or their closing formula (if they ended on \"That's called X\", end another way).",
+		].join("\n"),
+	].join("\n");
+}
+
+/** As submit_script counts them: a model can't count its own words reliably. */
+function wordCounts(script: Pick<VideoScript, "scenes">): string {
+	const segments = script.scenes.flatMap((sc) => sc.segments.map((sg) => `${sg.key} ${segmentWords(sg.text)} (at most ${Math.max(...sg.text.split(/\{[^{}]*\}/).map(segmentWords))} between cues)`));
+	return `Word counts: ${segments.join(", ")}; ${scriptWords(script)} in all.`;
 }
 
 export function writerPrompt(i: WriterInput): string {
 	const s = i.settings;
 	const parts: string[] = [];
 	if (s.kind === "short") {
-		parts.push(`Write a vertical short: under a minute, about ${i.target} words and never more than ${SHORT_MAX_WORDS}. One idea: first write the one takeaway sentence, then build only that. Its math shown on screen, told through a real-world application only when that makes it clearer.${s.concept ? ` Build it on this concept: ${s.concept}.` : " Pick the single most relevant concept and name it in the title."}`);
+		parts.push(`Write a vertical short: under a minute, about ${i.target} words and never more than ${SHORT_MAX_WORDS}. One idea: first write the one takeaway sentence, then pick the approach that fits it and build only that. Its math shown on screen, told through a real-world application only when that makes it clearer.${s.concept ? ` Build it on this concept: ${s.concept}.` : " Pick the single most relevant concept and name it in the title."}`);
 	} else {
-		parts.push(`Write a full landscape explainer of about ${s.minutes} minutes: ${i.target} words in all (within 15 %).`);
+		parts.push(`Write a full landscape explainer of about ${s.minutes} minutes: ${i.target} words in all (within 15 %). Pick the approach that fits its idea.`);
 		parts.push(`Time split: ~${s.minutes} min: ${allocationText(s.minutes)}.`);
 		parts.push("Captions will be burned in, so the picture must leave the bottom band free; mention nothing about captions.");
 	}
 	parts.push(`THE CLAIMS (from the learner's knowledge graph)\n${i.sources.claims.length ? i.sources.claims.map((c) => `[${c.id}] ${c.name}: ${c.statement}`).join("\n") : "(none: leave claims empty)"}`);
 	for (const t of i.sources.text) parts.push(`--- ${t.name} ---\n${t.body}`);
+	if (!i.sources.text.length && !i.sources.claims.length) parts.push("NO SOURCES: the learner named only the concept, with no lesson or notes to check against. Teach it from well-established textbook material: say only what you are sure is true, leave out exact figures, dates, names and attributions you can't check, and build the example on numbers run_python can verify.");
 	if (i.sources.assets.length) parts.push(`Slide pictures and renders from the sources are in: ${i.sources.assets.join(", ")} (the animation can show them, attributed).`);
+	if (i.earlier?.length && !i.previous) parts.push(earlierText(i.earlier));
 	if (i.previous) {
-		const kept = i.previous.scenes.flatMap((sc) => sc.segments.filter((sg) => sg.edited).map((sg) => sg.key));
-		parts.push(`THE CURRENT SCRIPT (revise it; keep scene names and segment keys where the content stays):\n${JSON.stringify({ title: i.previous.title, ...(i.previous.legend ? { legend: i.previous.legend } : {}), scenes: i.previous.scenes }, null, 1)}`);
+		const p = i.previous;
+		const kept = p.scenes.flatMap((sc) => sc.segments.filter((sg) => sg.edited).map((sg) => sg.key));
+		const pronunciations = p.pronunciations?.map((x) => ({ word: x.word, sounds_like: x.sayLike }));
+		parts.push(`THE CURRENT SCRIPT (revise it; keep scene names and segment keys where the content stays${p.approach ? ", and keep its approach unless the changes asked for need another" : ""}):\n${JSON.stringify({ title: p.title, ...(p.approach ? { approach: p.approach } : {}), ...(p.legend ? { legend: p.legend } : {}), scenes: p.scenes, check: p.check, claims: p.claims, ...(pronunciations?.length ? { pronunciations } : {}) })}`);
+		// Without its check, a rewrite reruns the Python only to get the same output back.
+		parts.push(`${wordCounts(p)} Its check is the Python output its numbers came from: submit it as it is while those numbers stay, and run run_python for any new or changed number.`);
 		if (kept.length) parts.push(`The learner edited these segments; keep them word for word: ${kept.join(", ")}.`);
 	}
 	if (i.feedback) parts.push(`THE LEARNER ASKS FOR THESE CHANGES\n${i.feedback}`);
@@ -77,6 +111,7 @@ const segmentSchema = Type.Object({
 });
 const schema = Type.Object({
 	title: Type.String(),
+	approach: Type.Union(APPROACH_IDS.map((a) => Type.Literal(a)), { description: "The route this video takes to its idea (see \"Approach\"): the one that fits this idea best." }),
 	legend: Type.Array(Type.Object({
 		name: Type.String({ description: "The symbol or concept, as it appears on screen: t, the error" }),
 		color: Type.Union(LEGEND_COLORS.map((c) => Type.Literal(c))),
@@ -93,11 +128,11 @@ const schema = Type.Object({
 	claims: Type.Array(Type.String(), { description: "Ids from THE CLAIMS that the video teaches." }),
 	pronunciations: Type.Optional(Type.Array(Type.Object({
 		word: Type.String({ description: "The word exactly as written in the narration." }),
-		sounds_like: Type.String({ description: "How it sounds, as plain English syllables: \"nah kah moo rah\", \"lip shits\"." }),
-	}), { description: "Names and terms a text-to-speech voice is likely to misread." })),
+		sounds_like: Type.String({ description: "How it sounds, as plain English syllables in lowercase with the stressed one in capitals: \"nah kah MOO rah\", \"LIP shits\"." }),
+	}), { description: "Names and terms a text-to-speech voice is likely to misread; never ordinary words or well-known names." })),
 });
 export type Raw = {
-	title: string; check: string; claims: string[]; pronunciations?: { word: string; sounds_like: string }[];
+	title: string; approach?: VideoApproach; check: string; claims: string[]; pronunciations?: { word: string; sounds_like: string }[];
 	legend: { name: string; color: LegendColor; meaning: string }[];
 	scenes: { name: string; title: string; part: ScenePart; visual: string; segments: { key: string; text: string; beats: { cue: string; show: string }[] }[] }[];
 };
@@ -117,6 +152,7 @@ export const toScript = (raw: Raw, previous?: VideoScript): VideoScript => {
 	return keepEdits({
 		title: raw.title.trim(),
 		slug: previous?.slug ?? slugify(raw.title),
+		...(raw.approach ? { approach: raw.approach } : previous?.approach ? { approach: previous.approach } : {}),
 		legend: raw.legend.map((e) => ({ name: e.name.trim(), color: e.color, meaning: e.meaning.trim() })),
 		check: raw.check.trim(),
 		claims: [...new Set(raw.claims)],
@@ -145,7 +181,12 @@ export async function writeScript(o: WriterInput & {
 		toolDescription: "Submit the whole script: title, colour legend, scenes with their visual and segments (narration and beats), the Python check and the claims covered.",
 		parameters: schema,
 		fill: (r: Raw) => r,
-		validate: (r) => validateScript(toScript(r, o.previous), o.settings, known),
+		// All the counts at once, so one resubmit can fix every segment rather than one per bounce.
+		validate: (r) => {
+			const script = toScript(r, o.previous);
+			const problem = validateScript(script, o.settings, known);
+			return problem && `${problem}\n${wordCounts(script)}`;
+		},
 		systemPrompt: writerSystem(o.settings.kind),
 		prompt: writerPrompt(o),
 		engine: o.engine,

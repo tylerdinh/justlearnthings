@@ -86,6 +86,24 @@ export interface VideoSettings {
 export type ScenePart = "question" | "build" | "example" | "wrap";
 export const SCENE_PARTS: readonly ScenePart[] = ["question", "build", "example", "wrap"];
 
+/**
+ * The route a video takes to its idea, picked by the writer to fit the idea (writer.md, "Approach").
+ * Different routes to the same standard keep a learner's videos from all sounding alike.
+ */
+export const VIDEO_APPROACHES = {
+	puzzle: "Puzzle first",
+	myth: "Myth first",
+	contrast: "Side by side",
+	chain: "Chain of causes",
+	invent: "Invent it",
+	limit: "Push to the limit",
+	result: "Result first",
+	case: "One case, then the rule",
+} as const;
+export type VideoApproach = keyof typeof VIDEO_APPROACHES;
+export const APPROACH_IDS = Object.keys(VIDEO_APPROACHES) as VideoApproach[];
+export const isApproach = (v: unknown): v is VideoApproach => typeof v === "string" && Object.hasOwn(VIDEO_APPROACHES, v);
+
 // YELLOW is left out: it is reserved for "look here" highlights.
 export const LEGEND_COLORS = ["BLUE", "TEAL", "GREEN", "RED", "PINK", "ORANGE", "PURPLE"] as const;
 export type LegendColor = (typeof LEGEND_COLORS)[number];
@@ -128,6 +146,8 @@ export interface VideoScene {
 export interface VideoScript {
 	title: string;
 	slug: string;
+	/** Absent on scripts written before approaches existed. */
+	approach?: VideoApproach;
 	legend?: LegendEntry[];
 	scenes: VideoScene[];
 	/** The Python check's output for the worked example's numbers. */
@@ -235,6 +255,69 @@ export function scriptWords(script: Pick<VideoScript, "scenes">): number {
 	return script.scenes.reduce((n, sc) => n + sc.segments.reduce((m, sg) => m + segmentWords(sg.text), 0), 0);
 }
 
+/** The narration as spoken, sentence by sentence in play order, each with its segment: cues removed. */
+export function narrationSentences(script: Pick<VideoScript, "scenes">): { key: string; text: string; edited: boolean }[] {
+	return script.scenes.flatMap((sc) => sc.segments.flatMap((sg) => sg.text
+		.replace(CUE, " ")
+		.replace(/\s+/g, " ")
+		.split(/(?<=[.?!])\s+(?=["'“‘(]?[A-Z0-9])/)
+		.map((t) => t.trim())
+		.filter(Boolean)
+		.map((text) => ({ key: sg.key, text, edited: !!sg.edited }))));
+}
+
+/** What a writer needs to know about one of the learner's earlier videos so the new one doesn't repeat it. */
+export interface EarlierVideo {
+	kind: VideoKind;
+	title: string;
+	approach?: VideoApproach;
+	/** The same concept, or the same material with no narrower concept named. */
+	sameTopic: boolean;
+	opening: string;
+	ending: string;
+	/** The first scene's core visual: the example it was built on. */
+	example: string;
+}
+
+const EARLIER_RECENT = 6;
+const EARLIER_MAX = 10;
+const conceptKey = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const sourceKeys = (s: VideoSettings) => s.sources.flatMap((x) => [
+	...(x.file ? [`file:${x.file.name.toLowerCase()}`] : []),
+	...(x.chatId ? [`chat:${x.chatId}`] : []),
+	...(x.claimIds ?? []).map((c) => `claim:${c}`),
+]);
+
+/**
+ * The learner's other scripted videos, newest first: the most recent few plus every one on the same topic.
+ * The video a short was cut from is left out: a short made from a video is meant to match it.
+ */
+export function earlierVideos(current: Pick<VideoRecord, "id" | "parent" | "settings">, all: readonly VideoRecord[]): EarlierVideo[] {
+	const concept = conceptKey(current.settings.concept);
+	const sources = new Set(sourceKeys(current.settings));
+	const sameTopic = (r: VideoRecord) => {
+		const other = conceptKey(r.settings.concept);
+		if (concept && other) return concept === other;
+		return sourceKeys(r.settings).some((k) => sources.has(k));
+	};
+	const others = all
+		.filter((r) => r.id !== current.id && r.id !== current.parent && r.script && r.script.scenes.length > 0)
+		.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+	const picked = others.filter((r, i) => i < EARLIER_RECENT || sameTopic(r)).slice(0, EARLIER_MAX);
+	return picked.map((r) => {
+		const said = narrationSentences(r.script!);
+		return {
+			kind: r.kind,
+			title: r.script!.title,
+			...(isApproach(r.script!.approach) ? { approach: r.script!.approach } : {}),
+			sameTopic: sameTopic(r),
+			opening: said[0]?.text ?? "",
+			ending: said.at(-1)?.text ?? "",
+			example: r.script!.scenes[0]!.visual ?? "",
+		};
+	});
+}
+
 /** `_voice` is unused; every voice runs at NARRATION_WPM. */
 export function estimateSeconds(words: number, _voice: VideoVoice): number {
 	return Math.round((words / NARRATION_WPM) * 60);
@@ -308,64 +391,63 @@ function checkBeats(sg: VideoSegment, cues: readonly string[], short: boolean): 
 }
 
 /** Null when the script fits. */
+/** Every problem at once, one per line, so a single resubmit can fix them all. */
 export function validateScript(script: VideoScript, s: VideoSettings, knownClaims: ReadonlySet<string>): string | null {
-	if (!script.title.trim()) return "Give the video a title.";
 	if (script.scenes.length === 0) return "Write at least one scene.";
+	const problems: string[] = [];
+	const add = (p: string | null | false | undefined) => { if (p) problems.push(p); };
+	if (!script.title.trim()) add("Give the video a title.");
+	if (script.approach !== undefined && !isApproach(script.approach)) add(`approach "${script.approach}" must be one of ${APPROACH_IDS.join(", ")}.`);
 	const short = s.kind === "short";
-	if (!short) {
-		const parts = checkParts(script.scenes);
-		if (parts) return parts;
-	}
-	const legend = checkLegend(script.legend);
-	if (legend) return legend;
+	if (!short) add(checkParts(script.scenes));
+	add(checkLegend(script.legend));
 	const keys = new Set<string>();
 	const names = new Set<string>();
 	for (const sc of script.scenes) {
-		if (!SCENE_NAME.test(sc.name)) return `Scene name "${sc.name}" must look like Scene1_Name (a Python class name).`;
-		if (names.has(sc.name)) return `Scene name ${sc.name} is used twice.`;
+		if (!SCENE_NAME.test(sc.name)) add(`Scene name "${sc.name}" must look like Scene1_Name (a Python class name).`);
+		if (names.has(sc.name)) add(`Scene name ${sc.name} is used twice.`);
 		names.add(sc.name);
-		if (!sc.visual?.trim()) return `${sc.name} has no visual; name the core visual this scene builds and keeps.`;
+		if (!sc.visual?.trim()) add(`${sc.name} has no visual; name the core visual this scene builds and keeps.`);
 		if (!short) {
 			const [lo, hi] = sc.part === "question" || sc.part === "wrap" ? [1, 3] : [3, 5];
-			if (sc.segments.length < lo || sc.segments.length > hi) return `${sc.name} has ${sc.segments.length} segments; ${sc.part} scenes use ${lo}–${hi}.`;
+			if (sc.segments.length < lo || sc.segments.length > hi) add(`${sc.name} has ${sc.segments.length} segments; ${sc.part} scenes use ${lo}–${hi}.`);
 		}
 		let pauses = 0;
 		let pauseIn: string | null = null;
 		for (const sg of sc.segments) {
-			if (keys.has(sg.key)) return `Segment key ${sg.key} is used twice.`;
+			if (keys.has(sg.key)) add(`Segment key ${sg.key} is used twice.`);
 			keys.add(sg.key);
 			const cues = segmentCues(sg.text);
 			const bad = cues.find((c) => !/^[A-Z0-9_]+$/.test(c));
-			if (bad !== undefined) return `${sg.key}: cue {${bad}} must be capital letters, digits and underscores.`;
+			if (bad !== undefined) add(`${sg.key}: cue {${bad}} must be capital letters, digits and underscores.`);
 			const dup = cues.find((c, i) => cues.indexOf(c) !== i);
-			if (dup) return `${sg.key}: cue ${dup} appears twice; each cue name is used once per segment.`;
+			if (dup) add(`${sg.key}: cue ${dup} appears twice; each cue name is used once per segment.`);
 			const hasPause = cues.includes(PAUSE_CUE);
 			if (hasPause) pauses++;
 			if (sg.edited) continue;
-			if (hasPause && short) return `${sg.key}: a short has no {${PAUSE_CUE}} and no prediction question; its steps lead straight into the answer. Remove the question, {${PAUSE_CUE}} and its beat.`;
+			if (hasPause && short) add(`${sg.key}: a short has no {${PAUSE_CUE}} and no prediction question; its steps lead straight into the answer. Remove the question, {${PAUSE_CUE}} and its beat.`);
 			const n = segmentWords(sg.text);
 			const [lo, hi] = short ? [20, 50] : [60, 100];
-			if (n < lo || n > hi) return `${sg.key} has ${n} words; ${short ? "short" : "full-video"} segments are ${lo}–${hi}.`;
-			if (hasPause) {
+			if (n < lo || n > hi) add(`${sg.key} has ${n} words; ${short ? "short" : "full-video"} segments are ${lo}–${hi}.`);
+			if (hasPause && !short) {
 				const at = sg.text.indexOf(`{${PAUSE_CUE}}`);
-				if (!sg.text.slice(0, at).trimEnd().endsWith("?")) return `${sg.key}: {${PAUSE_CUE}} must come right after a question mark ("…which way does it roll? {${PAUSE_CUE}}"); move it there or remove it.`;
+				if (!sg.text.slice(0, at).trimEnd().endsWith("?")) add(`${sg.key}: {${PAUSE_CUE}} must come right after a question mark ("…which way does it roll? {${PAUSE_CUE}}"); move it there or remove it.`);
 				pauseIn ??= sg.key;
 			}
-			const beats = checkBeats(sg, cues, short);
-			if (beats) return beats;
+			if (bad === undefined && !dup) add(checkBeats(sg, cues, short));
 		}
-		if (!short && pauses > 2 && pauseIn) return `${sc.name} has ${pauses} {${PAUSE_CUE}} cues; use at most two per scene (a prediction and a recall question): remove the one in ${pauseIn} (and its beat).`;
+		if (!short && pauses > 2 && pauseIn) add(`${sc.name} has ${pauses} {${PAUSE_CUE}} cues; use at most two per scene (a prediction and a recall question): remove the one in ${pauseIn} (and its beat).`);
 	}
-	const unknown = script.claims.find((c) => !knownClaims.has(c));
-	if (unknown) return `unknown claim id ${unknown}; use only ids from the claim list.`;
+	const unknown = [...new Set(script.claims.filter((c) => !knownClaims.has(c)))];
+	if (unknown.length) add(`unknown claim id${unknown.length > 1 ? "s" : ""} ${unknown.join(", ")}; use only ids from the claim list.`);
 	const total = scriptWords(script);
 	if (short) {
-		if (total > SHORT_MAX_WORDS) return `The script has ${total} words; a short has at most ${SHORT_MAX_WORDS}.`;
-		return null;
+		if (total > SHORT_MAX_WORDS) add(`The script has ${total} words; a short has at most ${SHORT_MAX_WORDS}.`);
+	} else {
+		const target = wordTarget(s);
+		if (Math.abs(total - target) / target > 0.15) add(`The script has ${total} words; aim for ${target} (within 15 %).`);
 	}
-	const target = wordTarget(s);
-	if (Math.abs(total - target) / target > 0.15) return `The script has ${total} words; aim for ${target} (within 15 %).`;
-	return null;
+	return problems.length ? problems.join("\n") : null;
 }
 
 /** video_utils.tts.generate_and_save input, in script order. */
@@ -441,12 +523,16 @@ const nearestPreset = (m: unknown) => {
 	return LENGTH_PRESETS.reduce((best, p) => (Math.abs(p - n) < Math.abs(best - n) ? p : best), LENGTH_PRESETS[0] as number);
 };
 
+/** A video needs something to be made from: a source, or for a short, just its concept. */
+export const hasVideoMaterial = (s: Pick<VideoSettings, "kind" | "sources" | "concept">) => s.sources.length > 0 || (s.kind === "short" && s.concept.trim() !== "");
+
 export function parseVideoSettings(raw: unknown): { ok: true; settings: VideoSettings } | { ok: false; error: string } {
 	if (!raw || typeof raw !== "object") return { ok: false, error: "Send the video settings." };
 	const r = raw as Record<string, unknown>;
 	const kind: VideoKind = r.kind === "short" ? "short" : "full";
 	const sources = (Array.isArray(r.sources) ? r.sources : []).map(parseSource).filter((s): s is VideoSource => s !== null).slice(0, 12);
-	if (sources.length === 0) return { ok: false, error: "Add a lesson, some claims or notes to make it from." };
+	const concept = typeof r.concept === "string" ? r.concept.trim().slice(0, 300) : "";
+	if (!hasVideoMaterial({ kind, sources, concept })) return { ok: false, error: kind === "short" ? "Name the concept, or add a lesson, some claims or notes to make it from." : "Add a lesson, some claims or notes to make it from." };
 	const voice: VideoVoice = VIDEO_VOICES.includes(r.voice as KokoroVoice) || (typeof r.voice === "string" && cloneVoiceId(r.voice)) ? (r.voice as VideoVoice) : DEFAULT_VOICE;
 	return {
 		ok: true,
@@ -456,7 +542,7 @@ export function parseVideoSettings(raw: unknown): { ok: true; settings: VideoSet
 			minutes: kind === "short" ? 1 : nearestPreset(r.minutes),
 			voice,
 			review: r.review !== false,
-			concept: typeof r.concept === "string" ? r.concept.trim().slice(0, 300) : "",
+			concept,
 		},
 	};
 }
