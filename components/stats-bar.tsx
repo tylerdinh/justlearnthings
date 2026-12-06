@@ -32,6 +32,7 @@ export function StatsBar({
 	chatId,
 	leadingSlot,
 	onModelChange,
+	facts,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
@@ -42,6 +43,8 @@ export function StatsBar({
 	onModelChange?: (model: string | undefined) => void;
 	dictationSlot?: ReactNode;
 	leadingSlot?: ReactNode;
+	/** A video or practice page's own facts ("Made in 4:12", the model, the cost), shown instead of the model picker and session stats. */
+	facts?: (string | null | false | undefined)[];
 }) {
 	const [open, setOpen] = useState(false);
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
@@ -77,9 +80,10 @@ export function StatsBar({
 			{dictationSlot && (
 				<div className="ml-auto flex min-w-0 items-center justify-end">{dictationSlot}</div>
 			)}
+			{facts && <span data-testid="stats-facts" className="flex min-w-0 items-center gap-[18px]">{facts.filter(Boolean).map((f) => <span key={f as string} className="truncate tabular-nums">{f}</span>)}</span>}
 			{/* `turns` still folds the models actually billed, whatever the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} />
-			{(chatId || turns.length > 0) && (
+			{!facts && <ModelControl chatId={chatId} onModelChange={modelChanged} />}
+			{!facts && (chatId || turns.length > 0) && (
 			<div ref={barRef} className="relative">
 			<button
 				type="button"

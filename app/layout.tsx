@@ -14,7 +14,7 @@ const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--
 
 export const metadata: Metadata = {
 	title: "Just Learn Things",
-	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
+	description: "A teacher agent with a memory — lessons, practice sets, videos, and a knowledge graph of what you know.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

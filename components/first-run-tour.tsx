@@ -32,14 +32,14 @@ export function tourSteps(doc: Document = document): DriveStep[] {
 	const steps: DriveStep[] = [
 		{
 			element: pick('[data-testid="home-start"]'),
-			popover: { title: "Start here", description: "Type what you want to understand. <b>Learn</b> starts a lesson; <b>Practice</b> makes a quiz or exam on it.", side: "bottom", align: "start" },
+			popover: { title: "Start here", description: "Type what you want to understand. <b>Learn</b> starts a lesson; <b>Practice</b> makes a practice set on it.", side: "bottom", align: "start" },
 		},
 		{
 			element: sidebar,
-			popover: { title: "Your lessons and quizzes", description: `Everything you start lives in the sidebar. ${sidebar === doors ? "Hide" : "Open"} it with <kbd>${sidebarKey}</kbd>.`, side: "right", align: "start" },
+			popover: { title: "Your lessons and practice sets", description: `Everything you start lives in the sidebar. ${sidebar === doors ? "Hide" : "Open"} it with <kbd>${sidebarKey}</kbd>.`, side: "right", align: "start" },
 		},
 		{
-			popover: { title: `${palette} for anything`, description: "Start something, jump to a lesson or quiz, or open a setting, without leaving the keyboard." },
+			popover: { title: `${palette} for anything`, description: "Start something, jump to a lesson or practice set, or open a setting, without leaving the keyboard." },
 		},
 		{
 			element: pick('[data-testid="home-knowledge"]', '[data-testid="nav-graph"]'),

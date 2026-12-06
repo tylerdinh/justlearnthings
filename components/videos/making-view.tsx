@@ -1,44 +1,31 @@
 "use client";
 
-import { type VideoRecord } from "@/src/core";
-import { makingSteps } from "./video-view-model";
-import { fileUrl, videoActions, type VideoResponse } from "./video-api";
+import { ProgressScreen, StepList, spanMs, useNow } from "@/components/flow/step-list";
+import { DetailLabel } from "@/components/flow/list-detail";
+import { isLive, isWritingScript, makingSince, makingSteps, progressFacts, writingSince } from "./video-view-model";
+import { fileUrl, type VideoResponse } from "./video-api";
 
-export function MakingView({ data, onChange }: { data: VideoResponse; onChange: (next: { video: VideoRecord }) => void }) {
+/** Writing the script and making the video: the steps, a clock, and the layout-check frames as they're made. */
+export function MakingView({ data, error }: { data: VideoResponse; error: string | null }) {
 	const v = data.video;
-	const steps = makingSteps(v);
-	const stoppable = v.status === "making" || v.status === "queued" || v.status === "writing";
-	const resumable = v.status === "failed" || v.status === "stopped";
+	const live = isLive(v);
+	const now = useNow(live);
+	const writing = isWritingScript(v);
+	const since = writing ? { at: writingSince(v) ?? undefined, approved: false } : makingSince(v);
+	const elapsed = live && since.at ? spanMs({ startedAt: since.at }, now) : null;
 	return (
-		<div className="flex min-h-0 flex-1 justify-center overflow-auto px-8 py-8">
-			<div className="w-full max-w-[34rem]">
-				{v.status === "queued" && <p className="mb-4 font-ui text-sm text-jlt-mute">{v.progress}</p>}
-				<ol data-testid="making-steps">
-					{steps.map((s, i) => (
-						<li key={s.step}>
-							<div data-state={s.state} className={`flex items-baseline gap-3.5 border-b border-border py-2.5 font-ui text-sm ${s.state === "done" ? "text-jlt-strong" : s.state === "now" || s.state === "failed" ? "text-foreground" : "text-jlt-faint"}`}>
-								<span className="w-3.5 shrink-0 text-right font-mono text-[11.5px] text-jlt-faint">{i + 1}</span>
-								<span>{s.label}</span>
-								<span className={`ml-auto min-w-0 truncate text-right font-mono text-xs ${s.state === "now" || s.state === "failed" ? "text-foreground" : "text-jlt-mute"}`}>{s.note}</span>
-							</div>
-							{s.step === "layout" && data.frames.length > 0 && (
-								<div className="mt-2.5 mb-1 grid grid-cols-6 gap-1.5">
-									{data.frames.slice(0, 18).map((f) => (
-										// eslint-disable-next-line @next/next/no-img-element -- a local review frame
-										<img key={f} src={fileUrl(v.id, f)} alt={f.replace(/^review__|\.png$/g, "")} className="aspect-video w-full rounded-[2px] border border-border bg-[#0c0c0f] object-cover" />
-									))}
-								</div>
-							)}
-						</li>
+		<ProgressScreen title={writing ? "Writing the script" : "Making the video"} facts={progressFacts(v)} elapsedMs={elapsed} elapsedLabel={since.approved ? "since you approved" : "so far"}>
+			<StepList steps={makingSteps(v, now)} testid="making-steps" />
+			{error && <p role="alert" className="mt-4 font-ui text-xs text-error">{error}</p>}
+			{data.frames.length > 0 && <>
+				<DetailLabel>Latest layout-check frames</DetailLabel>
+				<div className="grid grid-cols-4 gap-1.5">
+					{data.frames.slice(-8).map((f) => (
+						// eslint-disable-next-line @next/next/no-img-element -- a local review frame
+						<img key={f} src={fileUrl(v.id, f)} alt={f.replace(/^review__|\.png$/g, "")} className="aspect-video w-full rounded-sm border border-border bg-[#0c0c0f] object-cover" />
 					))}
-				</ol>
-				<div className="mt-6 flex items-center gap-3">
-					{stoppable && <button type="button" onClick={() => void videoActions.stop(v.id).then(onChange)} className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground hover:bg-jlt-hover">Stop</button>}
-					{resumable && <button type="button" onClick={() => void videoActions.retry(v.id).then(onChange)} className="rounded-sm bg-foreground px-3.5 py-1.5 font-ui text-[13px] font-medium text-background hover:opacity-90">Try again</button>}
-					{v.status === "failed" && v.error && <p role="alert" className="min-w-0 font-ui text-xs text-jlt-mute">{v.error.message}</p>}
 				</div>
-				{stoppable && <p className="mt-4 font-ui text-xs text-jlt-faint">Your Mac stays usable; rendering runs on the CPU.</p>}
-			</div>
-		</div>
+			</>}
+		</ProgressScreen>
 	);
 }

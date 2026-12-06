@@ -10,14 +10,13 @@ export const MATH_TEXT_RULE =
 	"Inside math, use only standard amsmath/amssymb commands. Write a literal dollar sign as \\$.";
 
 export const WRITER_SYSTEM = [
-	"You write practice quizzes and exams for one learner who is studying hard material on their own.",
+	"You write practice sets for one learner who is studying hard material on their own.",
 	"Write problems a good university course would ask: they test understanding, not trivia; each is self-contained, unambiguous and solvable with what the learner was taught; the key is correct. Never give away the answer in the statement.",
-	"Quizzes are short checks of understanding. Exams mix difficulty and weight points by effort; the points MUST add up to the total asked for.",
 	"Multiple choice (mc): 4 options, exactly one right, wrong options drawn from real misconceptions. Select all that apply (multi): 4 or 5 options, at least one right. Give the right options as 0-based indices in answer_choices.",
 	"Short answer (short): one value, expression or sentence; put it in answer_text. Free response (free): derivations, proofs or explanations; answer_text says what a full-credit answer contains.",
 	"Every problem gets a worked solution as steps: one move per step, complete enough to grade a learner's work against it step by step.",
 	"claims: the ids of claims from THE CLAIMS that the problem tests (only ids from that list; omit when none apply).",
-	"title: 2 to 5 words naming the problem (\"Minibatch variance\"). The set's title names the subject, like \"Practice exam: Stochastic gradient descent\" or \"Quiz: Bayes' rule\".",
+	"title: 2 to 5 words naming the problem (\"Minibatch variance\"). The set's title names the subject only, like \"Stochastic gradient descent\" or \"Bayes' rule\".",
 	MATH_TEXT_RULE,
 	"Submit everything with one submit_practice call.",
 ].join("\n\n");
@@ -25,7 +24,7 @@ export const WRITER_SYSTEM = [
 const problemSchema = Type.Object({
 	type: Type.Union([Type.Literal("mc"), Type.Literal("multi"), Type.Literal("short"), Type.Literal("free")]),
 	title: Type.String({ description: "2 to 5 words." }),
-	points: Type.Number({ description: "Points for this problem (quizzes: 1)." }),
+	points: Type.Number({ description: "Points for this problem: always 1." }),
 	statement: Type.String({ description: "The problem, in math text." }),
 	choices: Type.Optional(Type.Array(Type.String(), { description: "mc and multi only: the options, in math text." })),
 	answer_choices: Type.Optional(Type.Array(Type.Number(), { description: "mc and multi only: 0-based indices of the right options." })),
@@ -50,7 +49,7 @@ export interface WriterInput {
 	claims: WriterClaim[];
 	/** Text of the notes, slides or readings (already capped). */
 	scope: WriterSource[];
-	/** Text of the past exam to copy the style of (already capped). */
+	/** Text of the past paper to copy the style of (already capped). */
 	style: WriterSource | null;
 	/** Set on the repair round: what went wrong typesetting the last attempt. */
 	repair?: { problems: PracticeProblem[]; title: string; error: string };
@@ -59,10 +58,8 @@ export interface WriterInput {
 export function writerPrompt(input: WriterInput): string {
 	const c = input.config;
 	const parts: string[] = [];
-	const kind = c.kind === "exam" ? "an exam" : "a quiz";
-	const ask = [`Write ${kind} with exactly ${c.problems} problems.`];
-	if (c.kind === "exam") ask.push(`Points must add up to ${c.totalPoints}.${c.timeLimitMin ? ` It should take about ${c.timeLimitMin} minutes.` : ""}`);
-	else ask.push("Each problem is worth 1 point.");
+	const ask = [`Write a practice set with exactly ${c.problems} problems.`, "Each problem is worth 1 point."];
+	if (c.timeLimitMin) ask.push(`It should take about ${c.timeLimitMin} minutes.`);
 	ask.push(`Use only these question types: ${c.types.map((t) => `${t} (${QUESTION_TYPE_LABEL[t]})`).join(", ")}. Use each of them at least once when there are enough problems.`);
 	parts.push(ask.join(" "));
 	if (c.topics.length) parts.push(`TOPICS\n${c.topics.map((t) => `- ${t.label}`).join("\n")}`);
@@ -107,13 +104,12 @@ export async function writePractice(opts: WriterInput & {
 	onStep?: (usage: Usage, model: string) => void;
 }): Promise<{ title: string; problems: PracticeProblem[] }> {
 	const known = new Set(opts.claims.map((c) => c.id));
-	const quiz = opts.config.kind === "quiz";
 	const submitted = await runSubmitAgent<Raw>({
 		role: "teacher",
 		toolName: "submit_practice",
 		toolDescription: "Submit the whole set: its title and every problem with its key and solution.",
 		parameters: schema,
-		fill: (raw: Raw) => ({ ...raw, problems: raw.problems.map((p) => (quiz ? { ...p, points: 1 } : p)) }),
+		fill: (raw: Raw) => ({ ...raw, problems: raw.problems.map((p) => ({ ...p, points: 1 })) }),
 		validate: (value) => (value.title.trim() ? validateProblems(toProblems(value), opts.config, known) : "Give the set a title."),
 		systemPrompt: WRITER_SYSTEM,
 		prompt: writerPrompt(opts),

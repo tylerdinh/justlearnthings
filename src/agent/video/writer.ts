@@ -67,7 +67,7 @@ export function writerPrompt(i: WriterInput): string {
 	if (s.kind === "short") {
 		parts.push(`Write a vertical short: under a minute, about ${i.target} words and never more than ${SHORT_MAX_WORDS}. One idea: first write the one takeaway sentence, then pick the approach that fits it and build only that. Its math shown on screen, told through a real-world application only when that makes it clearer.${s.concept ? ` Build it on this concept: ${s.concept}.` : " Pick the single most relevant concept and name it in the title."}`);
 	} else {
-		parts.push(`Write a full landscape explainer of about ${s.minutes} minutes: ${i.target} words in all (within 15 %). Pick the approach that fits its idea.`);
+		parts.push(`Write a full landscape explainer of about ${s.minutes} minutes: ${i.target} words in all (within 15 %). Pick the approach that fits its idea.${s.concept ? ` Build it on this concept: ${s.concept}.` : ""}`);
 		parts.push(`Time split: ~${s.minutes} min: ${allocationText(s.minutes)}.`);
 		// Without the arithmetic, a first script tends to hit the total in many short segments, fail the segment
 		// minimum, and be written out again whole.

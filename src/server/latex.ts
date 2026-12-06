@@ -43,7 +43,7 @@ export async function compileTex(dir: string, base = "set"): Promise<CompileResu
 	if (!latexmk) {
 		return tex
 			? { ok: false, error: `LaTeX is still being set up (${Math.min(99, tex.percent)}%). Try again in a minute.`, log: "" }
-			: { ok: false, error: "LaTeX isn't installed. Install MacTeX (or TeX Live) to typeset quizzes and exams.", log: "" };
+			: { ok: false, error: "LaTeX isn't installed. Install MacTeX (or TeX Live) to typeset practice sets.", log: "" };
 	}
 	const texbin = path.dirname(latexmk);
 	const pdf = path.join(dir, `${base}.pdf`);

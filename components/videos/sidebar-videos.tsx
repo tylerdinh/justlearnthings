@@ -43,11 +43,17 @@ export function VideoRows({ videos }: { videos: VideoSummary[] }) {
 	const pathname = usePathname();
 	const router = useRouter();
 	const [menuFor, setMenuFor] = useState<string | null>(null);
+	const [renaming, setRenaming] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState<VideoSummary | null>(null);
 	const anchor = useRef<HTMLElement | null>(null);
 	return (
 		<>
-			{videos.map((v) => (
+			{videos.map((v) => renaming === v.id ? (
+				<RenameInput key={v.id} title={v.title} onDone={(title) => {
+					setRenaming(null);
+					if (title && title !== v.title) void videoActions.rename(v.id, title).catch(() => {});
+				}} />
+			) : (
 				<button key={v.id} type="button" data-testid="video-row" onClick={() => router.push(`/videos/${v.id}`)}
 					onContextMenu={(e) => { e.preventDefault(); anchor.current = e.currentTarget; setMenuFor(v.id); }}
 					className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors duration-100 hover:bg-jlt-hover ${pathname === `/videos/${v.id}` ? "bg-jlt-active text-foreground" : "text-jlt-strong"}`}>
@@ -58,6 +64,8 @@ export function VideoRows({ videos }: { videos: VideoSummary[] }) {
 			{menuFor && (
 				<MenuShell onClose={() => { setMenuFor(null); return "closed"; }} anchorRef={anchor} testid="video-context-menu" preferredSide="down"
 					menuClass="lh-pop flex w-44 flex-col gap-0.5 rounded-lg border bg-card p-1.5 text-sm">
+					<button type="button" onClick={() => { setRenaming(menuFor); setMenuFor(null); }}
+						className="flex items-center rounded-sm px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-jlt-hover">Rename</button>
 					<button type="button" onClick={() => { setDeleting(videos.find((x) => x.id === menuFor) ?? null); setMenuFor(null); }}
 						className="flex items-center rounded-sm px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-jlt-hover">Delete</button>
 				</MenuShell>
@@ -77,5 +85,19 @@ export function VideoRows({ videos }: { videos: VideoSummary[] }) {
 				</div>
 			</HostDialog>
 		</>
+	);
+}
+
+function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+	const [draft, setDraft] = useState(title);
+	const ref = useRef<HTMLInputElement>(null);
+	useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
+	return (
+		<div className="flex w-full items-center rounded-sm bg-jlt-active px-2 py-1.5">
+			<input ref={ref} value={draft} aria-label="Rename video" onChange={(e) => setDraft(e.target.value)}
+				onBlur={() => onDone(draft.trim() || null)}
+				onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); onDone(null); } }}
+				className="w-full min-w-0 border-0 border-b border-border bg-transparent px-0 text-sm text-foreground outline-none" />
+		</div>
 	);
 }
