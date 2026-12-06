@@ -13,6 +13,7 @@ import { currentSentence } from "./video-view-model";
 import { fileUrl, videoActions, type VideoResponse } from "./video-api";
 
 const quiet = "rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover";
+const label = "mb-1.5 font-ui text-[13px] text-jlt-mute";
 const base = (p?: string) => p?.split("/").at(-1) ?? "";
 
 export function WatchView({ data }: { data: VideoResponse }) {
@@ -25,6 +26,7 @@ export function WatchView({ data }: { data: VideoResponse }) {
 	const fields = useFieldTags();
 	const model = useMemo(() => (snapshot ? buildGraphModel(snapshot, fields.view ? fieldGroupOf(fields.view) : undefined) : null), [snapshot, fields.view]);
 	const claims = (v.script?.claims ?? []).flatMap((id) => { const c = model?.byId.get(id); return c ? [c] : []; });
+	const takeaways = v.script?.takeaways ?? [];
 	const playing = base(v.outputs?.captioned ?? v.outputs?.video);
 	const now = currentSentence(data.transcript, t);
 	const chapter = (v.chapters ?? []).reduce((at, c, i) => (c.start <= t ? i : at), 0);
@@ -44,12 +46,24 @@ export function WatchView({ data }: { data: VideoResponse }) {
 						{v.outputs?.srt && <track kind="captions" srcLang="en" label="English" src={fileUrl(v.id, base(v.outputs.srt).replace(/\.srt$/, ".vtt"))} />}
 					</video>
 				</div>
+				{takeaways.length > 0 && (
+					<section data-testid="video-takeaways" className="mt-5">
+						<h2 className={label}>Takeaways</h2>
+						<ul className="flex list-disc flex-col gap-1 pl-5 font-prose text-[17px] leading-7 text-foreground marker:text-jlt-faint">
+							{takeaways.map((text, i) => <li key={i}><Tex text={text} /></li>)}
+						</ul>
+					</section>
+				)}
 				{data.transcript.length > 0 && (
-					<p data-testid="video-transcript" className="mt-5 font-prose text-[17px] leading-7">
-						{data.transcript.map((s, i) => (
-							<span key={i} onClick={() => seek(s.start)} className={`cursor-pointer ${i === now ? "text-foreground" : i < now ? "text-jlt-mute" : "text-jlt-faint"}`}>{`${s.text} `}</span>
-						))}
-					</p>
+					<div className={takeaways.length > 0 ? "mt-6" : "mt-5"}>
+						{/* Labelled only when the takeaways sit above it, so the two read as separate things. */}
+						{takeaways.length > 0 && <h2 className={label}>Transcript</h2>}
+						<p data-testid="video-transcript" className="font-prose text-[17px] leading-7">
+							{data.transcript.map((s, i) => (
+								<span key={i} onClick={() => seek(s.start)} className={`cursor-pointer ${i === now ? "text-foreground" : i < now ? "text-jlt-mute" : "text-jlt-faint"}`}>{`${s.text} `}</span>
+							))}
+						</p>
+					</div>
 				)}
 				<div className="mt-4 flex flex-wrap gap-2">
 					<a href={fileUrl(v.id, playing, true)} className={quiet}>Download MP4</a>
