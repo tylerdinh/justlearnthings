@@ -39,6 +39,9 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 	const [started, setStarted] = useState(false);
 	const [rate, setRate] = useState<number>(1);
 	const [answers, setAnswers] = useState(savedAnswers);
+	// A walkthrough's content never changes once it's ready; the record around it does (saved answers),
+	// and a new object must not restart the engine mid-play.
+	const [mounted] = useState(walkthrough);
 
 	const refresh = useCallback(() => {
 		const p = engineRef.current?.player;
@@ -51,7 +54,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 			.then((m) => {
 				if (cancelled || !stageRef.current || !artRef.current || !boardRef.current) return;
 				unlockRef.current = m.unlockAudio;
-				const next = m.createEngine(id, walkthrough, { stage: stageRef.current, art: artRef.current, board: boardRef.current }, refresh);
+				const next = m.createEngine(id, mounted, { stage: stageRef.current, art: artRef.current, board: boardRef.current }, refresh);
 				engineRef.current = next;
 				setEngine(next);
 				refresh();
@@ -69,7 +72,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 			artRef.current?.replaceChildren();
 			boardRef.current?.replaceChildren();
 		};
-	}, [id, walkthrough, refresh]);
+	}, [id, mounted, refresh]);
 
 	const player = engine?.player ?? null;
 

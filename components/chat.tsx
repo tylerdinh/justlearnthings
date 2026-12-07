@@ -20,6 +20,7 @@ import {
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { RevealText } from "@/components/reveal-text";
 import { MakeVideoButton } from "@/components/videos/make-video-button";
+import { MakeWalkthroughButton } from "@/components/walkthroughs/make-walkthrough-button";
 import { PathText } from "@/components/file-path-chip";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -1577,6 +1578,7 @@ export function Chat({
 						onToggleRail={toggleOutline}
 					/>
 					{messages.length > 0 && <MakeVideoButton chatId={chatId} title={titleText} />}
+					{messages.length > 0 && <MakeWalkthroughButton chatId={chatId} title={titleText} />}
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} onOpenChange={onFindOpenChange} />

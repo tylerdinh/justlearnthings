@@ -1,6 +1,6 @@
-import { formatClock, formatScore, fuzzyScore, type ChatListItem, type PracticeSummary, type VideoSummary } from "@/src/core";
+import { formatClock, formatScore, fuzzyScore, type ChatListItem, type PracticeSummary, type VideoSummary, type WalkthroughSummary } from "@/src/core";
 
-export type PaletteGroup = "Actions" | "Go to" | "Lessons" | "Practice" | "Videos";
+export type PaletteGroup = "Actions" | "Go to" | "Lessons" | "Practice" | "Videos" | "Walkthroughs";
 
 export type PaletteEffect =
 	| { kind: "navigate"; href: string }
@@ -17,7 +17,7 @@ export type PaletteItem = {
 	effect: PaletteEffect;
 };
 
-export const PALETTE_GROUPS: readonly PaletteGroup[] = ["Actions", "Go to", "Lessons", "Practice", "Videos"];
+export const PALETTE_GROUPS: readonly PaletteGroup[] = ["Actions", "Go to", "Lessons", "Practice", "Videos", "Walkthroughs"];
 
 export function paletteItems(input: {
 	chats: readonly ChatListItem[];
@@ -26,6 +26,7 @@ export function paletteItems(input: {
 	when?: (iso: string) => string;
 	practice?: readonly PracticeSummary[];
 	videos?: readonly VideoSummary[];
+	walkthroughs?: readonly WalkthroughSummary[];
 }): PaletteItem[] {
 	const chatId = /^\/chat\/([^/]+)$/.exec(input.pathname)?.[1];
 	const inSession = chatId !== undefined && chatId !== "new";
@@ -33,6 +34,7 @@ export function paletteItems(input: {
 		{ id: "new-lesson", group: "Actions", label: "New lesson", keys: input.keys?.new, effect: { kind: "navigate", href: "/chat/new" } },
 		{ id: "new-practice", group: "Actions", label: "New practice set", effect: { kind: "navigate", href: "/practice/new" } },
 		{ id: "new-video", group: "Actions", label: "New video", effect: { kind: "navigate", href: "/videos/new" } },
+		{ id: "new-walkthrough", group: "Actions", label: "New walkthrough", effect: { kind: "navigate", href: "/walkthroughs/new" } },
 		...(inSession
 			? [{ id: "export-session", group: "Actions" as const, label: "Export this session as Markdown", effect: { kind: "download" as const, href: `/api/chats/${chatId}/markdown` } }]
 			: []),
@@ -59,6 +61,15 @@ export function paletteItems(input: {
 			label: v.title,
 			meta: v.status === "ready" && v.durationSeconds ? formatClock(v.durationSeconds * 1000) : input.when?.(v.updatedAt),
 			effect: { kind: "navigate", href: `/videos/${v.id}` },
+		});
+	}
+	for (const w of input.walkthroughs ?? []) {
+		items.push({
+			id: `walkthrough-${w.id}`,
+			group: "Walkthroughs",
+			label: w.title,
+			meta: w.right !== null && w.pauses > 0 ? `${w.right} / ${w.pauses}` : input.when?.(w.updatedAt),
+			effect: { kind: "navigate", href: `/walkthroughs/${w.id}` },
 		});
 	}
 	for (const c of input.chats) {
