@@ -65,10 +65,12 @@ function treeOf(root) {
 }
 
 // Chromium's sandbox puts a page in its own user namespace and filters its system calls.
-function assertSandboxed(tree) {
-	const renderers = tree.filter((p) => p.command.includes("--type=renderer"));
+async function assertSandboxed() {
+	const session = await browser.target().createCDPSession();
+	const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+	const renderers = processInfo.filter((p) => p.type === "renderer");
 	assert.ok(renderers.length > 0, "the app has a renderer process");
-	for (const { pid } of renderers) {
+	for (const { id: pid } of renderers) {
 		assert.match(fs.readFileSync(`/proc/${pid}/status`, "utf8"), /^Seccomp:\s*2$/m, "the page's system calls are filtered");
 		assert.notEqual(fs.readlinkSync(`/proc/${pid}/ns/pid`), fs.readlinkSync("/proc/self/ns/pid"), "the page has its own namespaces");
 	}
@@ -120,8 +122,7 @@ try {
 	assert.ok(fs.existsSync(path.join(profile, "data")), `the app keeps its data in ${profile}`);
 	say("API calls from the window work, and data goes to the profile");
 	if (screenshot) await page.screenshot({ path: screenshot });
-	tree = treeOf(app.pid);
-	if (process.platform === "linux") assertSandboxed(tree);
+	if (process.platform === "linux") await assertSandboxed();
 
 	const second = start();
 	await until("a second start to hand over to the first", 60_000, () => !running(second));

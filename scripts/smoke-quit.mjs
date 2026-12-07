@@ -52,7 +52,10 @@ async function shell(marker, hang) {
 }
 
 const alive = (pid) => {
-	try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; }
+	try { process.kill(pid, 0); } catch (error) { return error.code === "EPERM"; }
+	if (process.platform !== "linux") return true;
+	// Dead, but in a container without an init nobody collects it.
+	try { return !/^State:\s*Z/m.test(fs.readFileSync(`/proc/${pid}/status`, "utf8")); } catch { return false; }
 };
 
 async function allGone(what, pids) {
