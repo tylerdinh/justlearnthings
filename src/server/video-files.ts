@@ -15,7 +15,11 @@ export function reviewFrames(id: string): string[] {
 	const r = getVideo(id);
 	if (!r?.script) return [];
 	const dir = projectPaths(id, r.script.slug).review;
-	try { return fs.readdirSync(dir).filter((n) => n.endsWith(".png")).sort().map((n) => `${REVIEW_PREFIX}${n}`); } catch { return []; }
+	// Oldest first, so the last few are the newest frames.
+	try {
+		const mtime = (n: string) => { try { return fs.statSync(path.join(dir, n)).mtimeMs; } catch { return 0; } };
+		return fs.readdirSync(dir).filter((n) => n.endsWith(".png")).map((n) => ({ n, t: mtime(n) })).sort((a, b) => a.t - b.t || a.n.localeCompare(b.n)).map(({ n }) => `${REVIEW_PREFIX}${n}`);
+	} catch { return []; }
 }
 
 const notFound = () => Response.json({ error: "Not found." }, { status: 404 });

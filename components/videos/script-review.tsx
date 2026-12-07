@@ -1,139 +1,116 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { VIDEO_APPROACHES, formatClock, isApproach, scriptWords, segmentWords, wordTarget, type VideoRecord, type VideoScene } from "@/src/core";
+import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type ScenePart, type VideoRecord, type VideoVoice } from "@/src/core";
 import { Tex } from "@/components/graph/claim-panel";
+import { DetailLabel, ListDetail, ListItem, ListSection, ListText } from "@/components/flow/list-detail";
+import { button, inputBox } from "@/components/flow/styles";
 import { reviewLength, segmentTags } from "./video-view-model";
-import { videoActions, type VideoResponse } from "./video-api";
+import { videoActions, type VideoAct } from "./video-api";
 
-const GROUPS: [VideoScene["part"], string][] = [["question", "Question"], ["build", "Build"], ["example", "Worked example"], ["wrap", "Wrap"]];
+const PART_LABEL: Record<ScenePart, string> = { question: "Question", build: "Build", example: "Worked example", wrap: "Wrap" };
 const CUE_TAG = "mx-0.5 rounded-[3px] border border-border px-1 align-[2px] font-mono text-[10.5px] text-jlt-mute";
+const spoken = (words: number, voice: VideoVoice) => formatClock(reviewLength(words, 1, voice).seconds * 1000);
 
-export function ScriptReview({ video, onChange }: { video: VideoRecord; onChange: (next: Partial<VideoResponse> & { video: VideoRecord }) => void }) {
+export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; act: VideoAct; busy: boolean; error: string | null }) {
 	const script = video.script!;
+	const voice = video.settings.voice;
 	const [scene, setScene] = useState(0);
 	const [editing, setEditing] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [feedback, setFeedback] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	useEffect(() => { if (scene >= script.scenes.length) setScene(0); }, [scene, script.scenes.length]);
 	const sc = script.scenes[Math.min(scene, script.scenes.length - 1)]!;
 	const sceneWords = sc.segments.reduce((n, s) => n + segmentWords(s.text), 0);
-	const total = reviewLength(scriptWords(script), wordTarget(video.settings), video.settings.voice);
-	const act = async (fn: () => Promise<{ video: VideoRecord } & Partial<VideoResponse>>) => {
-		setBusy(true); setError(null);
-		try { onChange(await fn()); } catch (e) { setError(e instanceof Error ? e.message : "That didn't work."); }
-		setBusy(false);
-	};
 	const saveEdit = async (key: string) => {
 		setEditing(null);
 		const before = sc.segments.find((s) => s.key === key)?.text;
 		if (draft.trim() && draft.trim() !== before) await act(() => videoActions.edit(video.id, [{ key, text: draft }]));
 	};
+	const revise = () => void act(() => videoActions.revise(video.id, feedback)).then((ok) => { if (ok) setFeedback(""); });
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="flex min-h-0 flex-1">
-				<nav aria-label="Outline" className="w-[18rem] shrink-0 overflow-auto border-r border-border px-2.5 py-4">
-					{video.settings.sources.length === 0 && (
-						<div data-testid="script-no-sources" className="mb-3.5 border-b border-border px-2.5 pb-3.5">
-							<div className="mb-1 font-ui text-xs text-jlt-faint">Sources</div>
-							<p className="font-ui text-[13px] text-jlt-strong">None: taught from the concept alone. Check its facts before you render.</p>
-						</div>
-					)}
-					{isApproach(script.approach) && (
-						<div data-testid="script-approach" className="border-b border-border px-2.5 pb-3.5">
-							<div className="mb-1 font-ui text-xs text-jlt-faint">Approach</div>
-							<p className="font-ui text-[13px] text-jlt-strong">{VIDEO_APPROACHES[script.approach]}</p>
-						</div>
-					)}
-					{script.takeaways?.length ? (
-						<div data-testid="script-takeaways" className="mt-3.5 border-b border-border px-2.5 pb-3.5 first:mt-0">
-							<div className="mb-1.5 font-ui text-xs text-jlt-faint">Takeaways</div>
-							<ul className="flex list-disc flex-col gap-1 pl-4 font-ui text-[13px] text-jlt-strong marker:text-jlt-faint">
-								{script.takeaways.map((t, i) => <li key={i}><Tex text={t} /></li>)}
-							</ul>
-						</div>
-					) : null}
-					{GROUPS.filter(([part]) => script.scenes.some((s) => s.part === part)).map(([part, name]) => (
-						<div key={part} data-testid="outline-group" className="mt-3.5 first:mt-0">
-							<div className="mx-2.5 mb-1.5 font-ui text-xs text-jlt-faint">{name}</div>
-							{script.scenes.map((s, i) => s.part !== part ? null : (
-								<button key={s.name} type="button" aria-current={i === scene} onClick={() => setScene(i)}
-									className={`flex w-full items-baseline justify-between gap-2.5 rounded-sm px-2.5 py-2 text-left font-ui text-[13px] ${i === scene ? "bg-jlt-active text-foreground" : "text-jlt-strong hover:bg-jlt-hover"}`}>
-									<span className="min-w-0 truncate">{`${i + 1}. ${s.title}`}</span>
-									<span className="shrink-0 font-mono text-[11.5px] text-jlt-faint">{formatClock(reviewLength(s.segments.reduce((n, x) => n + segmentWords(x.text), 0), 1, video.settings.voice).seconds * 1000)}</span>
-								</button>
-							))}
+		<ListDetail listLabel="Outline" detailTestId="script-scene" list={<>
+			{video.settings.sources.length === 0 && (
+				<ListSection label="Sources" testid="script-no-sources">
+					<ListText>None: taught from the concept alone. Check its facts before you render.</ListText>
+				</ListSection>
+			)}
+			{isApproach(script.approach) && (
+				<ListSection label="Approach" testid="script-approach">
+					<ListText>{VIDEO_APPROACHES[script.approach]}</ListText>
+				</ListSection>
+			)}
+			{script.takeaways?.length ? (
+				<ListSection label="Takeaways" testid="script-takeaways">
+					<ul className="mx-2.5 flex list-disc flex-col gap-1 pl-4 font-ui text-[13px] text-jlt-strong marker:text-jlt-faint">
+						{script.takeaways.map((t, i) => <li key={i}><Tex text={t} /></li>)}
+					</ul>
+				</ListSection>
+			) : null}
+			<ListSection label="Scenes">
+				{script.scenes.map((s, i) => (
+					<ListItem key={s.name} active={i === scene} onClick={() => setScene(i)} meta={spoken(s.segments.reduce((n, x) => n + segmentWords(x.text), 0), voice)}>
+						<span className="block text-[11px] text-jlt-faint">{PART_LABEL[s.part]}</span>
+						<span className="block truncate">{`${i + 1}. ${s.title}`}</span>
+					</ListItem>
+				))}
+			</ListSection>
+			{script.legend?.length ? (
+				<ListSection label="Colour legend" testid="script-legend">
+					{script.legend.map((e, i) => (
+						<div key={`${e.name}:${i}`} className="flex gap-2 px-2.5 py-1 font-ui text-[12.5px] leading-[18px]">
+							<span aria-hidden="true" className="mt-1 size-2.5 shrink-0 rounded-[2px]" style={{ background: LEGEND_HEX[e.color] }} />
+							<p className="min-w-0"><span className="text-jlt-strong">{e.name}</span> <span className="text-jlt-faint">{e.meaning}</span></p>
 						</div>
 					))}
-					{script.legend?.length ? (
-						<div data-testid="script-legend" className="mt-3.5 border-t border-border px-2.5 pt-3.5">
-							<div className="mb-1.5 font-ui text-xs text-jlt-faint">Colour legend</div>
-							{script.legend.map((e, i) => (
-								<p key={`${e.name}:${i}`} className="py-0.5 font-ui text-[12.5px] text-jlt-strong">{`${e.name} — ${e.color.toLowerCase()} (${e.meaning})`}</p>
-							))}
+				</ListSection>
+			) : null}
+		</>}>
+			<h2 className="mb-1 font-ui text-xl tracking-[-0.3px] text-foreground">{`${scene + 1}. ${sc.title}`}</h2>
+			<p className={`${sc.visual ? "mb-1" : "mb-4"} font-ui text-[12.5px] text-jlt-faint`}>{`${sc.segments.length} segments · ${sceneWords} words · ~${spoken(sceneWords, voice)}`}</p>
+			{sc.visual && <p className="mb-4 font-ui text-[12.5px] text-jlt-mute">{`Visual: ${sc.visual}`}</p>}
+			{sc.segments.map((sg) => {
+				const words = segmentWords(sg.text);
+				return (
+					<div key={sg.key} className="border-t border-border py-3.5">
+						<div className="mb-1.5 flex justify-between font-mono text-[11.5px] text-jlt-faint">
+							<span>{sg.key}{sg.edited ? " · edited" : ""}</span>
+							<span>{`${words} words · ${spoken(words, voice)}`}</span>
 						</div>
-					) : null}
-				</nav>
-				<section data-testid="script-scene" className="min-w-0 flex-1 overflow-auto px-10 pt-6 pb-8">
-					<h2 className="mb-1 font-ui text-xl tracking-[-0.3px] text-foreground">{`${scene + 1}. ${sc.title}`}</h2>
-					<p className={`${sc.visual ? "mb-1" : "mb-4"} font-ui text-[12.5px] text-jlt-faint`}>{`${sc.segments.length} segments · ${sceneWords} words · ~${formatClock(reviewLength(sceneWords, 1, video.settings.voice).seconds * 1000)}`}</p>
-					{sc.visual && <p className="mb-4 font-ui text-[12.5px] text-jlt-mute">{`Visual: ${sc.visual}`}</p>}
-					{sc.segments.map((sg) => {
-						const words = segmentWords(sg.text);
-						return (
-							<div key={sg.key} className="border-t border-border py-3.5">
-								<div className="mb-1.5 flex justify-between font-mono text-[11.5px] text-jlt-faint">
-									<span>{sg.key}{sg.edited ? " · edited" : ""}</span>
-									<span>{`${words} words · ${formatClock(reviewLength(words, 1, video.settings.voice).seconds * 1000)}`}</span>
-								</div>
-								{editing === sg.key ? (
-									<textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveEdit(sg.key)}
-										onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveEdit(sg.key); }}
-										aria-label={`Edit ${sg.key}`} className="field-sizing-content w-full resize-none rounded-sm border border-jlt-faint bg-jlt-sunk px-2.5 py-2 font-prose text-[17px] leading-7 text-foreground outline-none" />
-								) : (
-									<p role="button" tabIndex={0} onClick={() => { setEditing(sg.key); setDraft(sg.text); }} onKeyDown={(e) => { if (e.key === "Enter") { setEditing(sg.key); setDraft(sg.text); } }}
-										className="cursor-text rounded-sm font-prose text-[17px] leading-7 text-jlt-strong hover:bg-jlt-hover">
-										{segmentTags(sg.text).map((p, i) => p.kind === "cue"
-											? <span key={i} className={CUE_TAG}>{p.value}</span>
-											: <span key={i}>{p.value}</span>)}
-									</p>
-								)}
-								{sg.beats.length ? (
-									<ul aria-label={`Beats in ${sg.key}`} className="mt-2 flex flex-col gap-1 border-l border-jlt-track pl-3 font-ui text-[12.5px] text-jlt-mute">
-										{sg.beats.map((b, i) => <li key={`${b.cue}:${i}`}><span className={CUE_TAG}>{b.cue}</span>{` ${b.show}`}</li>)}
-									</ul>
-								) : null}
-							</div>
-						);
-					})}
-					{script.check && scene === script.scenes.findIndex((s) => s.part === "example") && (
-						<pre className="mt-4 overflow-auto rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-mono text-[12.5px] leading-5 text-jlt-strong"><span className="text-jlt-faint">Python check:</span>{"\n"}{script.check}</pre>
-					)}
-					<div className="mt-6 flex items-center gap-2">
-						<input value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="Ask for changes" placeholder={'Ask for changes, like "slower in scene 4" or "use a hiker, not a hillside"'}
-							onKeyDown={(e) => { if (e.key === "Enter" && feedback.trim()) void act(() => videoActions.revise(video.id, feedback)).then(() => setFeedback("")); }}
-							className="h-9 min-w-0 flex-1 rounded-sm border border-border bg-jlt-sunk px-2.5 font-ui text-[13px] text-foreground outline-none placeholder:text-jlt-faint focus:border-jlt-faint" />
-						<button type="button" disabled={!feedback.trim() || busy} onClick={() => void act(() => videoActions.revise(video.id, feedback)).then(() => setFeedback(""))}
-							className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground hover:bg-jlt-hover disabled:text-jlt-faint">Rewrite</button>
+						{editing === sg.key ? (
+							<textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveEdit(sg.key)}
+								onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveEdit(sg.key); }}
+								aria-label={`Edit ${sg.key}`} className="field-sizing-content w-full resize-none rounded-sm border border-jlt-faint bg-jlt-sunk px-2.5 py-2 font-prose text-[17px] leading-7 text-foreground outline-none" />
+						) : (
+							<p role="button" tabIndex={0} onClick={() => { setEditing(sg.key); setDraft(sg.text); }} onKeyDown={(e) => { if (e.key === "Enter") { setEditing(sg.key); setDraft(sg.text); } }}
+								className="cursor-text rounded-sm font-prose text-[17px] leading-7 text-jlt-strong hover:bg-jlt-hover">
+								{segmentTags(sg.text).map((p, i) => p.kind === "cue"
+									? <span key={i} className={CUE_TAG}>{p.value}</span>
+									: <span key={i}>{p.value}</span>)}
+							</p>
+						)}
+						{sg.beats.length ? (
+							<details className="mt-2">
+								<summary className="cursor-pointer font-ui text-[12.5px] text-jlt-faint transition-colors hover:text-jlt-mute">{`Beats (${sg.beats.length})`}</summary>
+								<ul aria-label={`Beats in ${sg.key}`} className="mt-1.5 flex flex-col gap-1 border-l border-jlt-track pl-3 font-ui text-[12.5px] text-jlt-mute">
+									{sg.beats.map((b, i) => <li key={`${b.cue}:${i}`}><span className={CUE_TAG}>{b.cue}</span>{` ${b.show}`}</li>)}
+								</ul>
+							</details>
+						) : null}
 					</div>
-					{error && <p role="alert" className="mt-2 font-ui text-xs text-error">{error}</p>}
-				</section>
+				);
+			})}
+			{script.check && scene === script.scenes.findIndex((s) => s.part === "example") && <>
+				<DetailLabel>Python check</DetailLabel>
+				<pre className="overflow-auto rounded-sm border border-border bg-jlt-sunk px-3 py-2.5 font-mono text-[12.5px] leading-5 text-jlt-strong">{script.check}</pre>
+			</>}
+			<div className="mt-7 flex items-center gap-2">
+				<input value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="Ask for changes" placeholder={'Ask for changes, like "slower in scene 4" or "use a hiker, not a hillside"'}
+					onKeyDown={(e) => { if (e.key === "Enter" && feedback.trim() && !busy) revise(); }}
+					className={`${inputBox} h-8 min-w-0 flex-1`} />
+				<button type="button" disabled={!feedback.trim() || busy} onClick={revise} className={button.quiet}>Rewrite</button>
 			</div>
-			<ReviewBar video={video} total={total} busy={busy} onRender={() => void act(() => videoActions.approve(video.id))} />
-		</div>
-	);
-}
-
-function ReviewBar({ video, total, busy, onRender }: { video: VideoRecord; total: ReturnType<typeof reviewLength>; busy: boolean; onRender: () => void }) {
-	return (
-		<div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-4 py-2.5">
-			<span className={`font-mono text-xs ${total.state === "ok" ? "text-jlt-mute" : "text-foreground"}`}>
-				{`${total.words.toLocaleString()} words · ~${formatClock(total.seconds * 1000)}`}{total.state === "over" ? " · long" : total.state === "under" ? " · short" : ""}
-			</span>
-			<button type="button" data-testid="video-render" disabled={busy || video.status !== "review"} onClick={onRender}
-				className="rounded-sm bg-foreground px-3.5 py-1.5 font-ui text-[13px] font-medium text-background hover:opacity-90 disabled:bg-jlt-active disabled:text-jlt-faint">Render</button>
-		</div>
+			{error && <p role="alert" className="mt-2 font-ui text-xs text-error">{error}</p>}
+		</ListDetail>
 	);
 }

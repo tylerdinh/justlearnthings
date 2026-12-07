@@ -31,7 +31,7 @@ export function Home({
 	const controller = useInteractionLayers();
 	const router = useRouter();
 	const [topic, setTopic] = useState("");
-	/** Learn starts a lesson; Practice opens the quiz/exam form with the topic filled in. */
+	/** Learn starts a lesson; Practice opens the practice set form with the topic filled in. */
 	const [mode, setMode] = useState<"learn" | "practice">("learn");
 	// Sends read this ref: a dictation flush lands via setState, invisible to a closure that waited through `await finish()`.
 	const topicRef = useRef("");

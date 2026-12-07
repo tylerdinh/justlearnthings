@@ -60,6 +60,7 @@ export function sniffFileKind(name: string, bytes: Uint8Array): PracticeFileKind
 	if (head.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
 	if (head[0] === 0x89 && head.subarray(1, 4).toString("latin1") === "PNG") return "image";
 	if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image";
+	if (head.subarray(0, 4).toString("latin1") === "PK\x03\x04" && /\.pptx$/i.test(name)) return "pptx";
 	if (/\.(txt|md|markdown|tex)$/i.test(name)) {
 		const text = Buffer.from(bytes).toString("utf8");
 		return text.includes("�") ? null : "text";

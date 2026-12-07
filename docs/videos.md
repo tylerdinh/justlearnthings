@@ -12,18 +12,22 @@ ffmpeg and a voice model); the Videos form shows the progress.
 Open **Videos → New**, or start from where the material is: the video button on a lesson, or **Make a video** on an
 idea or a group in the knowledge graph.
 
-- **Full video or Short.** A full video is landscape (1080p, 30 fps) and 5–30 minutes long. A short is vertical
-  (1080×1920, 30 fps), about a minute, built around one idea; you can name the concept or let it pick the most
-  exam-relevant one.
-- **From:** lessons, fields or ideas from your graph, and your own notes, slides or papers (`.pdf`, `.pptx`, `.tex`,
-  `.md`). A short can also start from its concept alone, with nothing here: it's then taught from well-established
-  material, with no source to check it against, so the script review marks it and you should check its facts. A PDF
-  of slides that build up a bullet at a time is read once per slide: a page whose text all reappears on the next page
-  is skipped.
-- **Voice:** Kokoro male or female, or one of your cloned voices (below).
-- **Let me review the script before it renders:** on by default. You see the outline (each scene's core visual, the
-  video's colour legend and its takeaways) and every line of narration with its planned beats, can edit lines or ask for changes,
-  then press **Render**. Off, it writes, checks and renders on its own.
+- **Full video or Short.** A full video is landscape (1080p, 30 fps). A short is vertical (1080×1920, 30 fps), about a
+  minute, built around one idea; name the concept or let it pick the most exam-relevant one.
+- **What it's about:** one field for lessons, fields or claims from your graph (pick them from the suggestions), your
+  own notes, slides or papers (**Files**, or drop them on the field: `.pdf`, `.pptx`, `.tex`, `.md`, `.txt`), and a
+  concept you type. With sources, the video is built on that concept from them. A concept alone works for a full video
+  as well as a short: it's then taught from well-established material, with no source to check it against, so the
+  script review marks it and you should check its facts. A PDF of slides that build up a bullet at a time is read once
+  per slide: a page whose text all reappears on the next page is skipped.
+- **Length** (full videos only): any whole number of minutes from 5 to 30, 12 by default.
+- **Options**, one row showing the voice and whether you review the script, opens to:
+  - **Voice:** Kokoro male or female, or one of your cloned voices (below).
+  - **Let me review the script before it renders:** on by default. You see the outline (each scene's core visual, the
+    video's colour legend and its takeaways) and every line of narration with its planned beats, can edit lines or ask
+    for changes, then press **Render**. Off, it writes, checks and renders on its own.
+
+Until it can start, a note beside the start button says what's missing.
 
 Making a video runs these steps, each shown with its time: script, narration, animation code, layout check,
 rendering, joining audio and video, and captions. You can stop and try again from the progress screen. Most of the

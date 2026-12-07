@@ -3,7 +3,7 @@ import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
 	choiceLetter, downloadName, practiceSummary, practiceTex, scoreChoice, totalPoints,
-	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeProblem, type PracticeResults, type PracticeSet, type PracticeSummary, type QuestionResult, type WorkLocation,
+	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeProblem, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
 import { resolveRoleSpec } from "../core/settings-resolution.ts";
@@ -17,6 +17,7 @@ import {
 	readPracticeSet, sniffFileKind, stageUpload, sweepStagedUploads, writePracticeSet,
 } from "../store/practice.ts";
 import { compileTex } from "./latex.ts";
+import { extractPptx } from "./video-sources.ts";
 import { recheckOwnCopies } from "./own-tools.ts";
 import { runtimeStatus, type FeatureStage } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
@@ -133,7 +134,8 @@ export async function stagePracticeUpload(name: string, bytes: Uint8Array): Prom
 	if (bytes.byteLength === 0) throw new PracticeInputError("That file is empty.");
 	if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new PracticeInputError("That file is over 40 MB.");
 	const kind = sniffFileKind(name, bytes);
-	if (!kind) throw new PracticeInputError("Use a PDF, a PNG or JPEG photo, or a text file (.txt, .md, .tex).");
+	if (!kind) throw new PracticeInputError("Use a PDF, slides (.pptx), a PNG or JPEG photo, or a text file (.txt, .md, .tex).");
+	if (kind === "pptx" && !runtimeStatus().ready.videos) throw new PracticeInputError("Reading slides needs the video tools. Open New video to set them up.");
 	let pages = 1;
 	if (kind === "pdf") {
 		try { pages = await pdfPageCount(bytes); } catch { throw new PracticeInputError("That PDF couldn't be opened."); }
@@ -142,8 +144,24 @@ export async function stagePracticeUpload(name: string, bytes: Uint8Array): Prom
 }
 
 function provisionalTitle(config: PracticeConfig): string {
-	const subject = config.topics[0]?.label ?? config.scope[0]?.name.replace(/\.[a-z]+$/i, "") ?? "Practice";
-	return `${config.kind === "exam" ? "Practice exam" : "Quiz"}: ${subject}`;
+	return config.topics[0]?.label ?? config.scope[0]?.name.replace(/\.[a-z]+$/i, "") ?? "Practice set";
+}
+
+/** Ends `from` and starts `to`: the step times the progress screens show. */
+function moveStep(steps: PracticeSet["steps"], from: PracticeStep | null, to: PracticeStep | null): PracticeSet["steps"] {
+	const now = new Date().toISOString();
+	return {
+		...steps,
+		...(from ? { [from]: { startedAt: steps?.[from]?.startedAt ?? now, endedAt: now } } : {}),
+		...(to ? { [to]: { startedAt: now } } : {}),
+	};
+}
+
+/** A grading run keeps the writing run's times and starts afresh: reading first for uploaded work. */
+function gradingSteps(set: PracticeSet): PracticeSet["steps"] {
+	const { write, typeset } = set.steps ?? {};
+	const first: PracticeStep = set.submission && "files" in set.submission ? "read" : "grade";
+	return { ...(write ? { write } : {}), ...(typeset ? { typeset } : {}), [first]: { startedAt: new Date().toISOString() } };
 }
 
 export function createPractice(config: PracticeConfig): PracticeSet {
@@ -154,8 +172,8 @@ export function createPractice(config: PracticeConfig): PracticeSet {
 	const scope = claimFiles(id, config.scope.filter((f) => f.kind !== "image"));
 	const style = config.style && config.style.kind !== "image" ? claimFiles(id, [config.style])[0] ?? null : null;
 	const set = save({
-		version: 1, id, title: provisionalTitle(config), kind: config.kind, createdAt: now, updatedAt: now,
-		config: { ...config, scope, style }, status: "generating", progress: "Writing problems", problems: [], usage: {},
+		version: 1, id, title: provisionalTitle(config), createdAt: now, updatedAt: now,
+		config: { ...config, scope, style }, status: "generating", progress: "Writing problems", steps: { write: { startedAt: now } }, problems: [], usage: {},
 	});
 	run(id, () => generate(id));
 	return set;
@@ -166,7 +184,8 @@ export function retakePractice(id: string): PracticeSet | null {
 	if (!set) return null;
 	const avoid = [...(set.config.avoid ?? []), ...set.problems.map((p) => p.title)].slice(-60);
 	const files = (list: PracticeFile[]) => list.map((f) => copyFileTo(set.id, f)).filter((f): f is PracticeFile => f !== null);
-	return createPractice({ ...set.config, avoid, scope: files(set.config.scope), style: set.config.style ? files([set.config.style])[0] ?? null : null });
+	const { kind: _kind, totalPoints: _points, ...config } = set.config;
+	return createPractice({ ...config, avoid, scope: files(set.config.scope), style: set.config.style ? files([set.config.style])[0] ?? null : null });
 }
 
 function copyFileTo(fromSet: string, file: PracticeFile): PracticeFile | null {
@@ -193,6 +212,7 @@ async function fileText(setId: string, file: PracticeFile): Promise<string> {
 	if (!p) return "";
 	if (file.kind === "text") return fs.readFileSync(p, "utf8");
 	if (file.kind === "pdf") return pdfExtract(p, "all");
+	if (file.kind === "pptx") return extractPptx(p, path.join(/* turbopackIgnore: true */ practiceDir(setId), "slides", file.id));
 	return "";
 }
 
@@ -223,22 +243,23 @@ async function generate(id: string): Promise<void> {
 		let written = await writePractice({ ...input, engine, onStep: onUsage(id, "write") });
 		const dir = practiceDir(id);
 		for (let attempt = 0; ; attempt++) {
-			if (!update(id, (s) => ({ ...s, title: written.title, problems: written.problems, progress: "Typesetting" }))) return;
-			fs.writeFileSync(path.join(dir, "set.tex"), practiceTex({ title: written.title, kind: config.kind, config, problems: written.problems }));
+			// A typesetting repair rewrites the problems but stays in the typeset step.
+			if (!update(id, (s) => ({ ...s, title: written.title, problems: written.problems, progress: "Typesetting", steps: attempt === 0 ? moveStep(s.steps, "write", "typeset") : s.steps }))) return;
+			fs.writeFileSync(path.join(dir, "set.tex"), practiceTex({ title: written.title, config, problems: written.problems }));
 			const compiled = await compileTex(dir, "set");
 			if (compiled.ok) break;
 			if (attempt >= 1 || compiled.log === "") throw new Error(`Couldn't typeset the PDF: ${compiled.error.split("\n")[0]}`);
 			update(id, (s) => ({ ...s, progress: "Fixing the typesetting" }));
 			written = await writePractice({ ...input, engine, repair: { title: written.title, problems: written.problems, error: compiled.error }, onStep: onUsage(id, "write") });
 		}
-		update(id, (s) => ({ ...s, status: "ready", progress: undefined, error: undefined }));
+		update(id, (s) => ({ ...s, status: "ready", progress: undefined, error: undefined, steps: moveStep(s.steps, "typeset", null) }));
 	} catch (error) {
 		fail(id, "generating", error);
 	}
 }
 
 export function startPracticeTimer(id: string): PracticeSet | null {
-	return update(id, (s) => (s.kind === "exam" && s.config.timeLimitMin && !s.startedAt && s.status === "ready" ? { ...s, startedAt: new Date().toISOString() } : s));
+	return update(id, (s) => (s.config.timeLimitMin && !s.startedAt && s.status === "ready" ? { ...s, startedAt: new Date().toISOString() } : s));
 }
 
 export function renamePractice(id: string, title: string): PracticeSet | null {
@@ -255,13 +276,16 @@ export function submitPracticeWork(id: string, files: readonly PracticeFile[]): 
 	if (!set) throw new PracticeInputError("That practice set is gone.");
 	if (P.running.has(id)) throw new PracticeInputError("It's still working. Wait for it to finish.");
 	if (set.problems.length === 0) throw new PracticeInputError("There are no problems to grade yet.");
-	const claimed = claimFiles(id, files);
+	// Slides and text are notes, not work: only PDFs and photos are read.
+	const work = files.filter((f) => f.kind === "pdf" || f.kind === "image");
+	if (files.length > 0 && work.length === 0) throw new PracticeInputError("Upload your work as a PDF or photos.");
+	const claimed = claimFiles(id, work);
 	if (claimed.length === 0) throw new PracticeInputError("Add your work first.");
-	const pages = claimed.reduce((n, f) => n + (f.kind === "pdf" ? f.pages : f.kind === "image" ? 1 : 0), 0);
-	if (pages === 0) throw new PracticeInputError("Upload your work as a PDF or photos.");
+	const pages = claimed.reduce((n, f) => n + (f.kind === "pdf" ? f.pages : 1), 0);
 	if (pages > MAX_WORK_PAGES) throw new PracticeInputError(`That's ${pages} pages; the most it reads is ${MAX_WORK_PAGES}.`);
 	fs.rmSync(path.join(/* turbopackIgnore: true */ practiceDir(id), "pages"), { recursive: true, force: true });
-	const next = save({ ...set, status: "grading", progress: "Reading your work", error: undefined, results: undefined, submission: { files: claimed, at: new Date().toISOString() }, usage: { write: set.usage.write } });
+	const submitted = { ...set, submission: { files: claimed, at: new Date().toISOString() } };
+	const next = save({ ...submitted, status: "grading", progress: "Reading your work", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
 	run(id, () => grade(id));
 	return next;
 }
@@ -279,7 +303,8 @@ export function submitPracticeAnswers(id: string, raw: unknown): PracticeSet {
 		const text = typeof a.text === "string" ? a.text.slice(0, 20_000) : undefined;
 		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}) };
 	}
-	const next = save({ ...set, status: "grading", progress: "Grading", error: undefined, results: undefined, submission: { answers, at: new Date().toISOString() }, usage: { write: set.usage.write } });
+	const submitted = { ...set, submission: { answers, at: new Date().toISOString() } };
+	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
 	run(id, () => grade(id));
 	return next;
 }
@@ -288,13 +313,13 @@ export function retryPractice(id: string): PracticeSet | null {
 	const set = getPractice(id);
 	if (!set || set.status !== "failed" || P.running.has(id)) return set;
 	if (set.error?.during === "grading" && set.submission) {
-		const next = save({ ...set, status: "grading", progress: "Reading your work", error: undefined });
+		const next = save({ ...set, status: "grading", progress: "files" in set.submission ? "Reading your work" : "Grading", steps: gradingSteps(set), error: undefined });
 		run(id, () => grade(id));
 		return next;
 	}
 	const problem = setupProblem();
 	if (problem) throw new PracticeSetupError(problem);
-	const next = save({ ...set, status: "generating", progress: "Writing problems", error: undefined, problems: [], usage: {} });
+	const next = save({ ...set, status: "generating", progress: "Writing problems", steps: { write: { startedAt: new Date().toISOString() } }, error: undefined, problems: [], usage: {} });
 	run(id, () => generate(id));
 	return next;
 }
@@ -397,6 +422,7 @@ async function grade(id: string): Promise<void> {
 					if (!where.has(item.problem)) where.set(item.problem, { file: at.file, page: at.page, box: item.box });
 				}
 			}
+			if (!update(id, (s) => ({ ...s, steps: moveStep(s.steps, "read", "grade") }))) return;
 		} else {
 			for (const p of set.problems) {
 				const a = sub.answers[String(p.n)];
@@ -438,7 +464,7 @@ async function grade(id: string): Promise<void> {
 			seconds: Math.round((Date.now() - started) / 1000),
 			questions,
 		};
-		update(id, (s) => ({ ...s, status: "graded", progress: undefined, error: undefined, results }));
+		update(id, (s) => ({ ...s, status: "graded", progress: undefined, error: undefined, results, steps: moveStep(s.steps, "grade", null) }));
 	} catch (error) {
 		fail(id, "grading", error);
 	}

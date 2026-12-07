@@ -8,12 +8,12 @@ export function continueMeta(chat: Pick<ChatListItem, "busy" | "compacting" | "p
 	return "";
 }
 
-/** A quiz or exam's Continue line. Graded sets are done, so they are not continued. */
-export function practiceContinueMeta(s: Pick<PracticeSummary, "status" | "kind">): string | null {
+/** A practice set's Continue line. Graded sets are done, so they are not continued. */
+export function practiceContinueMeta(s: Pick<PracticeSummary, "status">): string | null {
 	if (s.status === "generating") return "Writing problems";
 	if (s.status === "grading") return "Grading";
 	if (s.status === "failed") return "Needs another try";
-	if (s.status === "ready") return s.kind === "exam" ? "Exam to hand in" : "Quiz to hand in";
+	if (s.status === "ready") return "Practice set to hand in";
 	return null;
 }
 
