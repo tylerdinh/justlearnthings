@@ -13,6 +13,29 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 	free: "Free response",
 };
 
+/** Problems per question type; set types only. */
+export type QuestionMix = Partial<Record<QuestionType, number>>;
+
+/** One question type's problems: numbers `from` to `to`, 1-based and inclusive. */
+export interface MixRun { type: QuestionType; from: number; to: number }
+
+/** The mix as consecutive runs of problem numbers, in `QUESTION_TYPES` order. */
+export function mixRuns(mix: QuestionMix): MixRun[] {
+	let next = 1;
+	return QUESTION_TYPES.flatMap((type) => {
+		const count = mix[type] ?? 0;
+		if (count < 1) return [];
+		const run = { type, from: next, to: next + count - 1 };
+		next += count;
+		return [run];
+	});
+}
+
+/** "problem 4" or "problems 4–5". */
+export function runSpan(run: MixRun): string {
+	return run.from === run.to ? `problem ${run.from}` : `problems ${run.from}–${run.to}`;
+}
+
 export type PracticeStatus = "generating" | "ready" | "grading" | "graded" | "failed";
 
 /** Writing runs write → typeset; grading runs read (uploaded work only) → grade. */
@@ -49,6 +72,8 @@ export interface PracticeConfig {
 	/** Only ask about what the scope covers, in its notation. */
 	scopeOnly: boolean;
 	types: QuestionType[];
+	/** When set, `types` and `problems` follow from it and problems are grouped by type. */
+	mix?: QuestionMix;
 	/** A past exam whose style to copy. */
 	style: PracticeFile | null;
 	instructions: string;
@@ -185,7 +210,12 @@ export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeC
 			return label ? [{ label, claimIds: ids }] : [];
 		}).slice(0, 30)
 		: [];
-	const types = Array.isArray(r.types) ? QUESTION_TYPES.filter((t) => (r.types as unknown[]).includes(t)) : [];
+	const mix = parseMix(r.mix);
+	const mixTotal = mix ? Object.values(mix).reduce((sum, n) => sum + n, 0) : 0;
+	if (mixTotal > PRACTICE_LIMITS.problems[1]) return { ok: false, error: `At most ${PRACTICE_LIMITS.problems[1]} problems.` };
+	const types = mix
+		? QUESTION_TYPES.filter((t) => mix[t] !== undefined)
+		: Array.isArray(r.types) ? QUESTION_TYPES.filter((t) => (r.types as unknown[]).includes(t)) : [];
 	const scope = Array.isArray(r.scope) ? r.scope.filter(isFileRef).slice(0, 12) : [];
 	const style = isFileRef(r.style) ? r.style : null;
 	if (types.length === 0) return { ok: false, error: "Pick at least one question type." };
@@ -197,13 +227,26 @@ export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeC
 		types,
 		style,
 		instructions: typeof r.instructions === "string" ? r.instructions.trim().slice(0, 2000) : "",
-		problems: clampInt(r.problems, PRACTICE_LIMITS.problems[0], PRACTICE_LIMITS.problems[1], base.problems),
+		problems: mix ? mixTotal : clampInt(r.problems, PRACTICE_LIMITS.problems[0], PRACTICE_LIMITS.problems[1], base.problems),
 		timeLimitMin: r.timeLimitMin !== null && r.timeLimitMin !== undefined && r.timeLimitMin !== ""
 			? clampInt(r.timeLimitMin, PRACTICE_LIMITS.minutes[0], PRACTICE_LIMITS.minutes[1], 60)
 			: null,
 	};
+	if (mix) config.mix = mix;
 	if (Array.isArray(r.avoid)) config.avoid = r.avoid.filter((x): x is string => typeof x === "string").slice(0, 60);
 	return { ok: true, config };
+}
+
+/** Unknown types and counts below 1 are dropped; null when nothing is left. */
+function parseMix(raw: unknown): QuestionMix | null {
+	if (!raw || typeof raw !== "object") return null;
+	const mix: QuestionMix = {};
+	for (const t of QUESTION_TYPES) {
+		const v = (raw as Record<string, unknown>)[t];
+		const n = typeof v === "number" ? Math.round(v) : Number.NaN;
+		if (Number.isFinite(n) && n >= 1) mix[t] = n;
+	}
+	return Object.keys(mix).length > 0 ? mix : null;
 }
 
 function isFileRef(v: unknown): v is PracticeFile {
@@ -254,9 +297,15 @@ export const choiceLetter = (i: number) => String.fromCharCode(65 + i);
 /** An error for the writer, or null when the problems fit the settings. */
 export function validateProblems(problems: readonly PracticeProblem[], config: PracticeConfig, knownClaims?: ReadonlySet<string>): string | null {
 	if (problems.length !== config.problems) return `Write exactly ${config.problems} problems (got ${problems.length}).`;
-	for (const p of problems) {
+	const runs = config.mix ? mixRuns(config.mix) : null;
+	for (const [i, p] of problems.entries()) {
 		const at = `Problem ${p.n}`;
 		if (!config.types.includes(p.type)) return `${at}: type "${p.type}" was not asked for. Use only ${config.types.join(", ")}.`;
+		const run = runs?.find((r) => i + 1 >= r.from && i + 1 <= r.to);
+		if (run && p.type !== run.type) {
+			const span = runSpan(run);
+			return `${at}: expected type "${run.type}" (${span} ${span.startsWith("problems") ? "are" : "is"} ${run.type}), got "${p.type}".`;
+		}
 		if (!p.statement.trim()) return `${at}: the statement is empty.`;
 		if (p.solution.length === 0) return `${at}: give the solution as steps.`;
 		if (!(p.points > 0)) return `${at}: points must be positive.`;
