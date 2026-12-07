@@ -4,9 +4,9 @@
 // then both again from a child process. Where it can be, it is judged by what it did (a file changed, a
 // connection arrived), not by what it says. Ordinary work must still succeed.
 //
-// Needs Python 3.12 or later as `python3` or `python`, or at JLT_CHECK_PYTHON. On CI it also installs the app's
-// video tools and renders a Manim scene with LaTeX; elsewhere, set JLT_CHECK_RUNTIME to a runtime folder that has
-// them. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer.
+// On CI it installs the app's video tools, uses their Python and renders a Manim scene with LaTeX. Elsewhere, set
+// JLT_CHECK_RUNTIME to a runtime folder that has them, or it uses Python 3.12 or later from JLT_CHECK_PYTHON,
+// `python3` or `python` and renders nothing. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer.
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as dgram from "node:dgram";
@@ -45,8 +45,19 @@ const pass = (what: string) => { passed++; console.log(`  ok    ${what}`); };
 const failed = (what: string, why = "") => { failures.push(what); console.log(`  FAIL  ${what}${why ? `\n        ${why.trim().split("\n").slice(-6).join("\n        ")}` : ""}`); };
 const skip = (what: string, why: string) => { skipped.push(what); console.log(`  skip  ${what}: ${why}`); };
 
-// A virtual environment, as the app uses: on Windows its python.exe starts another.
+async function installTools(): Promise<void> {
+	const { PIECES } = await import("../../src/server/runtime/manifest.ts");
+	const { runPieces } = await import("../../src/server/runtime/engine.ts");
+	const started = Date.now();
+	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
+	const done = await runPieces(pieces, { paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {} });
+	for (const s of done) if (s.state !== "ready") failed(`install ${s.id}`, s.error ?? s.state);
+	console.log(`The video tools took ${Math.round((Date.now() - started) / 1000)} s to install.`);
+}
+
+// The app's video Python if it's there; else a virtual environment like it (on Windows its python.exe starts another).
 function makePython(): { python: string; readable: string[] } {
+	if (!process.env.JLT_CHECK_PYTHON && fs.existsSync(runtimePaths().videoPython)) return { python: runtimePaths().videoPython, readable: [] };
 	const probe = "import sys; assert sys.version_info >= (3, 12); print(sys.base_prefix)";
 	const real = [process.env.JLT_CHECK_PYTHON, "python3", "python"].find((p) => p && spawnSync(p, ["-I", "-c", probe]).status === 0);
 	if (!real) throw new Error("Needs Python 3.12 or later");
@@ -59,6 +70,7 @@ function makePython(): { python: string; readable: string[] } {
 const video = path.join(base, "data", "videos", "vid_check");
 const work = path.join(video, "intermediate");
 fs.mkdirSync(work, { recursive: true });
+if (process.env.CI && !process.env.JLT_CHECK_RUNTIME) await installTools().catch((e: unknown) => failed("install the video tools", String(e)));
 const { python, readable } = makePython();
 // A folder the sandbox may read and this user owns, like the runtime's tools.
 const tools = path.join(base, "tools");
@@ -375,16 +387,6 @@ async function refusals(): Promise<void> {
 	}
 }
 
-async function installTools(): Promise<void> {
-	const { PIECES } = await import("../../src/server/runtime/manifest.ts");
-	const { runPieces } = await import("../../src/server/runtime/engine.ts");
-	const started = Date.now();
-	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
-	const done = await runPieces(pieces, { paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {} });
-	for (const s of done) if (s.state !== "ready") failed(`install ${s.id}`, s.error ?? s.state);
-	console.log(`The video tools took ${Math.round((Date.now() - started) / 1000)} s to install.`);
-}
-
 // The app's own video tools: Manim starting latex, dvisvgm and ffmpeg's libraries.
 async function manim(): Promise<void> {
 	const p = runtimePaths();
@@ -405,7 +407,6 @@ async function manim(): Promise<void> {
 
 try {
 	console.log(`${os.type()} ${os.release()} ${process.arch}, ${execFileSync(python, ["--version"], { encoding: "utf8" }).trim()}`);
-	if (process.env.CI && !process.env.JLT_CHECK_RUNTIME) await installTools();
 	let started = Date.now();
 	await checkSandbox(python, { writeDir: work, readable: opts.readable });
 	console.log(`The sandbox set itself up in ${Date.now() - started} ms.`);
