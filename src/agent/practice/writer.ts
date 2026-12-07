@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../models.ts";
 import { runSubmitAgent } from "../subagents/submit-agent.ts";
-import { QUESTION_TYPE_LABEL, type PracticeConfig, type PracticeProblem, type QuestionType, validateProblems } from "../../core/practice.ts";
+import { QUESTION_TYPE_LABEL, mixRuns, runSpan, type PracticeConfig, type PracticeProblem, type QuestionType, validateProblems } from "../../core/practice.ts";
 
 export const MATH_TEXT_RULE =
 	"MATH TEXT: every statement, choice, answer and solution step is plain prose with inline math in $…$ and display math in $$…$$. " +
@@ -62,7 +62,9 @@ export function writerPrompt(input: WriterInput): string {
 	const parts: string[] = [];
 	const ask = [`Write a practice set with exactly ${c.problems} problems.`, "Each problem is worth 1 point."];
 	if (c.timeLimitMin) ask.push(`It should take about ${c.timeLimitMin} minutes.`);
-	ask.push(`Use only these question types: ${c.types.map((t) => `${t} (${QUESTION_TYPE_LABEL[t]})`).join(", ")}. Use each of them at least once when there are enough problems.`);
+	ask.push(c.mix
+		? `Write them in this order: ${mixRuns(c.mix).map((r) => `${runSpan(r)} ${r.type} (${QUESTION_TYPE_LABEL[r.type]})`).join(", then ")}.`
+		: `Use only these question types: ${c.types.map((t) => `${t} (${QUESTION_TYPE_LABEL[t]})`).join(", ")}. Use each of them at least once when there are enough problems.`);
 	parts.push(ask.join(" "));
 	if (c.topics.length) parts.push(`TOPICS\n${c.topics.map((t) => `- ${t.label}`).join("\n")}`);
 	parts.push(input.claims.length

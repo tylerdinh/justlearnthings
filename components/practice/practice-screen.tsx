@@ -8,7 +8,7 @@ import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow, type FlowStep } from "@/components/flow/step-list";
 import { button } from "@/components/flow/styles";
 import {
-	PRACTICE_STEP_LABEL, QUESTION_TYPE_LABEL, formatClock, timeLeftMs,
+	PRACTICE_STEP_LABEL, QUESTION_TYPE_LABEL, formatClock, mixRuns, timeLeftMs,
 	type PracticeSet, type PracticeStep,
 } from "@/src/core";
 import { practiceActions, usePracticeSet, type SetResponse } from "./practice-api";
@@ -68,7 +68,7 @@ function RetryError({ message }: { message: string | null }) {
 
 function WritingScreen({ set, retryError }: { set: PracticeSet; retryError: string | null }) {
 	const now = useNow(set.status === "generating");
-	const { problems, types, timeLimitMin } = set.config;
+	const { problems, types, mix, timeLimitMin } = set.config;
 	const start = set.steps?.write?.startedAt ?? set.createdAt;
 	const fallback: PracticeStep = set.problems.length > 0 ? "typeset" : "write";
 	return (
@@ -76,7 +76,9 @@ function WritingScreen({ set, retryError }: { set: PracticeSet; retryError: stri
 			title="Writing the practice set"
 			facts={[
 				`${problems} ${problems === 1 ? "problem" : "problems"}`,
-				listInWords(types.map((t) => QUESTION_TYPE_LABEL[t].toLowerCase())),
+				mix
+					? mixRuns(mix).map((r) => `${r.to - r.from + 1} ${QUESTION_TYPE_LABEL[r.type].toLowerCase()}`).join(", ")
+					: listInWords(types.map((t) => QUESTION_TYPE_LABEL[t].toLowerCase())),
 				timeLimitMin ? `${timeLimitMin} min time limit` : "no time limit",
 			]}
 			elapsedMs={runMs(set, start, now)}
