@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { VIDEO_APPROACHES, formatClock, isApproach, scriptWords, segmentWords, wordTarget, type VideoRecord, type VideoScene } from "@/src/core";
+import { Tex } from "@/components/graph/claim-panel";
 import { reviewLength, segmentTags } from "./video-view-model";
 import { videoActions, type VideoResponse } from "./video-api";
 
@@ -46,6 +47,14 @@ export function ScriptReview({ video, onChange }: { video: VideoRecord; onChange
 							<p className="font-ui text-[13px] text-jlt-strong">{VIDEO_APPROACHES[script.approach]}</p>
 						</div>
 					)}
+					{script.takeaways?.length ? (
+						<div data-testid="script-takeaways" className="mt-3.5 border-b border-border px-2.5 pb-3.5 first:mt-0">
+							<div className="mb-1.5 font-ui text-xs text-jlt-faint">Takeaways</div>
+							<ul className="flex list-disc flex-col gap-1 pl-4 font-ui text-[13px] text-jlt-strong marker:text-jlt-faint">
+								{script.takeaways.map((t, i) => <li key={i}><Tex text={t} /></li>)}
+							</ul>
+						</div>
+					) : null}
 					{GROUPS.filter(([part]) => script.scenes.some((s) => s.part === part)).map(([part, name]) => (
 						<div key={part} data-testid="outline-group" className="mt-3.5 first:mt-0">
 							<div className="mx-2.5 mb-1.5 font-ui text-xs text-jlt-faint">{name}</div>

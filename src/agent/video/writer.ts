@@ -6,7 +6,7 @@ import { runSubmitAgent } from "../subagents/submit-agent.ts";
 import { toToolResult } from "../tool-execute.ts";
 import { promptFor } from "./prompt-files.ts";
 import {
-	APPROACH_IDS, FULL_SEGMENT_WORDS, LEGEND_COLORS, SCENE_PARTS, SHORT_MAX_WORDS, VIDEO_APPROACHES, allocationText, scriptWords, segmentWords, slugify, validateScript,
+	APPROACH_IDS, FULL_SEGMENT_WORDS, LEGEND_COLORS, MAX_TAKEAWAYS, SCENE_PARTS, SHORT_MAX_WORDS, VIDEO_APPROACHES, allocationText, scriptWords, segmentWords, slugify, validateScript,
 	type EarlierVideo, type GatheredSources, type LegendColor, type ScenePart, type VideoApproach, type VideoKind, type VideoScript, type VideoSegment, type VideoSettings,
 } from "../../core/videos.ts";
 
@@ -84,7 +84,7 @@ export function writerPrompt(i: WriterInput): string {
 		const p = i.previous;
 		const kept = p.scenes.flatMap((sc) => sc.segments.filter((sg) => sg.edited).map((sg) => sg.key));
 		const pronunciations = p.pronunciations?.map((x) => ({ word: x.word, sounds_like: x.sayLike }));
-		parts.push(`THE CURRENT SCRIPT (revise it; keep scene names and segment keys where the content stays${p.approach ? ", and keep its approach unless the changes asked for need another" : ""}):\n${JSON.stringify({ title: p.title, ...(p.approach ? { approach: p.approach } : {}), ...(p.legend ? { legend: p.legend } : {}), scenes: p.scenes, check: p.check, claims: p.claims, ...(pronunciations?.length ? { pronunciations } : {}) })}`);
+		parts.push(`THE CURRENT SCRIPT (revise it; keep scene names and segment keys where the content stays${p.approach ? ", and keep its approach unless the changes asked for need another" : ""}):\n${JSON.stringify({ title: p.title, ...(p.approach ? { approach: p.approach } : {}), ...(p.legend ? { legend: p.legend } : {}), scenes: p.scenes, ...(p.takeaways?.length ? { takeaways: p.takeaways } : {}), check: p.check, claims: p.claims, ...(pronunciations?.length ? { pronunciations } : {}) })}`);
 		// Without its check, a rewrite reruns the Python only to get the same output back.
 		parts.push(`${wordCounts(p)} Its check is the Python output its numbers came from: submit it as it is while those numbers stay, and run run_python for any new or changed number.`);
 		if (kept.length) parts.push(`The learner edited these segments; keep them word for word: ${kept.join(", ")}.`);
@@ -159,6 +159,9 @@ const schema = Type.Object({
 		visual: Type.String({ description: "The core visual this scene builds and keeps." }),
 		segments: Type.Array(segmentSchema),
 	})),
+	takeaways: Type.Array(Type.String({ description: "One plain sentence of at most 25 words saying what the video shows; math in $…$." }), {
+		description: "What a viewer walks away with, shown as bullets under the video: 3–5 in a full video, 1–3 in a short. The \"aha\" first, then the steps that build it, in the video's order.",
+	}),
 	check: Type.String({ description: "The output of the Python that checked the example's numbers." }),
 	claims: Type.Array(Type.String(), { description: "Ids from THE CLAIMS that the video teaches." }),
 	pronunciations: pronunciationsSchema,
@@ -166,6 +169,8 @@ const schema = Type.Object({
 export type Raw = {
 	title: string; approach?: VideoApproach; check: string; claims: string[]; pronunciations?: { word: string; sounds_like: string }[];
 	legend: { name: string; color: LegendColor; meaning: string }[];
+	/** Required of the model; absent from the reference shorts' script.json. */
+	takeaways?: string[];
 	scenes: { name: string; title: string; part: ScenePart; visual: string; segments: { key: string; text: string; beats: { cue: string; show: string }[] }[] }[];
 };
 
@@ -181,11 +186,14 @@ export const toScript = (raw: Raw, previous?: VideoScript): VideoScript => {
 	const pronunciations = (raw.pronunciations ?? [])
 		.map((p) => ({ word: p.word.trim(), sayLike: p.sounds_like.trim() }))
 		.filter((p) => p.word && p.sayLike && narration.includes(p.word));
+	// Trimmed rather than checked: a bad bullet isn't worth a resubmit of the whole script.
+	const takeaways = (raw.takeaways ?? []).map((t) => t.trim().replace(/^[-•*]\s+/, "")).filter(Boolean).slice(0, MAX_TAKEAWAYS);
 	return keepEdits({
 		title: raw.title.trim(),
 		slug: previous?.slug ?? slugify(raw.title),
 		...(raw.approach ? { approach: raw.approach } : previous?.approach ? { approach: previous.approach } : {}),
 		legend: raw.legend.map((e) => ({ name: e.name.trim(), color: e.color, meaning: e.meaning.trim() })),
+		...(takeaways.length ? { takeaways } : previous?.takeaways?.length ? { takeaways: previous.takeaways } : {}),
 		check: raw.check.trim(),
 		claims: [...new Set(raw.claims)],
 		...(pronunciations.length ? { pronunciations } : {}),
@@ -245,7 +253,7 @@ export async function writeScript(o: WriterInput & {
 	return runSubmitAgent<VideoScript>({
 		role: "teacher",
 		toolName: "submit_script",
-		toolDescription: "Submit the whole script: title, colour legend, scenes with their visual and segments (narration and beats), the Python check and the claims covered.",
+		toolDescription: "Submit the whole script: title, colour legend, scenes with their visual and segments (narration and beats), the takeaways, the Python check and the claims covered.",
 		parameters: schema,
 		fill: (r: Raw) => toScript(r, o.previous),
 		// All the counts at once, so one resubmit can fix every segment rather than one per bounce.

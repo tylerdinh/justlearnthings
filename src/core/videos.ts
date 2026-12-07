@@ -145,6 +145,9 @@ export interface VideoScene {
 	segments: VideoSegment[];
 }
 
+/** Takeaway bullets kept from a script; the writer is asked for 3–5 in a full video, 1–3 in a short. */
+export const MAX_TAKEAWAYS = 5;
+
 export interface VideoScript {
 	title: string;
 	slug: string;
@@ -152,6 +155,11 @@ export interface VideoScript {
 	approach?: VideoApproach;
 	legend?: LegendEntry[];
 	scenes: VideoScene[];
+	/**
+	 * What a viewer walks away with, shown as bullets under the video: the "aha" first, then the steps that build it.
+	 * Math in $…$. Absent on scripts written before takeaways existed.
+	 */
+	takeaways?: string[];
 	/** The Python check's output for the worked example's numbers. */
 	check: string;
 	claims: string[];
