@@ -17,7 +17,8 @@ export const PINS = {
 		bytes: 14_375_545,
 	},
 	python: { version: "3.12.12", bytes: 17_000_000 },
-	videoEnv: { python: "3.12.12", bytes: 400_000_000 },
+	// Bytes: what each platform's lock downloads.
+	videoEnv: { python: "3.12.12", bytes: { "mac-arm64": 400_000_000, "linux-x64": 575_000_000, "win-x64": 420_000_000 } },
 	kokoro: { repo: "hexgrad/Kokoro-82M", revision: "f3ff3571791e39611d31c381e3a41a3af07b4987", bytes: 363_323_757 },
 	// Martin Riedl's static macOS arm64 release builds (libass, fontconfig, x264).
 	ffmpeg: {
