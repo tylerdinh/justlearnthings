@@ -6,7 +6,8 @@
 //
 // On CI it installs the app's video tools, uses their Python and renders a Manim scene with LaTeX. Elsewhere, set
 // JLT_CHECK_RUNTIME to a runtime folder that has them, or it uses Python 3.12 or later from JLT_CHECK_PYTHON,
-// `python3` or `python` and renders nothing. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer.
+// `python3` or `python` and renders nothing. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer;
+// JLT_CHECK_ONLY="TCP|shared memory" tries only the attacks with those words in their names.
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as dgram from "node:dgram";
@@ -423,7 +424,9 @@ try {
 	if (await outside(["-c", long]).then((r) => r.code !== 0) && !WINDOWS) failed("the long program runs outside");
 	await manim();
 	console.log("\nBreaking out");
-	for (const a of attacks) if (a.on !== false) await attack(a);
+	const only = new RegExp(process.env.JLT_CHECK_ONLY ?? "");
+	for (const a of attacks) if (a.on !== false && only.test(a.name)) await attack(a);
+	if (process.env.JLT_CHECK_ONLY) skip("every other attack", "JLT_CHECK_ONLY is set");
 	console.log("\nOutliving a run");
 	await outlive("outlive a timeout", true, () => inSandbox(RUNAWAY(true), STOP_MS));
 	await outlive("outlive Stop", true, () => inSandbox(RUNAWAY(true), undefined, AbortSignal.timeout(STOP_MS)));
