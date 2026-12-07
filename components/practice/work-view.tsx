@@ -7,17 +7,20 @@ import { PaperView } from "./paper-view";
 import { FileDrop, FileRow, WORK_ACCEPT } from "./file-drop";
 import { MathInline, MathText } from "./math-text";
 import { practiceActions, type SetResponse } from "./practice-api";
+import type { WorkMode } from "./mode-chooser";
 
-/** Answering: in the app by default, on paper one click away. Reworking uploaded work opens on paper. */
-export function WorkView({ set, onChange }: { set: PracticeSet; onChange: (next: SetResponse) => void }) {
-	const sub = set.submission;
-	const [onPaper, setOnPaper] = useState(() => !!sub && "files" in sub);
-	return onPaper
-		? <PaperWork set={set} onChange={onChange} onInApp={() => setOnPaper(false)} />
-		: <AnswerForm set={set} onChange={onChange} onPaper={() => setOnPaper(true)} />;
+/** Answering in the mode picked; either screen can go back to the picker. */
+export function WorkView({ set, mode, onMode, onChange }: { set: PracticeSet; mode: WorkMode; onMode: (mode: WorkMode | null) => void; onChange: (next: SetResponse) => void }) {
+	return mode === "paper"
+		? <PaperWork set={set} onChange={onChange} onChangeMode={() => onMode(null)} />
+		: <AnswerForm set={set} onChange={onChange} onChangeMode={() => onMode(null)} />;
 }
 
-function PaperWork({ set, onChange, onInApp }: { set: PracticeSet; onChange: (next: SetResponse) => void; onInApp: () => void }) {
+function ChangeMode({ onClick }: { onClick: () => void }) {
+	return <button type="button" data-testid="change-mode" onClick={onClick} className={button.link}>Change how you take it</button>;
+}
+
+function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange: (next: SetResponse) => void; onChangeMode: () => void }) {
 	const sub = set.submission;
 	const [files, setFiles] = useState<PracticeFile[]>(() => (sub && "files" in sub ? sub.files : []));
 	const [error, setError] = useState<string | null>(null);
@@ -39,7 +42,7 @@ function PaperWork({ set, onChange, onInApp }: { set: PracticeSet; onChange: (ne
 					<a href={`/api/practice/${set.id}/pdf?download=1`} className={button.quiet}>Download PDF</a>
 					<a href={`/api/practice/${set.id}/tex`} className={button.quiet}>Download .tex</a>
 					<span className="flex-1" />
-					<button type="button" data-testid="answer-in-app" onClick={onInApp} className={button.link}>Answer in the app instead</button>
+					<ChangeMode onClick={onChangeMode} />
 				</div>
 			</div>
 			<aside className="flex w-[22rem] shrink-0 flex-col gap-2 overflow-auto border-l border-border px-4 py-5">
@@ -62,7 +65,7 @@ function readDraft(id: string): Record<string, InAppAnswer> {
 }
 
 /** Drafts survive a reload. */
-function AnswerForm({ set, onChange, onPaper }: { set: PracticeSet; onChange: (next: SetResponse) => void; onPaper: () => void }) {
+function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChange: (next: SetResponse) => void; onChangeMode: () => void }) {
 	const sub = set.submission;
 	const [answers, setAnswers] = useState<Record<string, InAppAnswer>>(() => (sub && "answers" in sub ? sub.answers : {}));
 	const [error, setError] = useState<string | null>(null);
@@ -85,7 +88,7 @@ function AnswerForm({ set, onChange, onPaper }: { set: PracticeSet; onChange: (n
 			<div className="mx-auto w-full max-w-[44rem] px-8 py-8">
 				<div className="mb-7 flex items-baseline justify-between">
 					<p className="font-ui text-[13px] text-jlt-mute">{`${answered} of ${set.problems.length} answered`}</p>
-					<button type="button" onClick={onPaper} className={button.link}>Work on paper instead</button>
+					<ChangeMode onClick={onChangeMode} />
 				</div>
 				{set.problems.map((p) => {
 					const a = answers[String(p.n)] ?? {};

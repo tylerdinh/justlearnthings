@@ -14,6 +14,7 @@ import {
 import { practiceActions, usePracticeSet, type SetResponse } from "./practice-api";
 import { WorkView } from "./work-view";
 import { ResultsView } from "./results-view";
+import { ModeChooser, type WorkMode } from "./mode-chooser";
 import { costLabel, shortModel } from "@/components/flow/facts";
 
 function Countdown({ set }: { set: PracticeSet }) {
@@ -115,13 +116,20 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const [rework, setRework] = useState(false);
 	useEffect(() => { if (set?.status === "grading") setRework(false); }, [set?.status]);
 	const started = useRef(false);
+	// This visit's pick, keyed by set so "Retake similar" asks again. Until one is made, a submitted
+	// set opens in the mode it was handed in.
+	const [pick, setPick] = useState<{ id: string; mode: WorkMode | null } | null>(null);
+	const picked = pick?.id === id ? pick.mode : undefined;
+	const setPicked = (next: WorkMode | null) => setPick({ id, mode: next });
+	const sub = set?.submission;
+	const mode: WorkMode | null = picked !== undefined ? picked : sub ? ("answers" in sub ? "app" : "paper") : null;
 
-	// A timed set's countdown starts the first time it opens ready to answer.
+	// A timed set's countdown starts the first time a way to take it is picked.
 	useEffect(() => {
-		if (!set || started.current || set.status !== "ready" || !set.config.timeLimitMin || set.startedAt) return;
+		if (!set || mode === null || started.current || set.status !== "ready" || !set.config.timeLimitMin || set.startedAt) return;
 		started.current = true;
 		void practiceActions.start(id).then(setData).catch(() => {});
-	}, [set, id, setData]);
+	}, [set, mode, id, setData]);
 
 	const retake = async () => {
 		if (retaking) return;
@@ -155,7 +163,11 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 				{!set && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
 				{set && writingRun && <WritingScreen set={set} retryError={retryError} />}
 				{set && gradingRun && <GradingScreen set={set} retryError={retryError} />}
-				{set && (set.status === "ready" || (set.status === "graded" && rework)) && <WorkView set={set} onChange={setData} />}
+				{set && (set.status === "ready" || (set.status === "graded" && rework)) && (
+					mode === null
+						? <ModeChooser set={set} onPick={setPicked} />
+						: <WorkView set={set} mode={mode} onMode={setPicked} onChange={setData} />
+				)}
 				{set?.status === "graded" && !rework && <ResultsView set={set} onRework={() => setRework(true)} />}
 			</div>
 			<StatsBar turns={[]} facts={[set?.status === "graded" && set.results && `Graded in ${formatClock(set.results.seconds * 1000)}`, model, cost]} />

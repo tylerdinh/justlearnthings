@@ -76,6 +76,8 @@ export interface PracticeProblem {
 	/** One step per entry, math text. */
 	solution: string[];
 	claims: string[];
+	/** 1–3 short topic keywords; absent on sets written before keywords existed. */
+	keywords?: string[];
 }
 
 export interface InAppAnswer {
@@ -274,6 +276,68 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 		}
 	}
 	return null;
+}
+
+/** A keyword at or above this share of its questions is a strength; below it, a growth area. */
+export const STRENGTH_THRESHOLD = 0.75;
+
+export interface KeywordResult {
+	keyword: string;
+	/** Questions right, by question (halves count). */
+	earned: number;
+	/** Questions tagged with this keyword. */
+	possible: number;
+	/** earned ÷ possible, 0–1. */
+	share: number;
+	/** Problem numbers tagged with this keyword, in order. */
+	questions: number[];
+}
+
+export interface ResultsSummary {
+	earned: number;
+	possible: number;
+	/** earned ÷ possible, 0–1. */
+	share: number;
+	/** Highest share first. */
+	strengths: KeywordResult[];
+	/** Lowest share first. */
+	growth: KeywordResult[];
+}
+
+/** Sets written before keywords existed use each problem's title as its one keyword. */
+export function problemKeywords(p: Pick<PracticeProblem, "title" | "keywords">): string[] {
+	return p.keywords?.length ? p.keywords : [p.title];
+}
+
+/** Scored by question overall and per keyword; keywords group case-insensitively, labeled by their first spelling. */
+export function resultsSummary(problems: readonly PracticeProblem[], results: Pick<PracticeResults, "questions">): ResultsSummary {
+	const scores = new Map(results.questions.map((q) => [q.n, questionScore(q)]));
+	const groups = new Map<string, KeywordResult>();
+	for (const p of problems) {
+		const earned = scores.get(p.n) ?? 0;
+		const seen = new Set<string>();
+		for (const raw of problemKeywords(p)) {
+			const label = raw.trim();
+			const key = label.toLowerCase();
+			if (!key || seen.has(key)) continue;
+			seen.add(key);
+			const g = groups.get(key) ?? { keyword: label, earned: 0, possible: 0, share: 0, questions: [] };
+			g.earned += earned;
+			g.possible += 1;
+			g.questions.push(p.n);
+			groups.set(key, g);
+		}
+	}
+	const all = [...groups.values()].map((g) => ({ ...g, share: g.possible > 0 ? g.earned / g.possible : 0 }));
+	const first = (g: KeywordResult) => g.questions[0] ?? 0;
+	const { score, total } = setScore(results);
+	return {
+		earned: score,
+		possible: total,
+		share: total > 0 ? score / total : 0,
+		strengths: all.filter((g) => g.share >= STRENGTH_THRESHOLD).sort((a, b) => b.share - a.share || first(a) - first(b)),
+		growth: all.filter((g) => g.share < STRENGTH_THRESHOLD).sort((a, b) => a.share - b.share || first(a) - first(b)),
+	};
 }
 
 export function practiceSummary(set: PracticeSet): PracticeSummary {
