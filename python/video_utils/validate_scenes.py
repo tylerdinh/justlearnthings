@@ -434,7 +434,7 @@ def _timing(bm):
     f = getattr(_LOADED["module"], "DURATIONS_FILE", None)
     if f:
         try:
-            return json.loads(Path(f).read_text())
+            return json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
     return {}
@@ -679,7 +679,7 @@ def capture_segment_screenshots(filepath, scene_name=None):
     if any_beat:
         order = {n: i for i, n in enumerate(_timing(bm))}
         frames.sort(key=lambda f: (order.get(f["scene"], len(order)), f["from"]))
-        (review_dir / "frames.json").write_text(json.dumps({"frames": frames}, indent=1))
+        (review_dir / "frames.json").write_text(json.dumps({"frames": frames}, indent=1), encoding="utf-8")
         print(f"  frames.json: {len(frames)} frames")
 
     print(f"\n  {len(all_pngs)} screenshots saved to: {review_dir}")

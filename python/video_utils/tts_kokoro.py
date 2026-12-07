@@ -235,13 +235,13 @@ def _speak_run(texts: list[str], cache: Path, voice: str, speed: float) -> list[
     key = {"text": run_text, "voice": voice, "speed": speed}
     if _cached(cache, key):
         audio = _read_wav(cache)
-        words = json.loads(meta.read_text())["words"]
+        words = json.loads(meta.read_text(encoding="utf-8"))["words"]
     else:
         ahead = _AHEAD.pop((run_text, voice, speed), None)
         audio, words = ahead.result() if ahead else _gen_one(run_text, voice, speed)
         audio = normalize(audio, SR)
         _to_segment(audio).export(str(cache), format="wav")
-        meta.write_text(json.dumps({"key": key, "words": words}))
+        meta.write_text(json.dumps({"key": key, "words": words}), encoding="utf-8")
     pos = _word_char_starts(run_text, words)
     spans, lo = [], 0  # per sentence: its timed words
     for t in texts:
@@ -271,7 +271,7 @@ def _speak_run(texts: list[str], cache: Path, voice: str, speed: float) -> list[
 
 def _cached(cache: Path, key: dict) -> bool:
     meta = cache.with_suffix(".json")
-    return cache.exists() and meta.exists() and json.loads(meta.read_text()).get("key") == key
+    return cache.exists() and meta.exists() and json.loads(meta.read_text(encoding="utf-8")).get("key") == key
 
 
 def _segment_runs(narration: str) -> list[str]:
@@ -517,6 +517,6 @@ def generate_and_save(scenes: dict, audio_dir: Path,
     all_timing["segments"] = flat_seg
     all_timing["meta"] = {"sentence_gap": gap_ms / 1000.0, "segment_gap": segment_gap_ms / 1000.0,
                           "speed": speed, "voice": voice}
-    with open(audio_dir / "durations.json", "w") as f:
+    with open(audio_dir / "durations.json", "w", encoding="utf-8") as f:
         json.dump(all_timing, f, indent=2)
     return all_timing

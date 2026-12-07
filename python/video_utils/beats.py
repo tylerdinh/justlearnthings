@@ -76,7 +76,7 @@ def load_legend(path) -> dict:
     Empty when the file is missing or unreadable; a colour outside LEGEND_COLORS becomes WHITE."""
     out = _Legend()
     try:
-        entries = json.loads(Path(path).read_text())
+        entries = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return out
     if not isinstance(entries, list):

@@ -20,16 +20,19 @@ POINT_COLOR = "#F2F2F2"  # unassigned data points
 #   Linux:   sudo apt install fonts-cmu
 #   macOS:   brew install --cask font-cmu-serif
 #   Windows: download from https://www.ctan.org/pkg/cm-unicode
-import subprocess, shutil
+import subprocess, shutil, sys
 def _font_available(name):
     """Check if a font is available on the system."""
-    if shutil.which("fc-list"):  # Linux/macOS with fontconfig
+    if sys.platform != "darwin":  # what Text itself can use (TeX Live for Windows has an fc-list with other fonts)
+        import manimpango
+        return name in manimpango.list_fonts()
+    if shutil.which("fc-list"):  # macOS with fontconfig
         try:
             result = subprocess.run(["fc-list", f":family={name}"], capture_output=True, text=True, timeout=5)
             return bool(result.stdout.strip())
         except Exception:
             return False
-    return False  # Windows or no fontconfig — use system default
+    return False  # no fontconfig: use system default
 
 if _font_available("CMU Serif"):
     Text.set_default(font="CMU Serif")
@@ -189,7 +192,7 @@ def CText(*args, font_size=36, **kwargs):
 def load_timing(durations_file: str | Path) -> dict:
     """Load full timing data from durations.json."""
     try:
-        with open(durations_file) as f:
+        with open(durations_file, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return {}
