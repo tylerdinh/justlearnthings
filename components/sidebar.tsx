@@ -274,7 +274,7 @@ function SessionsSidebar() {
 	}, [chats]);
 	const lessons = useMemo(() => shown?.filter((c) => (c.kind ?? "teach") !== "practice") ?? null, [shown]);
 	const practice = useMemo(() => shown?.filter((c) => c.kind === "practice") ?? null, [shown]);
-	// Quizzes and exams lead the Practice section; older conversational practice sessions follow.
+	// Practice sets lead the Practice section; older conversational practice sessions follow.
 	const practiceSets = usePracticeSummaries(open);
 	const videos = useVideoSummaries(open);
 

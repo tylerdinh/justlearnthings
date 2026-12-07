@@ -28,15 +28,6 @@ export function topicSuggestions(model: GraphModel): TopicSuggestion[] {
 	return out;
 }
 
-export function matchSuggestions(all: readonly TopicSuggestion[], query: string, chosen: readonly string[], limit = 5): TopicSuggestion[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return [];
-	const taken = new Set(chosen.map((c) => c.toLowerCase()));
-	const hits = all.filter((s) => !taken.has(s.label.toLowerCase()) && s.label.toLowerCase().includes(q));
-	hits.sort((a, b) => Number(!a.label.toLowerCase().startsWith(q)) - Number(!b.label.toLowerCase().startsWith(q)));
-	return hits.slice(0, limit);
-}
-
 export function useTopicSuggestions(): TopicSuggestion[] {
 	const { snapshot } = useGraphSnapshot();
 	const fields = useFieldTags();

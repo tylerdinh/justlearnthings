@@ -28,7 +28,9 @@ export function voiceLabel(s: { voice: VideoVoice; voiceName?: string }): string
 
 /** Every video is 1080p at 30 fps with burned-in captions plus an .srt. */
 export const VIDEO_FPS = 30;
-export const LENGTH_PRESETS = [5, 8, 12, 15, 20, 25, 30] as const;
+/** A full video's length: any whole number of minutes in this range. */
+export const FULL_MINUTES = [5, 30] as const;
+export const DEFAULT_FULL_MINUTES = 12;
 /** A short stays under a minute: about 125 words, at most 135. */
 export const SHORT_WORD_TARGET = 125;
 export const SHORT_MAX_WORDS = 135;
@@ -74,13 +76,13 @@ export interface VideoSource {
 export interface VideoSettings {
 	kind: VideoKind;
 	sources: VideoSource[];
-	/** Full videos: a length preset. Shorts: always 1. */
+	/** Full videos: a whole number in FULL_MINUTES. Shorts: always 1. */
 	minutes: number;
 	voice: VideoVoice;
 	/** Kept for the message if the voice is deleted later. */
 	voiceName?: string;
 	review: boolean;
-	/** Shorts only; optional. */
+	/** Optional. With sources, the idea to build on them; alone, it's taught from well-established material. */
 	concept: string;
 }
 
@@ -145,6 +147,9 @@ export interface VideoScene {
 	segments: VideoSegment[];
 }
 
+/** Takeaway bullets kept from a script; the writer is asked for 3–5 in a full video, 1–3 in a short. */
+export const MAX_TAKEAWAYS = 5;
+
 export interface VideoScript {
 	title: string;
 	slug: string;
@@ -152,6 +157,11 @@ export interface VideoScript {
 	approach?: VideoApproach;
 	legend?: LegendEntry[];
 	scenes: VideoScene[];
+	/**
+	 * What a viewer walks away with, shown as bullets under the video: the "aha" first, then the steps that build it.
+	 * Math in $…$. Absent on scripts written before takeaways existed.
+	 */
+	takeaways?: string[];
 	/** The Python check's output for the worked example's numbers. */
 	check: string;
 	claims: string[];
@@ -195,6 +205,8 @@ export interface VideoRecord {
 	models?: { writer?: string; coder?: string; reviewer?: string };
 	/** The full video a short was made from. */
 	parent?: string;
+	/** Renamed by the learner: a rewritten script no longer sets the title. */
+	renamed?: boolean;
 	layoutRounds?: number;
 	timings?: VideoTiming[];
 }
@@ -536,13 +548,13 @@ function parseSource(v: unknown): VideoSource | null {
 	return null;
 }
 
-const nearestPreset = (m: unknown) => {
-	const n = typeof m === "number" && Number.isFinite(m) ? m : 12;
-	return LENGTH_PRESETS.reduce((best, p) => (Math.abs(p - n) < Math.abs(best - n) ? p : best), LENGTH_PRESETS[0] as number);
+const fullMinutes = (m: unknown) => {
+	const n = typeof m === "number" && Number.isFinite(m) ? Math.round(m) : DEFAULT_FULL_MINUTES;
+	return Math.min(FULL_MINUTES[1], Math.max(FULL_MINUTES[0], n));
 };
 
 /** A video needs something to be made from: a source, or for a short, just its concept. */
-export const hasVideoMaterial = (s: Pick<VideoSettings, "kind" | "sources" | "concept">) => s.sources.length > 0 || (s.kind === "short" && s.concept.trim() !== "");
+export const hasVideoMaterial = (s: Pick<VideoSettings, "sources" | "concept">) => s.sources.length > 0 || s.concept.trim() !== "";
 
 export function parseVideoSettings(raw: unknown): { ok: true; settings: VideoSettings } | { ok: false; error: string } {
 	if (!raw || typeof raw !== "object") return { ok: false, error: "Send the video settings." };
@@ -550,14 +562,14 @@ export function parseVideoSettings(raw: unknown): { ok: true; settings: VideoSet
 	const kind: VideoKind = r.kind === "short" ? "short" : "full";
 	const sources = (Array.isArray(r.sources) ? r.sources : []).map(parseSource).filter((s): s is VideoSource => s !== null).slice(0, 12);
 	const concept = typeof r.concept === "string" ? r.concept.trim().slice(0, 300) : "";
-	if (!hasVideoMaterial({ kind, sources, concept })) return { ok: false, error: kind === "short" ? "Name the concept, or add a lesson, some claims or notes to make it from." : "Add a lesson, some claims or notes to make it from." };
+	if (!hasVideoMaterial({ sources, concept })) return { ok: false, error: "Add what it's about: a lesson, claims, notes or a concept." };
 	const voice: VideoVoice = VIDEO_VOICES.includes(r.voice as KokoroVoice) || (typeof r.voice === "string" && cloneVoiceId(r.voice)) ? (r.voice as VideoVoice) : DEFAULT_VOICE;
 	return {
 		ok: true,
 		settings: {
 			kind,
 			sources,
-			minutes: kind === "short" ? 1 : nearestPreset(r.minutes),
+			minutes: kind === "short" ? 1 : fullMinutes(r.minutes),
 			voice,
 			review: r.review !== false,
 			concept,

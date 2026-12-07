@@ -1,8 +1,8 @@
-import type { PracticeKind, PracticeTopic } from "@/src/core";
+import type { PracticeTopic } from "@/src/core";
 
 // sessionStorage, so a long claim list never rides the URL.
 
-export type PracticeSeed = { kind?: PracticeKind; topics: PracticeTopic[]; from?: string };
+export type PracticeSeed = { topics: PracticeTopic[] };
 
 const KEY = "jlt:practice-seed";
 
@@ -19,9 +19,7 @@ export function takePracticeSeed(): PracticeSeed | null {
 		const parsed = JSON.parse(raw) as PracticeSeed;
 		if (!Array.isArray(parsed.topics)) return null;
 		return {
-			kind: parsed.kind === "exam" ? "exam" : parsed.kind === "quiz" ? "quiz" : undefined,
 			topics: parsed.topics.filter((t) => t && typeof t.label === "string" && Array.isArray(t.claimIds)).map((t) => ({ label: t.label, claimIds: t.claimIds.filter((c) => typeof c === "string") })),
-			...(typeof parsed.from === "string" ? { from: parsed.from } : {}),
 		};
 	} catch {
 		return null;

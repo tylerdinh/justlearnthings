@@ -7,6 +7,8 @@ export const VIDEOS_CHANGED = "jlt:videos-changed";
 export const notifyVideosChanged = () => window.dispatchEvent(new Event(VIDEOS_CHANGED));
 
 export type VideoResponse = { video: VideoRecord; cost: number | null; frames: string[]; transcript: { text: string; start: number; end: number }[] };
+/** Runs a video action, showing what it returns; false when it failed. */
+export type VideoAct = (fn: () => Promise<Partial<VideoResponse> & { video: VideoRecord }>) => Promise<boolean>;
 
 async function json<T>(res: Response): Promise<T> {
 	const body = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -14,6 +16,7 @@ async function json<T>(res: Response): Promise<T> {
 	return body;
 }
 const post = (url: string, body?: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+const patch = (id: string, body: unknown) => fetch(`/api/videos/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export async function listVideos(): Promise<VideoSummary[]> {
 	return (await json<{ videos: VideoSummary[] }>(await fetch("/api/videos", { cache: "no-store" }))).videos;
@@ -72,7 +75,8 @@ export function useVoices(): VoiceSummary[] | null {
 }
 
 export const videoActions = {
-	edit: async (id: string, edits: { key: string; text: string }[]) => json<VideoResponse>(await fetch(`/api/videos/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ edits }) })),
+	edit: async (id: string, edits: { key: string; text: string }[]) => json<VideoResponse>(await patch(id, { edits })),
+	rename: async (id: string, title: string) => { const out = await json<VideoResponse>(await patch(id, { title })); notifyVideosChanged(); return out; },
 	revise: async (id: string, feedback: string) => json<{ video: VideoRecord }>(await post(`/api/videos/${id}/revise`, { feedback })),
 	approve: async (id: string) => { const out = await json<{ video: VideoRecord }>(await post(`/api/videos/${id}/approve`)); notifyVideosChanged(); return out; },
 	stop: async (id: string) => json<{ video: VideoRecord }>(await post(`/api/videos/${id}/stop`)),
@@ -99,7 +103,13 @@ export function useVideo(id: string, initial?: VideoResponse | null) {
 			setData((prev) => { if (prev && prev.video.status !== body.video.status) notifyVideosChanged(); return body; });
 		} catch { /* keep the last good state */ }
 	}, [id]);
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		void load();
+		// A rename or delete from the sidebar shows here too.
+		const reload = () => void load();
+		window.addEventListener(VIDEOS_CHANGED, reload);
+		return () => window.removeEventListener(VIDEOS_CHANGED, reload);
+	}, [load]);
 	const working = busy(data?.video);
 	useEffect(() => {
 		if (!working) return;

@@ -2,6 +2,7 @@
 // and `*italic*`, paragraphs split by blank lines. Nothing else.
 import type { JobUsage } from "./contracts/jobs.ts";
 
+/** Old records only: new practice sets have no kind (docs/adr/0001-practice-sets-have-no-quiz-exam-kind.md). */
 export type PracticeKind = "quiz" | "exam";
 export type QuestionType = "mc" | "multi" | "short" | "free";
 export const QUESTION_TYPES: readonly QuestionType[] = ["mc", "multi", "short", "free"];
@@ -14,6 +15,16 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 
 export type PracticeStatus = "generating" | "ready" | "grading" | "graded" | "failed";
 
+/** Writing runs write → typeset; grading runs read (uploaded work only) → grade. */
+export type PracticeStep = "write" | "typeset" | "read" | "grade";
+export const PRACTICE_STEP_LABEL: Record<PracticeStep, string> = {
+	write: "Writing problems",
+	typeset: "Typesetting",
+	read: "Reading your work",
+	grade: "Grading",
+};
+export type StepTime = { startedAt: string; endedAt?: string };
+
 export interface PracticeTopic {
 	label: string;
 	claimIds: string[];
@@ -23,14 +34,15 @@ export interface PracticeFile {
 	id: string;
 	name: string;
 	kind: PracticeFileKind;
-	/** Page count for PDFs; 1 for images and text. */
+	/** Page count for PDFs; 1 for images, text and slides. */
 	pages: number;
 	bytes: number;
 }
-export type PracticeFileKind = "pdf" | "image" | "text";
+export type PracticeFileKind = "pdf" | "image" | "text" | "pptx";
 
 export interface PracticeConfig {
-	kind: PracticeKind;
+	/** Old records only. */
+	kind?: PracticeKind;
 	topics: PracticeTopic[];
 	/** Notes, slides or readings to draw from. */
 	scope: PracticeFile[];
@@ -41,9 +53,9 @@ export interface PracticeConfig {
 	style: PracticeFile | null;
 	instructions: string;
 	problems: number;
-	/** Exams only; quizzes score one point per problem. */
-	totalPoints: number | null;
-	/** Exams only; null = untimed. */
+	/** Old exams only: new sets score one point per problem. */
+	totalPoints?: number | null;
+	/** Null = untimed. */
 	timeLimitMin: number | null;
 	/** Problem titles to avoid repeating. */
 	avoid?: string[];
@@ -108,16 +120,19 @@ export interface PracticeSet {
 	version: 1;
 	id: string;
 	title: string;
-	kind: PracticeKind;
+	/** Old records only. */
+	kind?: PracticeKind;
 	createdAt: string;
 	updatedAt: string;
 	config: PracticeConfig;
 	status: PracticeStatus;
 	progress?: string;
+	/** When each step of the current writing or grading run started and ended. */
+	steps?: Partial<Record<PracticeStep, StepTime>>;
 	/** `during` says which run to try again. */
 	error?: { message: string; during: "generating" | "grading" };
 	problems: PracticeProblem[];
-	/** When the learner first opened a ready exam; the timer's start. */
+	/** When the learner first opened a ready, timed set; the countdown's start. */
 	startedAt?: string;
 	submission?: { files: PracticeFile[]; at: string } | { answers: Record<string, InAppAnswer>; at: string };
 	results?: PracticeResults;
@@ -129,7 +144,6 @@ export interface PracticeSet {
 export interface PracticeSummary {
 	id: string;
 	title: string;
-	kind: PracticeKind;
 	status: PracticeStatus;
 	problems: number;
 	score: number | null;
@@ -138,23 +152,18 @@ export interface PracticeSummary {
 	updatedAt: string;
 }
 
-export const PRACTICE_LIMITS = {
-	quiz: { problems: [1, 15] },
-	exam: { problems: [2, 30], points: [10, 500], minutes: [5, 300] },
-} as const;
+export const PRACTICE_LIMITS = { problems: [1, 30], minutes: [5, 300] } as const;
 
-export function defaultPracticeConfig(kind: PracticeKind = "quiz"): PracticeConfig {
+export function defaultPracticeConfig(): PracticeConfig {
 	return {
-		kind,
 		topics: [],
 		scope: [],
 		scopeOnly: true,
 		types: ["mc", "short", "free"],
 		style: null,
 		instructions: "",
-		problems: kind === "quiz" ? 5 : 6,
-		totalPoints: kind === "exam" ? 100 : null,
-		timeLimitMin: kind === "exam" ? 75 : null,
+		problems: 5,
+		timeLimitMin: null,
 	};
 }
 
@@ -167,8 +176,7 @@ const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
 export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeConfig } | { ok: false; error: string } {
 	if (!raw || typeof raw !== "object") return { ok: false, error: "Send the practice settings." };
 	const r = raw as Record<string, unknown>;
-	const kind: PracticeKind = r.kind === "exam" ? "exam" : "quiz";
-	const base = defaultPracticeConfig(kind);
+	const base = defaultPracticeConfig();
 	const topics = Array.isArray(r.topics)
 		? r.topics.flatMap((t): PracticeTopic[] => {
 			if (!t || typeof t !== "object") return [];
@@ -182,19 +190,16 @@ export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeC
 	const style = isFileRef(r.style) ? r.style : null;
 	if (types.length === 0) return { ok: false, error: "Pick at least one question type." };
 	if (topics.length === 0 && scope.length === 0) return { ok: false, error: "Add a topic or some notes to draw from." };
-	const limits = PRACTICE_LIMITS[kind];
 	const config: PracticeConfig = {
-		kind,
 		topics,
 		scope,
 		scopeOnly: scope.length > 0 && r.scopeOnly !== false,
 		types,
 		style,
 		instructions: typeof r.instructions === "string" ? r.instructions.trim().slice(0, 2000) : "",
-		problems: clampInt(r.problems, limits.problems[0], limits.problems[1], base.problems),
-		totalPoints: kind === "exam" ? clampInt(r.totalPoints, PRACTICE_LIMITS.exam.points[0], PRACTICE_LIMITS.exam.points[1], 100) : null,
-		timeLimitMin: kind === "exam" && r.timeLimitMin !== null && r.timeLimitMin !== undefined && r.timeLimitMin !== ""
-			? clampInt(r.timeLimitMin, PRACTICE_LIMITS.exam.minutes[0], PRACTICE_LIMITS.exam.minutes[1], 75)
+		problems: clampInt(r.problems, PRACTICE_LIMITS.problems[0], PRACTICE_LIMITS.problems[1], base.problems),
+		timeLimitMin: r.timeLimitMin !== null && r.timeLimitMin !== undefined && r.timeLimitMin !== ""
+			? clampInt(r.timeLimitMin, PRACTICE_LIMITS.minutes[0], PRACTICE_LIMITS.minutes[1], 60)
 			: null,
 	};
 	if (Array.isArray(r.avoid)) config.avoid = r.avoid.filter((x): x is string => typeof x === "string").slice(0, 60);
@@ -204,12 +209,22 @@ export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeC
 function isFileRef(v: unknown): v is PracticeFile {
 	if (!v || typeof v !== "object") return false;
 	const f = v as PracticeFile;
-	return typeof f.id === "string" && /^[a-z0-9_-]{6,64}$/i.test(f.id) && typeof f.name === "string" && ["pdf", "image", "text"].includes(f.kind)
+	return typeof f.id === "string" && /^[a-z0-9_-]{6,64}$/i.test(f.id) && typeof f.name === "string" && ["pdf", "image", "text", "pptx"].includes(f.kind)
 		&& typeof f.pages === "number" && typeof f.bytes === "number";
 }
 
 export function totalPoints(problems: readonly PracticeProblem[]): number {
 	return problems.reduce((s, p) => s + p.points, 0);
+}
+
+/** A question's score as a share of one point, in halves: practice sets are scored by question. */
+export function questionScore(q: Pick<QuestionResult, "score" | "points">): number {
+	return q.points > 0 ? clampScore(q.score / q.points, 1) : 0;
+}
+
+/** Questions right out of questions asked ("4 / 5"); an old exam's points are scaled to one per question. */
+export function setScore(results: Pick<PracticeResults, "questions">): { score: number; total: number } {
+	return { score: results.questions.reduce((s, q) => s + questionScore(q), 0), total: results.questions.length };
 }
 
 /** Rounds to half points, within [0, points]. */
@@ -230,13 +245,6 @@ export function scoreChoice(problem: Pick<PracticeProblem, "type" | "points" | "
 	return clampScore((problem.points * Math.max(0, right - wrong)) / correct.size, problem.points);
 }
 
-/** Only full marks and zero get a color; partial stays neutral. */
-export function scoreTone(score: number, points: number): "full" | "zero" | "partial" {
-	if (score >= points) return "full";
-	if (score <= 0) return "zero";
-	return "partial";
-}
-
 export function formatScore(n: number): string {
 	return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
@@ -251,9 +259,6 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 		if (!config.types.includes(p.type)) return `${at}: type "${p.type}" was not asked for. Use only ${config.types.join(", ")}.`;
 		if (!p.statement.trim()) return `${at}: the statement is empty.`;
 		if (p.solution.length === 0) return `${at}: give the solution as steps.`;
-		const keywords = p.keywords ?? [];
-		if (keywords.length < 1 || keywords.length > 3) return `${at}: give 1 to 3 keywords.`;
-		if (keywords.some((k) => k.length > 40)) return `${at}: keep each keyword under 40 characters.`;
 		if (!(p.points > 0)) return `${at}: points must be positive.`;
 		if (p.type === "mc" || p.type === "multi") {
 			const n = p.choices?.length ?? 0;
@@ -270,18 +275,17 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 			if (unknown.length > 0) return `${at}: unknown claim id ${unknown[0]}. Use only ids from the claim list, or none.`;
 		}
 	}
-	if (config.totalPoints !== null && totalPoints(problems) !== config.totalPoints) {
-		return `Points must add up to ${config.totalPoints} (they add up to ${totalPoints(problems)}).`;
-	}
 	return null;
 }
 
-/** A keyword at or above this share of its points is a strength; below it, a growth area. */
+/** A keyword at or above this share of its questions is a strength; below it, a growth area. */
 export const STRENGTH_THRESHOLD = 0.75;
 
 export interface KeywordResult {
 	keyword: string;
+	/** Questions right, by question (halves count). */
 	earned: number;
+	/** Questions tagged with this keyword. */
 	possible: number;
 	/** earned ÷ possible, 0–1. */
 	share: number;
@@ -289,7 +293,7 @@ export interface KeywordResult {
 	questions: number[];
 }
 
-export interface QuizSummary {
+export interface ResultsSummary {
 	earned: number;
 	possible: number;
 	/** earned ÷ possible, 0–1. */
@@ -305,9 +309,9 @@ export function problemKeywords(p: Pick<PracticeProblem, "title" | "keywords">):
 	return p.keywords?.length ? p.keywords : [p.title];
 }
 
-/** Points share overall and per keyword; keywords group case-insensitively, labeled by their first spelling. */
-export function quizSummary(problems: readonly PracticeProblem[], results: Pick<PracticeResults, "score" | "total" | "questions">): QuizSummary {
-	const scores = new Map(results.questions.map((q) => [q.n, q.score]));
+/** Scored by question overall and per keyword; keywords group case-insensitively, labeled by their first spelling. */
+export function resultsSummary(problems: readonly PracticeProblem[], results: Pick<PracticeResults, "questions">): ResultsSummary {
+	const scores = new Map(results.questions.map((q) => [q.n, questionScore(q)]));
 	const groups = new Map<string, KeywordResult>();
 	for (const p of problems) {
 		const earned = scores.get(p.n) ?? 0;
@@ -319,17 +323,18 @@ export function quizSummary(problems: readonly PracticeProblem[], results: Pick<
 			seen.add(key);
 			const g = groups.get(key) ?? { keyword: label, earned: 0, possible: 0, share: 0, questions: [] };
 			g.earned += earned;
-			g.possible += p.points;
+			g.possible += 1;
 			g.questions.push(p.n);
 			groups.set(key, g);
 		}
 	}
 	const all = [...groups.values()].map((g) => ({ ...g, share: g.possible > 0 ? g.earned / g.possible : 0 }));
 	const first = (g: KeywordResult) => g.questions[0] ?? 0;
+	const { score, total } = setScore(results);
 	return {
-		earned: results.score,
-		possible: results.total,
-		share: results.total > 0 ? results.score / results.total : 0,
+		earned: score,
+		possible: total,
+		share: total > 0 ? score / total : 0,
 		strengths: all.filter((g) => g.share >= STRENGTH_THRESHOLD).sort((a, b) => b.share - a.share || first(a) - first(b)),
 		growth: all.filter((g) => g.share < STRENGTH_THRESHOLD).sort((a, b) => a.share - b.share || first(a) - first(b)),
 	};
@@ -339,23 +344,19 @@ export function practiceSummary(set: PracticeSet): PracticeSummary {
 	return {
 		id: set.id,
 		title: set.title,
-		kind: set.kind,
 		status: set.status,
 		problems: set.problems.length || set.config.problems,
-		score: set.results?.score ?? null,
-		total: set.results?.total ?? (set.problems.length ? totalPoints(set.problems) : set.config.totalPoints ?? set.config.problems),
+		score: set.results ? setScore(set.results).score : null,
+		total: set.results ? setScore(set.results).total : set.problems.length || set.config.problems,
 		createdAt: set.createdAt,
 		updatedAt: set.updatedAt,
 	};
 }
 
-export function practiceSubtitle(set: Pick<PracticeSet, "kind" | "problems" | "config">): string {
+export function practiceSubtitle(set: Pick<PracticeSet, "problems" | "config">): string {
 	const n = set.problems.length || set.config.problems;
 	const parts = [`${n} ${n === 1 ? "problem" : "problems"}`];
-	if (set.kind === "exam") {
-		parts.push(`${set.problems.length ? totalPoints(set.problems) : set.config.totalPoints} points`);
-		if (set.config.timeLimitMin) parts.push(`${set.config.timeLimitMin} minutes`);
-	}
+	if (set.config.timeLimitMin) parts.push(`${set.config.timeLimitMin} minutes`);
 	return `${parts.join(", ")}. Show all work.`;
 }
 
@@ -420,7 +421,7 @@ export function mathTextToTex(s: string): string {
 const ANSWER_SPACE: Record<QuestionType, string> = { mc: "1.5em", multi: "1.5em", short: "6em", free: "16em" };
 
 /** Latin Modern keeps text and math one family, matching KaTeX's Computer Modern in the app. */
-export function practiceTex(set: Pick<PracticeSet, "title" | "kind" | "problems" | "config">): string {
+export function practiceTex(set: Pick<PracticeSet, "title" | "problems" | "config">): string {
 	const lines = [
 		"\\documentclass[11pt]{article}",
 		"\\usepackage[utf8]{inputenc}",
@@ -441,9 +442,8 @@ export function practiceTex(set: Pick<PracticeSet, "title" | "kind" | "problems"
 		"\\vspace{1.2em}",
 	];
 	for (const p of set.problems) {
-		const pts = set.kind === "exam" ? ` (${p.points} ${p.points === 1 ? "point" : "points"})` : "";
 		lines.push("\\begin{samepage}");
-		lines.push(`\\textbf{${p.n}.}${pts}\\quad ${mathTextToTex(p.statement)}\\par`);
+		lines.push(`\\textbf{${p.n}.}\\quad ${mathTextToTex(p.statement)}\\par`);
 		if (p.type === "multi") lines.push("\\textit{Select all that apply.}\\par");
 		if (p.choices?.length) {
 			lines.push("\\begin{enumerate}[label=(\\Alph*),itemsep=2pt,topsep=4pt]");

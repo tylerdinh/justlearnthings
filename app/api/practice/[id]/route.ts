@@ -8,7 +8,7 @@ export async function GET(_request: Request, { params }: Ctx) {
 	return set ? Response.json({ set, cost: practiceCost(set) }) : Response.json({ error: "Not found." }, { status: 404 });
 }
 
-/** { title } renames; { start: true } starts an exam's clock (once). */
+/** { title } renames; { start: true } starts a timed set's clock (once). */
 export async function PATCH(request: Request, { params }: Ctx) {
 	const { id } = await params;
 	let body: { title?: unknown; start?: unknown } = {};

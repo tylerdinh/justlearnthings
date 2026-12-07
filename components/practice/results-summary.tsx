@@ -1,11 +1,9 @@
 "use client";
 
-import { formatScore, scoreTone, type KeywordResult, type QuizSummary } from "@/src/core";
+import { formatScore, type KeywordResult, type ResultsSummary } from "@/src/core";
+import { DetailLabel } from "@/components/flow/list-detail";
+import { button } from "@/components/flow/styles";
 import { MathInline } from "./math-text";
-
-const sec = "mt-6 mb-2 font-ui text-[13px] text-jlt-mute";
-const quietButton = "rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover";
-const toneClass = { full: "text-ok", zero: "text-bad", partial: "text-jlt-mute" } as const;
 
 const RADIUS = 34;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -24,10 +22,15 @@ function ScoreRing({ share }: { share: number }) {
 	);
 }
 
+/** Colored like a question's mark: all right, none right, or in between. */
+function shareTone(share: number): string {
+	return share >= 1 ? "text-ok" : share <= 0 ? "text-bad" : "text-jlt-mute";
+}
+
 function KeywordList({ title, items, onOpen, testid }: { title: string; items: KeywordResult[]; onOpen: (n: number) => void; testid: string }) {
 	if (items.length === 0) return null;
 	return <>
-		<h4 className={sec}>{title}</h4>
+		<DetailLabel>{title}</DetailLabel>
 		<ul data-testid={testid}>
 			{items.map((k) => (
 				<li key={k.keyword} className="flex items-baseline gap-3 border-b border-border py-2.5 font-ui text-[14px]">
@@ -38,28 +41,28 @@ function KeywordList({ title, items, onOpen, testid }: { title: string; items: K
 								className="rounded-sm px-1.5 py-0.5 font-mono text-xs text-jlt-mute transition-colors hover:bg-jlt-hover hover:text-foreground">{`Q${n}`}</button>
 						))}
 					</span>
-					<span className={`w-14 shrink-0 text-right font-mono text-xs ${toneClass[scoreTone(k.earned, k.possible)]}`}>{`${formatScore(k.earned)}/${formatScore(k.possible)}`}</span>
+					<span className={`w-14 shrink-0 text-right font-mono text-xs ${shareTone(k.share)}`}>{`${formatScore(k.earned)} / ${formatScore(k.possible)}`}</span>
 				</li>
 			))}
 		</ul>
 	</>;
 }
 
-export function QuizSummaryPane({ summary, onOpen, onReviewGrowth }: { summary: QuizSummary; onOpen: (n: number) => void; onReviewGrowth: () => void }) {
+export function ResultsSummaryPane({ summary, onOpen, onReviewGrowth }: { summary: ResultsSummary; onOpen: (n: number) => void; onReviewGrowth: () => void }) {
 	return (
-		<div data-testid="quiz-summary">
-			<span className="font-ui text-[13px] text-jlt-mute">Summary</span>
-			<div className="mt-3 flex items-center gap-5">
+		<div data-testid="results-summary">
+			<h2 className="mb-2.5 font-ui text-[13px] text-jlt-mute">Summary</h2>
+			<div className="flex items-center gap-5">
 				<ScoreRing share={summary.share} />
-				<p data-testid="summary-points" className="font-prose text-[20px] text-foreground">
-					{`${formatScore(summary.earned)} of ${formatScore(summary.possible)} points`}
+				<p data-testid="summary-score" className="font-mono text-[22px] text-foreground tabular-nums">
+					{`${formatScore(summary.earned)} / ${formatScore(summary.possible)}`}
 				</p>
 			</div>
 			<KeywordList title="Strengths" items={summary.strengths} onOpen={onOpen} testid="summary-strengths" />
 			<KeywordList title="Growth areas" items={summary.growth} onOpen={onOpen} testid="summary-growth" />
 			{summary.growth.length > 0 && (
 				<div className="mt-7 flex gap-2">
-					<button type="button" className={quietButton} onClick={onReviewGrowth}>Review growth areas</button>
+					<button type="button" className={button.quiet} onClick={onReviewGrowth}>Review growth areas</button>
 				</div>
 			)}
 		</div>

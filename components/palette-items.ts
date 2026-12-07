@@ -31,7 +31,7 @@ export function paletteItems(input: {
 	const inSession = chatId !== undefined && chatId !== "new";
 	const items: PaletteItem[] = [
 		{ id: "new-lesson", group: "Actions", label: "New lesson", keys: input.keys?.new, effect: { kind: "navigate", href: "/chat/new" } },
-		{ id: "new-practice", group: "Actions", label: "New quiz or exam", effect: { kind: "navigate", href: "/practice/new" } },
+		{ id: "new-practice", group: "Actions", label: "New practice set", effect: { kind: "navigate", href: "/practice/new" } },
 		{ id: "new-video", group: "Actions", label: "New video", effect: { kind: "navigate", href: "/videos/new" } },
 		...(inSession
 			? [{ id: "export-session", group: "Actions" as const, label: "Export this session as Markdown", effect: { kind: "download" as const, href: `/api/chats/${chatId}/markdown` } }]

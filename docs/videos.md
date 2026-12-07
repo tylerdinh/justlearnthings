@@ -12,18 +12,22 @@ ffmpeg and a voice model); the Videos form shows the progress.
 Open **Videos → New**, or start from where the material is: the video button on a lesson, or **Make a video** on an
 idea or a group in the knowledge graph.
 
-- **Full video or Short.** A full video is landscape (1080p, 30 fps) and 5–30 minutes long. A short is vertical
-  (1080×1920, 30 fps), about a minute, built around one idea; you can name the concept or let it pick the most
-  exam-relevant one.
-- **From:** lessons, fields or ideas from your graph, and your own notes, slides or papers (`.pdf`, `.pptx`, `.tex`,
-  `.md`). A short can also start from its concept alone, with nothing here: it's then taught from well-established
-  material, with no source to check it against, so the script review marks it and you should check its facts. A PDF
-  of slides that build up a bullet at a time is read once per slide: a page whose text all reappears on the next page
-  is skipped.
-- **Voice:** Kokoro male or female, or one of your cloned voices (below).
-- **Let me review the script before it renders:** on by default. You see the outline (each scene's core visual and
-  the video's colour legend) and every line of narration with its planned beats, can edit lines or ask for changes,
-  then press **Render**. Off, it writes, checks and renders on its own.
+- **Full video or Short.** A full video is landscape (1080p, 30 fps). A short is vertical (1080×1920, 30 fps), about a
+  minute, built around one idea; name the concept or let it pick the most exam-relevant one.
+- **What it's about:** one field for lessons, fields or claims from your graph (pick them from the suggestions), your
+  own notes, slides or papers (**Files**, or drop them on the field: `.pdf`, `.pptx`, `.tex`, `.md`, `.txt`), and a
+  concept you type. With sources, the video is built on that concept from them. A concept alone works for a full video
+  as well as a short: it's then taught from well-established material, with no source to check it against, so the
+  script review marks it and you should check its facts. A PDF of slides that build up a bullet at a time is read once
+  per slide: a page whose text all reappears on the next page is skipped.
+- **Length** (full videos only): any whole number of minutes from 5 to 30, 12 by default.
+- **Options**, one row showing the voice and whether you review the script, opens to:
+  - **Voice:** Kokoro male or female, or one of your cloned voices (below).
+  - **Let me review the script before it renders:** on by default. You see the outline (each scene's core visual, the
+    video's colour legend and its takeaways) and every line of narration with its planned beats, can edit lines or ask
+    for changes, then press **Render**. Off, it writes, checks and renders on its own.
+
+Until it can start, a note beside the start button says what's missing.
 
 Making a video runs these steps, each shown with its time: script, narration, animation code, layout check,
 rendering, joining audio and video, and captions. You can stop and try again from the progress screen. Most of the
@@ -42,7 +46,7 @@ that would fail at the render step goes back to its coder at once. Every model c
 nothing for 3 minutes. Each video's record keeps how long every model call and slow tool run took, with its tokens
 (`timings` in `video.json`).
 
-When it's ready, the video page plays it with chapters, a transcript that follows along, and downloads (MP4 with
+When it's ready, the video page plays it with its takeaways, chapters, a transcript that follows along, and downloads (MP4 with
 burned-in captions, the `.srt`, and for full videos a copy without captions). From a full video you can make a short,
 or practice what it covers.
 
@@ -86,6 +90,12 @@ a step at all (the idea is then too big for a minute), read a list of numbers al
 semicolon. The script is rewritten and read again until a read finds nothing to send back, at most three reads, and
 the clearest version goes on. A rewrite keeps the script's checked numbers and is told every segment's word count, and
 a script that breaks the format gets all its problems back at once, so one resubmit fixes them.
+
+Alongside the script, the writer writes the video's **takeaways**, shown as bullets under the video so you can see what it teaches
+before you watch and recall it afterwards: 3–5 for a full video, 1–3 for a short. The first is the video's one idea;
+the rest are the steps that build it, in the order the video teaches them. Each is one plain sentence saying what the
+video shows, with any formula typeset. A clarity rewrite leaves them as they are; asking for changes rewrites them with
+the script. Videos made before takeaways existed have none.
 
 The writer also plans the picture: each scene has one core visual that stays on screen, every cue in the narration
 has a beat saying what changes on screen at that word (at most about 30 words apart, 20 in shorts), and a colour

@@ -16,7 +16,7 @@ export function practiceRowMeta(s: Pick<PracticeSummary, "status" | "score" | "t
 	return "to do";
 }
 
-/** Quizzes and exams, kept fresh: refetched when one changes here, and polled
+/** Practice sets, kept fresh: refetched when one changes here, and polled
  *  while any is writing or grading. */
 export function usePracticeSummaries(enabled: boolean): PracticeSummary[] | null {
 	const [sets, setSets] = useState<PracticeSummary[] | null>(null);
@@ -69,7 +69,7 @@ export function PracticeRows({ sets }: { sets: PracticeSummary[] }) {
 						className="flex items-center rounded-sm px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-jlt-hover">Delete</button>
 				</MenuShell>
 			)}
-			<HostDialog open={deleting !== null} onClose={() => { setDeleting(null); return "closed"; }} aria-label="Delete practice"
+			<HostDialog open={deleting !== null} onClose={() => { setDeleting(null); return "closed"; }} aria-label="Delete practice set"
 				backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80" }}
 				frame={<div className="w-[400px] max-w-[90vw] rounded-lg border border-border bg-background p-5" onClick={(e) => e.stopPropagation()} />}>
 				<h2 className="mb-1.5 font-ui text-[15px] font-medium text-foreground">{`Delete "${deleting?.title ?? ""}"?`}</h2>
@@ -94,7 +94,7 @@ function RenameInput({ title, onDone }: { title: string; onDone: (title: string 
 	useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
 	return (
 		<div className="flex w-full items-center rounded-sm bg-jlt-active px-2 py-1.5">
-			<input ref={ref} value={draft} aria-label="Rename practice" onChange={(e) => setDraft(e.target.value)}
+			<input ref={ref} value={draft} aria-label="Rename practice set" onChange={(e) => setDraft(e.target.value)}
 				onBlur={() => onDone(draft.trim() || null)}
 				onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); onDone(null); } }}
 				className="w-full min-w-0 border-0 border-b border-border bg-transparent px-0 text-sm text-foreground outline-none" />

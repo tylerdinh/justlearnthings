@@ -7,7 +7,7 @@ import { choiceLetter, clampScore, type PracticeProblem } from "../../core/pract
 import { MATH_TEXT_RULE } from "./writer.ts";
 
 export const READER_SYSTEM = [
-	"You read one page of a learner's work on a quiz or exam: usually handwriting from a tablet or a scan.",
+	"You read one page of a learner's work on a practice set: usually handwriting from a tablet or a scan.",
 	"For each problem whose work appears on this page, give its number, a faithful transcription of exactly what they wrote (do not fix mistakes, do not finish their work, mark illegible parts as [illegible]), and a box around that problem's work as fractions of the page (x, y from the top-left corner, width, height).",
 	"For multiple choice and select-all problems, transcribe which letters they chose.",
 	"Work that continues a problem from an earlier page belongs to that problem. If the page has no work on it, submit no items. Do NOT grade.",
@@ -79,7 +79,7 @@ export async function readPage(opts: {
 }
 
 export const GRADER_SYSTEM = [
-	"You grade a learner's quiz or exam fairly and specifically, the way a good teaching assistant would.",
+	"You grade a learner's practice set fairly and specifically, the way a good teaching assistant would.",
 	"For each problem: a score from 0 to its points (halves allowed). Give partial credit for correct progress; accept correct methods that differ from the solution; a bare final answer to a free-response problem earns little.",
 	"wrong: where it went wrong, addressed to the learner (\"You pulled the 1/B out unsquared…\"): the specific mistake and why it is a mistake. Leave it empty at full marks.",
 	"missed_step: the number of the first solution step their work misses or gets wrong. Omit it at full marks.",
