@@ -85,7 +85,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           # GitHub swaps spaces in asset names for dots; doing it here keeps the notes' names right.
-          for file in assets/*" "*; do mv "$file" "${file// /.}"; done
+          for file in assets/*; do
+            if [[ "$file" == *" "* ]]; then mv "$file" "${file// /.}"; fi
+          done
           ls -l assets
           for kind in dmg exe AppImage deb; do ls assets/*."$kind" > /dev/null; done
           cat > notes.md <<'NOTES'
