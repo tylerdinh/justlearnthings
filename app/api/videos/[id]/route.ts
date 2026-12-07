@@ -1,4 +1,4 @@
-import { deleteVideo, getVideo, readVideoDurations, reviewFrames, updateScript, videoCost } from "@/src/server";
+import { deleteVideo, getVideo, readVideoDurations, renameVideo, reviewFrames, updateScript, videoCost } from "@/src/server";
 import { transcriptFrom } from "@/src/core";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,12 @@ export async function GET(_request: Request, { params }: Ctx) {
 	return body ? Response.json(body) : Response.json({ error: "Not found." }, { status: 404 });
 }
 
-/** { edits: [{ key, text }] } changes script lines during review. */
+/** { edits: [{ key, text }] } changes script lines during review; { title } renames the video. */
 export async function PATCH(request: Request, { params }: Ctx) {
 	const { id } = await params;
-	let body: { edits?: unknown } = {};
+	let body: { edits?: unknown; title?: unknown } = {};
 	try { body = await request.json(); } catch { /* empty */ }
+	if (typeof body.title === "string") renameVideo(id, body.title);
 	const edits = Array.isArray(body.edits) ? body.edits.filter((e): e is { key: string; text: string } => !!e && typeof e.key === "string" && typeof e.text === "string").slice(0, 400) : [];
 	if (edits.length) updateScript(id, edits);
 	const out = payload(id);

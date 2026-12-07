@@ -1,11 +1,12 @@
 "use client";
 
-import { formatScore, scoreTone, type KeywordResult, type QuizSummary } from "@/src/core";
+import { formatScore, type KeywordResult, type QuizSummary } from "@/src/core";
+import { DetailLabel } from "@/components/flow/list-detail";
+import { button } from "@/components/flow/styles";
 import { MathInline } from "./math-text";
 
-const sec = "mt-6 mb-2 font-ui text-[13px] text-jlt-mute";
-const quietButton = "rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover";
-const toneClass = { full: "text-ok", zero: "text-bad", partial: "text-jlt-mute" } as const;
+/** Full marks green, none red, otherwise muted, like the results list's marks. */
+const toneClass = (earned: number, possible: number) => (earned >= possible ? "text-ok" : earned <= 0 ? "text-bad" : "text-jlt-mute");
 
 const RADIUS = 34;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -27,7 +28,7 @@ function ScoreRing({ share }: { share: number }) {
 function KeywordList({ title, items, onOpen, testid }: { title: string; items: KeywordResult[]; onOpen: (n: number) => void; testid: string }) {
 	if (items.length === 0) return null;
 	return <>
-		<h4 className={sec}>{title}</h4>
+		<DetailLabel>{title}</DetailLabel>
 		<ul data-testid={testid}>
 			{items.map((k) => (
 				<li key={k.keyword} className="flex items-baseline gap-3 border-b border-border py-2.5 font-ui text-[14px]">
@@ -38,7 +39,7 @@ function KeywordList({ title, items, onOpen, testid }: { title: string; items: K
 								className="rounded-sm px-1.5 py-0.5 font-mono text-xs text-jlt-mute transition-colors hover:bg-jlt-hover hover:text-foreground">{`Q${n}`}</button>
 						))}
 					</span>
-					<span className={`w-14 shrink-0 text-right font-mono text-xs ${toneClass[scoreTone(k.earned, k.possible)]}`}>{`${formatScore(k.earned)}/${formatScore(k.possible)}`}</span>
+					<span className={`w-14 shrink-0 text-right font-mono text-xs ${toneClass(k.earned, k.possible)}`}>{`${formatScore(k.earned)}/${formatScore(k.possible)}`}</span>
 				</li>
 			))}
 		</ul>
@@ -59,7 +60,7 @@ export function QuizSummaryPane({ summary, onOpen, onReviewGrowth }: { summary: 
 			<KeywordList title="Growth areas" items={summary.growth} onOpen={onOpen} testid="summary-growth" />
 			{summary.growth.length > 0 && (
 				<div className="mt-7 flex gap-2">
-					<button type="button" className={quietButton} onClick={onReviewGrowth}>Review growth areas</button>
+					<button type="button" className={button.quiet} onClick={onReviewGrowth}>Review growth areas</button>
 				</div>
 			)}
 		</div>

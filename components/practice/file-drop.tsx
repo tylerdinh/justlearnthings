@@ -5,43 +5,40 @@ import { FileTextIcon, ImageIcon } from "lucide-react";
 import type { PracticeFile } from "@/src/core";
 import { uploadPracticeFile } from "./practice-api";
 
-export const NOTES_ACCEPT = ".pdf,.txt,.md,.markdown,.tex,application/pdf,text/plain,text/markdown";
 export const WORK_ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
 
-type Uploaded = { id: string; name: string; kind: string; pages: number };
-
-export function pagesLabel(f: Pick<Uploaded, "kind" | "pages">): string {
+export function pagesLabel(f: Pick<PracticeFile, "kind" | "pages">): string {
 	if (f.kind === "image") return "Photo";
 	if (f.kind === "text") return "Text";
-	if (f.kind === "pptx") return `${f.pages} ${f.pages === 1 ? "slide" : "slides"}`;
+	if (f.kind === "pptx") return "Slides";
 	return `${f.pages} ${f.pages === 1 ? "page" : "pages"}`;
 }
 
-export function FileRow({ file, onRemove, action = "Remove" }: { file: Uploaded; onRemove?: () => void; action?: string }) {
+export function FileRow({ file, onRemove }: { file: PracticeFile; onRemove?: () => void }) {
 	const Icon = file.kind === "image" ? ImageIcon : FileTextIcon;
 	return (
 		<div data-testid="practice-file" className="flex items-center gap-2.5 rounded-sm border border-border bg-jlt-sunk px-2.5 py-2 font-ui text-[13px]">
 			<Icon aria-hidden="true" className="size-4 shrink-0 text-jlt-mute" />
 			<span className="min-w-0 truncate text-foreground">{file.name}</span>
 			<span className="shrink-0 text-xs text-jlt-faint">{pagesLabel(file)}</span>
-			{onRemove && <button type="button" onClick={onRemove} className="ml-auto shrink-0 text-xs text-jlt-mute transition-colors hover:text-foreground">{action}</button>}
+			{onRemove && <button type="button" onClick={onRemove} className="ml-auto shrink-0 text-xs text-jlt-mute transition-colors hover:text-foreground">Remove</button>}
 		</div>
 	);
 }
 
-export function FileDrop<T extends Uploaded = PracticeFile>({
+export function FileDrop({
 	accept,
 	multiple = true,
 	onAdded,
 	label,
 	paste = false,
 	testid,
-	upload = uploadPracticeFile as unknown as (file: File) => Promise<T>,
+	upload = uploadPracticeFile,
 }: {
 	accept: string;
 	multiple?: boolean;
-	onAdded: (file: T) => void;
-	upload?: (file: File) => Promise<T>;
+	onAdded: (file: PracticeFile) => void;
+	upload?: (file: File) => Promise<PracticeFile>;
 	label: React.ReactNode;
 	/** Also take images pasted anywhere on the page. */
 	paste?: boolean;
@@ -86,7 +83,7 @@ export function FileDrop<T extends Uploaded = PracticeFile>({
 				onDragOver={(e) => { e.preventDefault(); setOver(true); }}
 				onDragLeave={() => setOver(false)}
 				onDrop={(e) => { e.preventDefault(); setOver(false); void add([...e.dataTransfer.files]); }}
-				className={`w-full rounded-md border border-dashed px-4 py-4 text-center font-ui text-[13px] transition-colors ${over ? "border-jlt-mute bg-jlt-hover text-foreground" : "border-jlt-track text-jlt-mute hover:text-foreground"}`}
+				className={`w-full rounded-sm border border-dashed px-4 py-4 text-center font-ui text-[13px] transition-colors ${over ? "border-jlt-mute bg-jlt-hover text-foreground" : "border-jlt-track text-jlt-mute hover:text-foreground"}`}
 			>
 				{uploading > 0 ? "Uploading" : label}
 			</button>

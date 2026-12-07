@@ -135,7 +135,7 @@ export function createVideo(settings: VideoSettings, o: { parent?: VideoRecord }
 		const [claimed] = claimVideoFiles(id, [s.file]);
 		return claimed ? { ...s, file: claimed } : null;
 	}).filter((s): s is NonNullable<typeof s> => s !== null);
-	const title = settings.kind === "short" && settings.concept ? settings.concept : settings.sources[0]?.label ?? "New video";
+	const title = settings.concept || settings.sources[0]?.label || "New video";
 	// Kept so a later narration can say which voice was deleted.
 	const clone = cloneVoiceId(settings.voice);
 	const voiceName = clone ? getVoice(clone)?.name ?? settings.voiceName : undefined;
@@ -162,6 +162,11 @@ export function makeShortFrom(id: string): VideoRecord | { error: string } | nul
 	const clone = cloneVoiceId(parent.settings.voice);
 	if (clone && !getVoice(clone)) return { error: deletedVoiceMessage(parent.settings.voiceName) };
 	return createVideo({ ...parent.settings, kind: "short", minutes: 1, concept: parent.title }, { parent });
+}
+
+export function renameVideo(id: string, title: string): VideoRecord | null {
+	const t = title.trim().slice(0, 200);
+	return t ? update(id, (r) => ({ ...r, title: t, renamed: true })) : null;
 }
 
 // Edited lines are kept through later rewrites.
@@ -344,7 +349,7 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 					next = await write(clarityFeedback(problems), next, true);
 				}
 				next = best.script;
-				update(id, (r) => ({ ...r, title: next.title, script: next }));
+				update(id, (r) => ({ ...r, title: r.renamed ? r.title : next.title, script: next }));
 				end(id, step);
 				if (record.settings.review) {
 					update(id, (r) => ({ ...r, status: "review", step: "review", progress: undefined, steps: { ...r.steps, review: { startedAt: new Date().toISOString() } } }));

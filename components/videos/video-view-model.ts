@@ -1,4 +1,5 @@
-import { estimateSeconds, formatClock, type VideoKind, type VideoRecord, type VideoStep, type VideoVoice } from "@/src/core";
+import { estimateSeconds, voiceLabel, type VideoKind, type VideoRecord, type VideoStep, type VideoVoice } from "@/src/core";
+import { spanMs, type FlowStep } from "@/components/flow/step-list";
 
 export type TextPiece = { kind: "text" | "cue"; value: string };
 
@@ -36,30 +37,64 @@ export function reviewLength(words: number, target: number, voice: VideoVoice): 
 	return { words, seconds: estimateSeconds(words, voice), state };
 }
 
+export const isLive = (r: Pick<VideoRecord, "status">) => r.status === "writing" || r.status === "making" || r.status === "queued";
+
+/** Writing the script, or stopped or failed while writing it. */
+export const isWritingScript = (r: Pick<VideoRecord, "status" | "step">) => r.status === "writing" || ((r.status === "failed" || r.status === "stopped") && (r.step === "sources" || r.step === "script"));
+
+/** "Full video · 12 minutes · Kokoro, female", or while writing "… · from <what it's about>". */
+export function progressFacts(r: VideoRecord): (string | null)[] {
+	const full = r.kind === "full";
+	const about = r.settings.sources[0]?.label ?? r.settings.concept;
+	return [full ? "Full video" : "Short", full ? `${r.settings.minutes} minutes` : null, isWritingScript(r) ? (about ? `from ${about}` : null) : voiceLabel(r.settings)];
+}
+
 const LABELS: [VideoStep, string][] = [
 	["script", "Script"], ["narration", "Narration"], ["code", "Animation code"], ["layout", "Layout check"],
 	["render", "Rendering"], ["join", "Joining audio and video"], ["captions", "Captions"],
 ];
 
-const span = (s?: { startedAt: string; endedAt?: string }) => {
-	if (!s?.endedAt) return "";
-	const ms = Date.parse(s.endedAt) - Date.parse(s.startedAt);
-	return Number.isFinite(ms) && ms >= 0 ? formatClock(ms) : "";
-};
+type Span = { startedAt: string; endedAt?: string };
 
-export type MakingStep = { step: VideoStep; label: string; state: "done" | "now" | "todo" | "failed"; note: string };
+// Gathering sources runs straight before a new script is written, so here it is part of the script step.
+function scriptSpan(r: VideoRecord): Span | undefined {
+	const { sources, script } = r.steps;
+	if (r.step === "sources" || !script) return sources;
+	const joined = sources?.endedAt && Math.abs(Date.parse(script.startedAt) - Date.parse(sources.endedAt)) < 5000;
+	return joined ? { startedAt: sources.startedAt, ...(script.endedAt ? { endedAt: script.endedAt } : {}) } : script;
+}
 
-export function makingSteps(r: VideoRecord): MakingStep[] {
-	const live = r.status === "making" || r.status === "queued" || r.status === "writing";
-	return LABELS.map(([step, label]) => {
-		const rec = r.steps[step];
-		if (r.status === "failed" && r.error?.step === step) return { step, label, state: "failed", note: r.error.message };
-		if (r.status === "ready" || rec?.endedAt) {
-			const note = step === "script" && r.settings.review ? "approved" : span(rec);
-			return { step, label, state: "done", note };
+/** When the script being written now started; null just after a rewrite is asked for, before it begins. */
+export function writingSince(r: VideoRecord): string | null {
+	const s = scriptSpan(r);
+	return !s ? r.createdAt : s.endedAt ? null : s.startedAt;
+}
+
+/** When making started: the review's approval, or without one, the narration. */
+export function makingSince(r: VideoRecord): { at: string | undefined; approved: boolean } {
+	const approved = r.steps.review?.endedAt;
+	return approved ? { at: approved, approved: true } : { at: r.steps.narration?.startedAt ?? r.steps.script?.endedAt, approved: false };
+}
+
+const shownStep = (s: VideoStep): VideoStep => (s === "sources" ? "script" : s);
+
+export function makingSteps(r: VideoRecord, now: number): FlowStep[] {
+	const live = isLive(r);
+	const at = shownStep(r.step);
+	const failedAt = r.status === "failed" ? shownStep(r.error?.step ?? r.step) : null;
+	const current = LABELS.findIndex(([s]) => s === at);
+	return LABELS.map(([step, label], i): FlowStep => {
+		// The layout check runs inside the coder's loop and has no time of its own: Animation code's time covers both.
+		const time = step === "script" ? scriptSpan(r) : step === "layout" ? undefined : r.steps[step];
+		const running = time && !time.endedAt ? spanMs(time, now) : null;
+		if (step === failedAt) return { key: step, label, state: "failed", note: r.error?.message };
+		if (r.status === "stopped" && step === at) return { key: step, label, state: "now", note: "Stopped" };
+		if (live && step === at) return { key: step, label, state: "now", note: r.progress, ms: running };
+		// Animation code is still being fixed while its layout is checked.
+		if (live && i < current && running !== null) return { key: step, label, state: "now", ms: running };
+		if (r.status === "ready" || time?.endedAt || r.steps[step]?.endedAt) {
+			return { key: step, label, state: "done", note: step === "script" && r.steps.review?.endedAt ? "approved" : undefined, ms: spanMs(time, now) };
 		}
-		if (live && r.step === step) return { step, label, state: "now", note: r.progress ?? "" };
-		if (r.status === "stopped" && r.step === step) return { step, label, state: "now", note: "Stopped" };
-		return { step, label, state: "todo", note: "" };
+		return { key: step, label, state: "todo" };
 	});
 }

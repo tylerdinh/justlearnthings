@@ -4,11 +4,12 @@ import type { PracticeSet } from "@/src/core";
 
 export type WorkMode = "app" | "paper";
 
-const card = "flex flex-1 flex-col gap-2 rounded-md border border-border bg-jlt-sunk px-5 py-5 text-left transition-colors hover:border-jlt-faint hover:bg-jlt-hover disabled:pointer-events-none disabled:opacity-60";
+// The flow Tile's look (components/flow/form-parts.tsx), as an action rather than a radio.
+const card = "flex flex-1 flex-col gap-2 rounded-sm border border-border bg-jlt-sunk px-5 py-5 text-left transition-colors hover:border-jlt-faint hover:bg-jlt-hover";
 
 /** How to take a new set: answer it here or work on the PDF. Asked on every visit until it is handed in. */
 export function ModeChooser({ set, onPick }: { set: PracticeSet; onPick: (mode: WorkMode) => void }) {
-	const timed = set.kind === "exam" && !!set.config.timeLimitMin;
+	const timed = !!set.config.timeLimitMin;
 	const count = `${set.problems.length} ${set.problems.length === 1 ? "problem" : "problems"}`;
 	return (
 		<div data-testid="mode-chooser" className="min-w-0 flex-1 overflow-auto">

@@ -15,25 +15,25 @@ export function usePracticeLaunch(initialConfigured = true) {
 	const [failed, setFailed] = useState<string | null>(null);
 	const busy = useRef(false);
 
-	const openForm = (topics: PracticeTopic[], from?: string) => {
-		seedPractice({ topics, ...(from ? { from } : {}) });
+	const openForm = (topics: PracticeTopic[]) => {
+		seedPractice({ topics });
 		router.push("/practice/new");
 	};
 
-	const quickQuiz = async (topics: PracticeTopic[]) => {
+	const quickPracticeSet = async (topics: PracticeTopic[]) => {
 		if (busy.current || topics.length === 0) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
 		busy.current = true;
 		setFailed(null);
 		try {
-			const set = await createPractice({ ...defaultPracticeConfig("quiz"), topics });
+			const set = await createPractice({ ...defaultPracticeConfig(), topics });
 			router.push(`/practice/${set.id}`);
 		} catch (e) {
 			busy.current = false;
-			setFailed(e instanceof Error ? e.message : "Couldn't make the quiz.");
+			setFailed(e instanceof Error ? e.message : "Couldn't make the practice set.");
 		}
 	};
 
 	const dialog = <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />;
-	return { openForm, quickQuiz, dialog, failed };
+	return { openForm, quickPracticeSet, dialog, failed };
 }

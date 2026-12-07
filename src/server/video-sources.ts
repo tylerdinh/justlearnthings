@@ -29,7 +29,7 @@ async function pdfPages(bytes: Uint8Array): Promise<number> {
 	try { return doc.numPages; } finally { await task.destroy(); }
 }
 
-function extractPptx(file: string, outDir: string): Promise<string> {
+export function extractPptx(file: string, outDir: string): Promise<string> {
 	return new Promise((resolve, reject) => {
 		fs.mkdirSync(outDir, { recursive: true });
 		execFile(videoPython(), [path.join(/* turbopackIgnore: true */ toolsRoot(), "video_utils", "extract_pptx.py"), file, outDir], { timeout: 180_000, maxBuffer: 16 * 1024 * 1024, env: serverEnv() }, (error, _stdout, stderr) => {

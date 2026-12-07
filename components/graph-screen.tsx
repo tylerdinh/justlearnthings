@@ -124,8 +124,8 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 				{fieldsShown && model && !empty && (
 					<div ref={groupRef} className="h-full">
 						<GroupPanel model={model} group={group} title={fields.view ? "Fields" : "Sources"} branches={branches} onSelectGroup={selectGroup} onOpenClaim={(id) => openClaim(id, true)}
-							onPractice={(ids) => launch.openForm(topicFor(ids, group?.name ?? "These claims"), group ? `${group.name} in the Fields panel` : undefined)}
-							onQuiz={(ids) => void launch.quickQuiz(topicFor(ids, group?.name ?? "These claims"))}
+							onPractice={(ids) => launch.openForm(topicFor(ids, group?.name ?? "These claims"))}
+							onQuickSet={(ids) => void launch.quickPracticeSet(topicFor(ids, group?.name ?? "These claims"))}
 							onVideo={(ids) => makeVideo(ids, group?.name ?? "These claims")} />
 					</div>
 				)}
@@ -152,7 +152,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							}}
 							onPractice={(ids) => {
 								const name = texPlain(model.byId.get(ids[0]!)?.name ?? "This claim");
-								launch.openForm(topicFor(ids, name), `the claim "${name}"`);
+								launch.openForm(topicFor(ids, name));
 							}}
 							onVideo={(ids) => {
 								const name = texPlain(model.byId.get(ids[0]!)?.name ?? "This claim");

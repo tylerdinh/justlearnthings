@@ -9,7 +9,7 @@ type GraphCosts = { totalDollars?: number | null };
 type PracticeUsage = { at: string; cost: number | null; tokens: number };
 const DAY = 86_400_000;
 
-/** Quizzes and exams folded into the totals: one row, plus week/month. */
+/** Practice sets folded into the totals: one row, plus week/month. */
 export function withPracticeUsage(summary: UsageSummary, practice: readonly PracticeUsage[], now: Date): { summary: UsageSummary; row: { tokens: number; cost: number | null } | null } {
 	if (practice.length === 0) return { summary, row: null };
 	let { week, month } = summary;
@@ -101,7 +101,7 @@ export function UsagePage() {
 					))}
 					{practiceRow && (
 						<tr>
-							<td className="border-b border-border py-2.5 pr-4 text-jlt-strong">Quizzes and exams</td>
+							<td className="border-b border-border py-2.5 pr-4 text-jlt-strong">Practice sets</td>
 							<td className="border-b border-border py-2.5 text-right font-mono text-xs text-jlt-body">{formatTokens(practiceRow.tokens)}</td>
 							<td className="border-b border-border py-2.5 text-right font-mono text-xs text-jlt-body">{money(practiceRow.cost)}</td>
 						</tr>

@@ -4,7 +4,7 @@ import type { PracticeFile } from "@/src/core";
 export const dynamic = "force-dynamic";
 
 const isFile = (f: unknown): f is PracticeFile => !!f && typeof f === "object" && typeof (f as PracticeFile).id === "string"
-	&& typeof (f as PracticeFile).name === "string" && ["pdf", "image", "text"].includes((f as PracticeFile).kind)
+	&& typeof (f as PracticeFile).name === "string" && ["pdf", "image", "text", "pptx"].includes((f as PracticeFile).kind)
 	&& Number.isInteger((f as PracticeFile).pages) && typeof (f as PracticeFile).bytes === "number";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
