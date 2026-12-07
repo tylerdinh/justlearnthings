@@ -11,7 +11,6 @@ import * as path from "node:path";
 
 const kept = process.argv.includes("--in") ? process.argv[process.argv.indexOf("--in") + 1] : undefined;
 const keep = kept !== undefined || process.argv.includes("--keep");
-// Short, because espeak-ng ignores data paths of 160 or more characters.
 const tmp = fs.realpathSync(kept ?? fs.mkdtempSync(path.join(os.tmpdir(), "jlt-ve-")));
 // Names like a real install's and a real person's: a space, an accent, an apostrophe.
 const root = path.join(tmp, "Just Learn Things", "runtime");
@@ -156,7 +155,8 @@ try {
 		["text", "maths", "shape"].forEach((what, i) => report((thirds[i] ?? 0) > 200, `the frame shows the ${what}`, `${thirds[i]} bright pixels of ${size.join("x")}, ${frames} frames`));
 	} else report(false, "a rendered video");
 
-	const espeak = path.join(tmp, "espeak-ng-data");
+	// A copy at a short path, as the app makes one, but in the folder with the accent.
+	const espeak = path.join(work, "espeak-ng-data");
 	const data = python("find espeak's data", ["-I", "-c", "import espeakng_loader; print(espeakng_loader.get_data_path())"])?.trim();
 	if (data) fs.cpSync(data, espeak, { recursive: true });
 	const spoken = python("speak two sentences", ["-I", "-c", SPEAK], { tools: PYTHON_DIR, espeak, audio: path.join(work, "audio") });

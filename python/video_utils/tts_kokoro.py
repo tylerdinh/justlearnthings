@@ -15,7 +15,9 @@ Usage:
 from __future__ import annotations
 
 import json
+import locale
 import re
+import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -66,6 +68,9 @@ def _pipeline(voice: str):
     lang = voice[0]
     if lang not in _PIPELINES:
         from kokoro import KPipeline
+        if sys.platform == "win32":
+            # espeak-ng opens its data with C's fopen, which reads C:\Users\Zoë in an old code page unless told.
+            locale.setlocale(locale.LC_CTYPE, ".UTF8")
         print(f"  Loading Kokoro pipeline (lang={lang})...")
         _PIPELINES[lang] = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M")
         _PIPELINES[lang].g2p = _OneAtATime(_PIPELINES[lang].g2p)
