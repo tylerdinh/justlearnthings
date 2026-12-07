@@ -146,8 +146,7 @@ export function KeyboardSection() {
 					</div>
 				);
 			})}
-			<div className="mt-1 flex items-center justify-between">
-				<span className="text-xs text-muted-foreground/70">Stored on this device (lh:keymap) — overrides only.</span>
+			<div className="mt-1 flex items-center justify-end">
 				<button
 					type="button"
 					onClick={resetAll}

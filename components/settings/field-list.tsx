@@ -35,7 +35,7 @@ export function FieldListGroup() {
 				<button type="button" data-testid="edit-field-list" className={quiet} disabled={!view} onClick={() => setEditing(true)}>Edit</button>
 			</SettingsRow>
 			{view?.attribution.edited && (
-				<SettingsRow label="Reset to Wikipedia's list" hint="Claims filed under removed fields are filed again" testid="graph-row-field-reset">
+				<SettingsRow label="Reset to Wikipedia's list" testid="graph-row-field-reset">
 					<button type="button" data-testid="reset-field-list" className={quiet} disabled={busy} onClick={() => void reset()}>Reset</button>
 				</SettingsRow>
 			)}

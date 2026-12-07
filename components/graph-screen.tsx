@@ -136,7 +136,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							onGroupClick={goGroup}
 							onLevelChange={(level) => { if (level === 1) setCrumb([]); }} />
 					)}
-					{empty && <p data-testid="graph-empty" className="absolute inset-0 flex items-center justify-center font-ui text-sm text-jlt-mute">Nothing here yet. Claims appear as you learn.</p>}
+					{empty && <p data-testid="graph-empty" className="absolute inset-0 flex items-center justify-center font-ui text-sm text-jlt-mute">Nothing here yet.</p>}
 					{failed && !model && (
 						<p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 font-ui text-sm text-jlt-mute">
 							Couldn&apos;t load the graph.<button type="button" onClick={refresh} className="text-foreground underline-offset-2 hover:underline">Retry</button>

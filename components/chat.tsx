@@ -1587,10 +1587,7 @@ export function Chat({
 					<ConversationContent className="min-h-full gap-0 p-0">
 						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
-								<ConversationEmptyState
-									title="New session"
-									description="The teacher will open by probing what you already know."
-								/>
+								<ConversationEmptyState title="New session" />
 							)}
 
 							{!paged
@@ -1804,7 +1801,7 @@ export function Chat({
 						}}
 					/>
 				)}
-				<AbortTurnDialog mode={abortAsk} onClose={closeAbortAsk} onConfirm={confirmAbort} busy={busy} />
+				<AbortTurnDialog mode={abortAsk} onClose={closeAbortAsk} onConfirm={confirmAbort} />
 				</div>
 				<StatsBar
 					turns={turns}

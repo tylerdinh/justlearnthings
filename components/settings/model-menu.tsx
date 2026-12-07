@@ -76,13 +76,11 @@ export function ThinkingMenuList({
 	effectiveLevel,
 	onPick,
 	empty,
-	footer,
 }: {
 	levels: string[];
 	effectiveLevel: string | undefined;
 	onPick: (level: string) => void;
 	empty?: string;
-	footer?: string;
 }) {
 	return (
 		<>
@@ -103,9 +101,6 @@ export function ThinkingMenuList({
 						{level === effectiveLevel && <span aria-hidden>✓</span>}
 					</button>
 				))
-			)}
-			{footer && (
-				<div className="mt-1 border-t px-2 pt-1.5 text-xs text-muted-foreground">{footer}</div>
 			)}
 		</>
 	);

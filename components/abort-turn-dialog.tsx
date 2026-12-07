@@ -9,20 +9,17 @@ import { HostDialog } from "@/components/host-dialog";
 
 export type AbortMode = "turn" | "question" | "problem";
 
-const COPY: Record<AbortMode, { title: string; line: string; action: string }> = {
+const COPY: Record<AbortMode, { title: string; action: string }> = {
 	turn: {
 		title: "Abort this turn?",
-		line: "The partial answer stays in the transcript.",
 		action: "Abort",
 	},
 	question: {
 		title: "Dismiss this question?",
-		line: "Skipped — the teacher moves on without it.",
 		action: "Dismiss",
 	},
 	problem: {
 		title: "Discard this problem?",
-		line: "The problem is dropped — no solution is revealed.",
 		action: "Discard",
 	},
 };
@@ -31,14 +28,11 @@ export function AbortTurnBody({
 	mode,
 	onClose,
 	onConfirm,
-	busy = false,
 	renderFrame,
 }: {
 	mode: AbortMode;
 	onClose: () => void;
 	onConfirm: () => void;
-	// The dismiss also aborts a still-running turn.
-	busy?: boolean;
 	renderFrame: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
 }) {
 	const copy = COPY[mode];
@@ -50,10 +44,6 @@ export function AbortTurnBody({
 				<h2 className="text-sm font-semibold text-card-foreground" data-testid="abort-turn-title">
 					{copy.title}
 				</h2>
-				<p className="mt-1.5 text-xs text-muted-foreground" data-testid="abort-turn-line">
-					{copy.line}
-					{busy && mode !== "turn" ? " The working turn stops too." : ""}
-				</p>
 				<div className="mt-4 flex justify-end gap-2">
 					<button
 						type="button"
@@ -81,16 +71,14 @@ export function AbortTurnDialog({
 	mode,
 	onClose,
 	onConfirm,
-	busy = false,
 }: {
 	// null = closed.
 	mode: AbortMode | null;
 	onClose: () => void;
 	onConfirm: (mode: AbortMode) => void;
-	busy?: boolean;
 }) {
 	if (mode === null) return null;
-	return <AbortTurnBody mode={mode} onClose={onClose} onConfirm={() => onConfirm(mode)} busy={busy}
+	return <AbortTurnBody mode={mode} onClose={onClose} onConfirm={() => onConfirm(mode)}
 		renderFrame={(frame) => <HostDialog open frame={frame} aria-label={COPY[mode].title}
 			onClose={() => { onClose(); return "closed"; }}
 			backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm", "data-testid": "abort-turn-dialog" }}>

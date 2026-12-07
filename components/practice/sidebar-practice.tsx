@@ -72,8 +72,7 @@ export function PracticeRows({ sets }: { sets: PracticeSummary[] }) {
 			<HostDialog open={deleting !== null} onClose={() => { setDeleting(null); return "closed"; }} aria-label="Delete practice set"
 				backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80" }}
 				frame={<div className="w-[400px] max-w-[90vw] rounded-lg border border-border bg-background p-5" onClick={(e) => e.stopPropagation()} />}>
-				<h2 className="mb-1.5 font-ui text-[15px] font-medium text-foreground">{`Delete "${deleting?.title ?? ""}"?`}</h2>
-				<p className="mb-5 font-ui text-sm text-jlt-mute">Its problems, your uploaded work and the grades go with it.</p>
+				<h2 className="mb-5 font-ui text-[15px] font-medium text-foreground">{`Delete "${deleting?.title ?? ""}"?`}</h2>
 				<div className="flex justify-end gap-2">
 					<button type="button" onClick={() => setDeleting(null)} className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground hover:bg-jlt-hover">Cancel</button>
 					<button type="button" data-testid="practice-delete-confirm" onClick={() => {
