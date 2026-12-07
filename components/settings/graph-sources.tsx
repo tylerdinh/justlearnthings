@@ -30,7 +30,7 @@ export function GraphSourcesGroups() {
 	return (
 		<>
 			<SettingsGroup label="Import" testid="group-graph-import">
-				<SettingsRow label="Import notes" hint="Markdown, text and PDF files become claims" testid="graph-row-import">
+				<SettingsRow label="Import notes" testid="graph-row-import">
 					<div className="flex shrink-0 gap-1.5">
 						<input ref={filesRef} type="file" multiple accept={IMPORT_ACCEPT} className="hidden" onChange={onChange} />
 						<input ref={folderRef} type="file" {...{ webkitdirectory: "" }} className="hidden" onChange={onChange} />

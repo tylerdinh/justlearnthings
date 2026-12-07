@@ -133,11 +133,6 @@ export function CommandPalette() {
 						);
 					})}
 				</Command.List>
-				<div className="flex gap-4 border-t border-border px-3.5 py-2 font-ui text-xs text-jlt-faint">
-					<span><kbd className="mr-1 font-mono text-[11px] text-jlt-mute">↵</kbd>Open</span>
-					<span><kbd className="mr-1 font-mono text-[11px] text-jlt-mute">↑↓</kbd>Move</span>
-					<span><kbd className="mr-1 font-mono text-[11px] text-jlt-mute">esc</kbd>Close</span>
-				</div>
 			</Command>
 		</HostDialog>
 	);
