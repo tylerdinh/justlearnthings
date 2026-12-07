@@ -15,9 +15,11 @@ const require = createRequire(import.meta.url);
 
 function run(command, args) {
 	console.log(`\n[package] ${args.map((arg) => path.relative(ROOT, path.resolve(ROOT, arg))).join(" ")}`);
-	const { status, error } = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
+	const { status, signal, error } = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
 	if (error) throw error;
-	if (status !== 0) process.exit(status ?? 1);
+	if (status === 0) return;
+	console.error(`[package] that step failed (${signal ?? status})`);
+	process.exit(status ?? 1);
 }
 
 // Through Node, not npm's .cmd files, which Windows only runs in a shell.
