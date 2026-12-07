@@ -87,7 +87,8 @@ async function check() {
 			console.log(`[smoke-quit] stuck server: ${pids.length} processes gone`);
 		}
 		{
-			const app = spawn(process.execPath, [SELF, "--shell", marker("crash")], { stdio: ["ignore", "pipe", "inherit"] });
+			const app = spawn(process.execPath, [SELF, "--shell", marker("crash")], { stdio: ["ignore", "pipe", "pipe"] });
+			app.stderr.pipe(process.stderr);
 			const pids = await firstLine(app);
 			assert.ok(pids.every(alive));
 			app.kill("SIGKILL");
@@ -105,6 +106,9 @@ else if (process.argv[2] === "--shell") console.log(JSON.stringify((await shell(
 else if (process.versions.electron) await check();
 else {
 	// Everything runs under Electron's own Node, as in the app.
-	const child = spawn(process.argv[2] ?? require("electron"), [SELF], { stdio: "inherit", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+	// Pipes, because Electron is no console program on Windows and can't count on inheriting one.
+	const child = spawn(process.argv[2] ?? require("electron"), [SELF], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+	child.stdout.pipe(process.stdout);
+	child.stderr.pipe(process.stderr);
 	child.on("exit", (code) => { process.exitCode = code ?? 1; });
 }
