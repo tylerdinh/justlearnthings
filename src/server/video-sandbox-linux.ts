@@ -13,7 +13,7 @@ const SYSTEM = [
 	"/sys/devices/system/cpu", "/sys/devices/system/node",
 ];
 
-export const linuxFonts = (): string[] => [".fonts", path.join(".local", "share", "fonts")].map((d) => path.join(os.homedir(), d));
+export const linuxFonts = (): string[] => [".fonts", path.join(".local", "share", "fonts")].map((d) => path.join(/* turbopackIgnore: true */ os.homedir(), d));
 
 export function linuxConfig(o: { write: string; readable: string[]; listable: string[] }): string {
 	return JSON.stringify({ read: [...SYSTEM, ...o.readable], list: o.listable, write: [o.write] });
