@@ -74,6 +74,19 @@ function tlmgr(ctx: InstallCtx, tree: string, bin: string, args: string[]): Prom
 	});
 }
 
+// tlmgr exits with 0 even when a package failed to download or unpack, and only its log says so.
+// Asking again installs what is missing, dependencies too.
+async function installPackages(ctx: InstallCtx, tree: string, bin: string, packages: string[]): Promise<void> {
+	const log = path.join(tree, "texmf-var", "web2c", "tlmgr.log");
+	for (let left = 3; ; left--) {
+		fs.rmSync(log, { force: true });
+		await tlmgr(ctx, tree, bin, ["install", ...packages]);
+		const failed = fs.existsSync(log) ? [...fs.readFileSync(log, "utf8").matchAll(/\] failed install: (\S+)/g)].map((m) => m[1]) : [];
+		if (failed.length === 0) return;
+		if (left === 1) throw new Error(`Couldn't install the LaTeX packages ${failed.join(", ")}`);
+	}
+}
+
 export function texPiece(pin: TexPin, packages: string[]): Piece {
 	return {
 		id: "tex",
@@ -93,7 +106,7 @@ export function texPiece(pin: TexPin, packages: string[]): Piece {
 			const repository = texRepository(await ctanHead(ctx.signal), pin.year);
 			await tlmgr(ctx, tree, bin, ["option", "repository", repository]);
 			await tlmgr(ctx, tree, bin, ["update", "--self"]);
-			await tlmgr(ctx, tree, bin, ["install", ...packages]);
+			await installPackages(ctx, tree, bin, packages);
 			ctx.progress(pin.bytes + (pin.perl?.bytes ?? 0) + pin.packageBytes);
 			moveIntoPlace(tree, ctx.paths.texRoot);
 		},
