@@ -145,7 +145,8 @@ LAST_CALL = 462
 IOCTLS = [0x5401, 0x802C542A, 0x5413, 0x541B, 0x5450, 0x5451, 0x5421, 0x40049409, 0x4020940D, 0x80086601]
 # F_SETOWN, F_SETSIG and F_SETOWN_EX signal another process; leases and F_NOTIFY watch files.
 FCNTLS = [8, 10, 15, 1024, 1026]
-NEW_NAMESPACES = 0x7E020080
+# clone flags: every new namespace, and CLONE_PARENT, which would make a child of the app's server.
+NEW_OUTSIDE = 0x7E020080 | 0x8000
 
 ALLOW, ERRNO, KILL = 0x7FFF0000, 0x00050000, 0x80000000
 LD, JEQ, JGT, JGE, JSET, AND, RET = 0x20, 0x15, 0x25, 0x35, 0x45, 0x54, 0x06
@@ -186,7 +187,7 @@ def seccomp_program(machine, abi):
     on((141, 140)[which], [arg(0), (JGT, 2, 0, 1), arg(1), (JEQ, 1, 0, 0), fail(errno.EPERM)])
     # A datagram pair can still be pointed at any socket on the computer; stream and seqpacket pairs can't.
     on((53, 199)[which], [arg(0), (JEQ, 0, 4, 1), arg(1), (AND, 0, 0, 0xF), (JEQ, 2, 0, 1), (JEQ, 1, 0, 5), fail(errno.EPERM)])
-    on((56, 220)[which], [arg(0), (JSET, 0, 1, NEW_NAMESPACES), fail(errno.EPERM)])
+    on((56, 220)[which], [arg(0), (JSET, 0, 1, NEW_OUTSIDE), fail(errno.EPERM)])
     # Access mode 3 opens a device for ioctl alone, which older Landlock doesn't check.
     for nr, flags in (((2, None)[which], 1), ((257, 56)[which], 2)):
         on(nr, [arg(flags), (AND, 0, 0, 3), (JEQ, 0, 1, 3), fail(errno.EPERM)])
