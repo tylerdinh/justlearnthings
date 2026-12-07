@@ -34,8 +34,18 @@ def _font_available(name):
             return False
     return False  # no fontconfig: use system default
 
-if _font_available("CMU Serif"):
-    Text.set_default(font="CMU Serif")
+# The system default is Times on a Mac but a wider sans elsewhere, so there: Times (Windows) or the
+# fonts made to its widths (Linux), and text takes the same room everywhere.
+for _font in ("CMU Serif", *(() if sys.platform == "darwin" else ("Times New Roman", "Liberation Serif", "Nimbus Roman"))):
+    if _font_available(_font):
+        Text.set_default(font=_font)
+        break
+
+# Manim quotes the paths in the list of parts ffmpeg joins but doesn't escape a ' in them, so no
+# scene would render in C:\Users\O'Neil.
+from manim.scene.scene_file_writer import SceneFileWriter as _Writer
+_Writer._concat_manifest_bytes = staticmethod(lambda files: "".join(
+    "file 'file:" + Path(f).as_posix().replace("'", "'\\''") + "'\n" for f in files).encode("utf-8"))
 
 # TEAL and GOLD are Manim's own (no override); the 3b1b palette lives in video_utils.beats.
 ACCENT  = "#e94560"
