@@ -198,8 +198,10 @@ const BOOT_TIMEOUT_MS = 120_000;
 
 // The standalone server has no ready event, so poll every 25 ms.
 function waitUntilUp(url, child) {
+	let timer;
 	return new Promise((resolve, reject) => {
-		const deadline = Date.now() + BOOT_TIMEOUT_MS;
+		// Also for a server that takes the connection and never answers.
+		timer = setTimeout(() => reject(new Error(`The app's server never answered on ${url}.`)), BOOT_TIMEOUT_MS);
 		child.once("error", reject);
 		child.once("exit", (code, signal) => reject(new Error(`The app's server stopped while starting (${signal ?? code}).`)));
 		const attempt = () => {
@@ -208,12 +210,11 @@ function waitUntilUp(url, child) {
 				resolve();
 			});
 			req.on("error", () => {
-				if (Date.now() > deadline) reject(new Error(`The app's server never answered on ${url}.`));
-				else if (serverProcess === child) setTimeout(attempt, 25);
+				if (serverProcess === child) setTimeout(attempt, 25);
 			});
 		};
 		attempt();
-	});
+	}).finally(() => clearTimeout(timer));
 }
 
 // The app stays until the server is gone: it holds the single-instance lock, so the next start
