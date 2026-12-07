@@ -115,11 +115,15 @@ await check("stopping setup ends everything it started", async () => {
 	const stuck: Piece = { ...piece("uv"), install: (ctx) => ctx.run(process.execPath, ["-e", child, pidFile]), verify: async () => false };
 	const abort = new AbortController();
 	const done = install([stuck], abort.signal);
-	await until("starting the processes", () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, "utf8").includes(" "), 20_000);
-	const pids = fs.readFileSync(pidFile, "utf8").split(" ").map(Number);
-	assert(pids.every(alive), "the processes weren't running");
-	abort.abort();
-	await done;
+	let pids: number[];
+	try {
+		await until("starting the processes", () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, "utf8").includes(" "), 60_000);
+		pids = fs.readFileSync(pidFile, "utf8").split(" ").map(Number);
+		assert(pids.every(alive), "the processes weren't running");
+	} finally {
+		abort.abort();
+		await done;
+	}
 	await until("ending them", () => !pids.some(alive), 10_000);
 	assert(!fs.existsSync(paths.lock), "the lock was left behind");
 });

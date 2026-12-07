@@ -83,7 +83,7 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	};
 }
 
-// TeX reads a backslash as the start of a command, on Windows too.
+// TeX's programs expect forward slashes on Windows too.
 export const texPath = (p: string): string => p.replaceAll(path.sep, "/");
 
 export function runtimeEnv(base: NodeJS.ProcessEnv, p = runtimePaths()): NodeJS.ProcessEnv {
