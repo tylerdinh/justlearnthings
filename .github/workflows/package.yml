@@ -1,0 +1,130 @@
+name: Package
+
+# Builds the Windows and Linux packages, installs them and starts the app. CI runs this to prove
+# they work, and a release ships the files it uploads.
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Keep the packages as workflow artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      INSTALLED: Programs\justlearnthings
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:package
+      - name: Quitting leaves nothing running
+        run: node scripts/smoke-quit.mjs
+      - name: Install
+        run: |
+          Start-Process -Wait (Get-Item dist/*-setup.exe).FullName /S
+          Get-Item "$env:LOCALAPPDATA\$env:INSTALLED\Just Learn Things.exe"
+          # Nothing installed may lean on the build.
+          Rename-Item .next .next-built
+      - name: Start the installed app
+        run: node scripts/smoke-app.mjs --screenshot windows.png "$env:LOCALAPPDATA\$env:INSTALLED\Just Learn Things.exe"
+      - name: Run a demo in the installed app's browser helper
+        run: node scripts/smoke-demo-runtime.mjs --standalone "$env:LOCALAPPDATA\$env:INSTALLED\resources\server\standalone" --runtime "$env:LOCALAPPDATA\$env:INSTALLED\Just Learn Things.exe" --browser
+      - name: Uninstall
+        run: |
+          $folder = "$env:LOCALAPPDATA\$env:INSTALLED"
+          Start-Process -Wait "$folder\Uninstall Just Learn Things.exe" /S
+          for ($i = 0; (Test-Path $folder) -and $i -lt 60; $i++) { Start-Sleep 1 }
+          if (Test-Path $folder) { Get-ChildItem -Recurse $folder | Select-Object -First 20; throw "The uninstaller left files behind" }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshot-windows
+          path: windows.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload
+        with:
+          name: package-windows
+          path: dist/*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:package
+      - name: Quitting leaves nothing running
+        run: node scripts/smoke-quit.mjs
+      - name: Install the .deb, on a system set up like Ubuntu's desktop
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          sudo apt-get update
+          sudo apt-get install -y xvfb fuse3 ./dist/*.deb
+          # Nothing installed may lean on the build.
+          mv .next .next-built
+      - name: Start the installed app
+        run: xvfb-run -a node scripts/smoke-app.mjs --screenshot linux.png /usr/bin/justlearnthings
+      - name: Run a demo in the installed app's browser helper
+        run: xvfb-run -a node scripts/smoke-demo-runtime.mjs --standalone "/opt/Just Learn Things/resources/server/standalone" --runtime "/opt/Just Learn Things/justlearnthings" --browser
+      - name: Remove the .deb
+        run: |
+          sudo apt-get remove -y justlearnthings
+          test ! -e "/opt/Just Learn Things"
+          test ! -e /etc/apparmor.d/justlearnthings
+      - name: The AppImage explains itself where its sandbox is blocked
+        run: |
+          mkdir -p ~/Applications
+          cp dist/*.AppImage ~/Applications/
+          # It shows a message until someone closes it, so the time limit ends it.
+          xvfb-run -a timeout 20 ~/Applications/Just.Learn.Things-*.AppImage 2> blocked.log || true
+          cat blocked.log
+          grep "this system blocks the sandbox" blocked.log
+      - name: Start the AppImage, allowed the way docs/getting-started.md says
+        run: |
+          sed -n '/^sudo tee .*justlearnthings-appimage/,/^sudo apparmor_parser/p' docs/getting-started.md > allow.sh
+          test -s allow.sh
+          bash -ex allow.sh
+          xvfb-run -a node scripts/smoke-app.mjs ~/Applications/Just.Learn.Things-*.AppImage
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshot-linux
+          path: linux.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload
+        with:
+          name: package-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,58 @@
+name: Platform checks
+
+# Installs and runs the app's real tools (LaTeX, the video Python, the sandbox, speech, cloned voices)
+# on each system. They download gigabytes, so this runs by hand and on pull requests that touch them,
+# not on every push.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/platform-checks.yml
+      - scripts/platform-checks/**
+      - python/**
+      - voice-engine/**
+      - src/server/runtime/**
+      - src/server/**sandbox**
+      - src/server/**whisper**
+      - src/server/elf.ts
+      - src/server/latex.ts
+      - src/server/own-tools.ts
+      - src/server/video-media.ts
+      - src/server/voice*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.area }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [runtime, video-env, sandbox, speech, voices]
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      # The runners have no GPU. Mesa's software driver (lavapipe) still exercises the engine's Vulkan
+      # path on Linux; on Windows it falls back to the CPU.
+      - name: Install a software Vulkan driver
+        if: matrix.area == 'voices' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary | tee vulkan.txt
+          grep -i llvmpipe vulkan.txt
+      - run: npx tsx scripts/platform-checks/${{ matrix.area }}.mts

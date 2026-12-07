@@ -3,7 +3,7 @@
 // runAsNode fuse must stay enabled. The server ships unpacked because native
 // modules can't dlopen from an asar; all mutable state lives in userData.
 
-const { app, BrowserWindow, Menu, ipcMain, session, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell, dialog } = require("electron");
 const { pickAttachmentPath } = require("./attachment-picker.cjs");
 const { createChatGPT, fileStore } = require("./chatgpt.cjs");
 const { attachChatGPTChild, trustedSender, chatGPTControl } = require("./chatgpt-ipc.cjs");
@@ -11,20 +11,29 @@ const { createSubscriptions, loadSubscriptionSDK } = require("./subscriptions.cj
 const { attachSubscriptionChild, subscriptionControl } = require("./subscription-ipc.cjs");
 const { desktopAPIHeaders } = require("./desktop-api.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
+const { restoreLinks } = require("./payload-links.cjs");
+const { spawnServer, stopServer, endServer } = require("./server-process.cjs");
 const { randomBytes } = require("node:crypto");
-const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 
 const PRODUCT_NAME = "Just Learn Things";
+const REPOSITORY = "https://github.com/tylerdinh/justlearnthings";
 
 // Names the userData dir; packaged Electron would otherwise use package.json
 // "name". Must run before the LH_DEV_URL "-dev" suffix below.
 app.setName(PRODUCT_NAME);
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
+const LOG_FILE = () => path.join(app.getPath("userData"), "logs", "main.log");
+
+// Gigabytes the app can download again. %APPDATA% is copied between computers on some Windows
+// networks, so there they go in the folder that isn't, under a name without spaces.
+const RUNTIME_DIR = () => process.platform === "win32" && process.env.LOCALAPPDATA
+	? path.join(process.env.LOCALAPPDATA, "JustLearnThings", "runtime")
+	: path.join(app.getPath("userData"), "runtime");
 
 function serverEntry() {
 	return path.join(process.resourcesPath, "server", "standalone", "server.js");
@@ -65,7 +74,14 @@ if (process.argv.includes("--browser-service")) {
 			app.exit(1);
 		}
 	})();
+} else if (process.argv.includes("--sandbox-blocked")) {
+	// From build/AppRun, where Linux keeps Chromium's sandbox from starting. This process runs
+	// without one, so it only ever shows a message.
+	void app.whenReady().then(explainBlockedSandbox);
 } else {
+	// Taskbar pins and windows group under the installer's shortcut, which carries the appId.
+	if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId("com.justlearnthings.app");
+
 	// The dev shell gets its own userData so it runs beside the packaged app
 	// without hitting its lock or touching its data. Must run before the lock.
 	if (process.env.LH_DEV_URL) {
@@ -82,11 +98,18 @@ if (process.argv.includes("--browser-service")) {
 				win.focus();
 			}
 		});
-		main();
+		main().catch(async (error) => {
+			if (stopping) return; // quit while starting
+			log(`startup failed: ${error?.stack ?? error}`);
+			dialog.showErrorBox(`${PRODUCT_NAME} couldn't start`, `${error?.message ?? error}\n\nDetails: ${LOG_FILE()}`);
+			if (serverProcess) await stopServer(serverProcess);
+			app.exit(1);
+		});
 	}
 }
 
 let serverProcess = null;
+let stopping = null;
 let chatgpt = null;
 let chatgptChild = null;
 let subscriptions = null;
@@ -125,93 +148,98 @@ function log(line) {
 		/* stdout gone — userData/logs/main.log still carries it */
 	}
 	try {
-		const dir = path.join(app.getPath("userData"), "logs");
-		fs.mkdirSync(dir, { recursive: true });
-		fs.appendFileSync(path.join(dir, "main.log"), `[${stamp}] ${line}\n`);
+		fs.mkdirSync(path.dirname(LOG_FILE()), { recursive: true });
+		fs.appendFileSync(LOG_FILE(), `[${stamp}] ${line}\n`);
 	} catch {
 		/* best effort */
 	}
 }
 
 function startServer(port) {
-	return new Promise((resolve, reject) => {
-		const child = spawn(
-			process.execPath,
-			// Only the macOS backend needs this: Next's native title setter
-			// otherwise checks this Node-mode process in as a foreground app.
-			process.platform === "darwin"
-				? ["--require", path.join(process.resourcesPath, "server-title-guard.cjs"), serverEntry()]
-				: [serverEntry()],
-			{
-				cwd: path.dirname(serverEntry()),
-				env: {
-					...process.env,
-					ELECTRON_RUN_AS_NODE: "1",
-					NODE_ENV: "production",
-					PORT: String(port),
-					HOSTNAME: "127.0.0.1", // the server defaults to 0.0.0.0 — never
-					LH_DATA_DIR: DATA_DIR(),
-					LH_RUNTIME_DIR: path.join(app.getPath("userData"), "runtime"),
-					// Pass the path, not the keys: a spawn-time copy would shadow key changes
-					// made in settings until restart.
-					LH_AUTH_FILE: AUTH_FILE(),
-					LH_DESKTOP_SERVER: "1",
-					LH_DESKTOP_API_SECRET: desktopAPISecret,
-				},
-				stdio: ["ignore", "pipe", "pipe", "ipc"],
-			},
-		);
-		serverProcess = child;
-		chatgptChild = attachChatGPTChild(child, chatgpt);
-		subscriptionChild = attachSubscriptionChild(child, subscriptions);
-		const fwd = (buf) => buf.toString().trimEnd().split("\n").forEach((l) => l && log(`server: ${l}`));
-		child.stdout.on("data", fwd);
-		child.stderr.on("data", fwd);
-		child.on("exit", (code, signal) => {
-			log(`server exited (code=${code} signal=${signal})`);
-			serverProcess = null;
-			chatgptChild?.dispose();
-			chatgptChild = null;
-			subscriptionChild?.dispose();
-			subscriptionChild = null;
-			chatgpt?.close();
-			subscriptions?.close();
-		});
-		resolve(child);
+	if (process.platform === "win32") restoreLinks(path.dirname(serverEntry()));
+	const child = spawnServer({
+		entry: serverEntry(),
+		resources: process.resourcesPath,
+		env: {
+			...process.env,
+			NODE_ENV: "production",
+			PORT: String(port),
+			HOSTNAME: "127.0.0.1", // the server defaults to 0.0.0.0 — never
+			LH_DATA_DIR: DATA_DIR(),
+			LH_RUNTIME_DIR: RUNTIME_DIR(),
+			// Pass the path, not the keys: a spawn-time copy would shadow key changes
+			// made in settings until restart.
+			LH_AUTH_FILE: AUTH_FILE(),
+			LH_DESKTOP_SERVER: "1",
+			LH_DESKTOP_API_SECRET: desktopAPISecret,
+		},
 	});
+	serverProcess = child;
+	chatgptChild = attachChatGPTChild(child, chatgpt);
+	subscriptionChild = attachSubscriptionChild(child, subscriptions);
+	const fwd = (buf) => buf.toString().trimEnd().split("\n").forEach((l) => l && log(`server: ${l}`));
+	child.stdout.on("data", fwd);
+	child.stderr.on("data", fwd);
+	child.on("exit", (code, signal) => {
+		log(`server exited (code=${code} signal=${signal})`);
+		serverProcess = null;
+		chatgptChild?.dispose();
+		chatgptChild = null;
+		subscriptionChild?.dispose();
+		subscriptionChild = null;
+		chatgpt?.close();
+		subscriptions?.close();
+	});
+	return child;
 }
 
-// The standalone server has no ready event, so poll: every 25 ms for up to 30 s.
-function waitUntilUp(url, tries = 1200) {
+// Long, because a first start on Windows waits for the virus scanner to read every file.
+const BOOT_TIMEOUT_MS = 120_000;
+
+// The standalone server has no ready event, so poll every 25 ms.
+function waitUntilUp(url, child) {
+	let timer;
 	return new Promise((resolve, reject) => {
-		const attempt = (n) => {
+		// Also for a server that takes the connection and never answers.
+		timer = setTimeout(() => reject(new Error(`The app's server never answered on ${url}.`)), BOOT_TIMEOUT_MS);
+		child.once("error", reject);
+		child.once("exit", (code, signal) => reject(new Error(`The app's server stopped while starting (${signal ?? code}).`)));
+		const attempt = () => {
 			const req = http.get(url, (res) => {
 				res.resume();
-				resolve(res.statusCode !== undefined);
+				resolve();
 			});
 			req.on("error", () => {
-				if (n <= 0) reject(new Error(`server never answered on ${url}`));
-				else setTimeout(() => attempt(n - 1), 25);
+				if (serverProcess === child) setTimeout(attempt, 25);
 			});
 		};
-		attempt(tries);
-	});
+		attempt();
+	}).finally(() => clearTimeout(timer));
 }
 
-function killServer() {
+// The app stays until the server is gone: it holds the single-instance lock, so the next start
+// can't put a second server on the same data.
+function stopBeforeQuit(event) {
 	chatgpt?.close();
 	subscriptions?.close();
 	if (!serverProcess) return;
-	const child = serverProcess;
-	serverProcess = null;
-	child.kill("SIGTERM");
-	setTimeout(() => {
-		try {
-			child.kill("SIGKILL");
-		} catch {
-			/* already gone */
-		}
-	}, 3000);
+	event.preventDefault();
+	stopping ??= stopServer(serverProcess).then(() => app.quit());
+}
+
+function explainBlockedSandbox() {
+	const choice = dialog.showMessageBoxSync({
+		type: "error",
+		title: PRODUCT_NAME,
+		message: `${PRODUCT_NAME} can't start from this AppImage`,
+		detail: "This system doesn't let the AppImage use the sandbox that keeps web content away from your files.\n\n"
+			+ "On Ubuntu and Debian, install the .deb instead: it sets this up. To keep the AppImage, follow the instructions.",
+		buttons: ["Get the .deb", "Instructions", "Close"],
+		defaultId: 0,
+		cancelId: 2,
+	});
+	const page = [`${REPOSITORY}/releases/latest`, `${REPOSITORY}/blob/main/docs/getting-started.md#linux`][choice];
+	void (page ? shell.openExternal(page) : Promise.resolve()).catch(() => {}).then(() => app.exit(1));
 }
 
 // Only browser and mail schemes may open externally (not smb:, file:, custom
@@ -327,17 +355,20 @@ function applyZoom(win, factor) {
 
 // Without the Edit roles, Cmd+C/V/A do nothing in the renderer on macOS.
 function installMenu() {
+	const mac = process.platform === "darwin";
 	const template = [
-		{
-			label: app.name,
-			submenu: [
-				{ role: "about" },
-				{ role: "hide" },
-				{ role: "hideOthers" },
-				{ type: "separator" },
-				{ role: "quit" },
-			],
-		},
+		mac
+			? {
+				label: app.name,
+				submenu: [
+					{ role: "about" },
+					{ role: "hide" },
+					{ role: "hideOthers" },
+					{ type: "separator" },
+					{ role: "quit" },
+				],
+			}
+			: { label: "File", submenu: [{ role: "quit" }] },
 		{ label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
 		{
 			label: "View",
@@ -365,6 +396,7 @@ function installMenu() {
 			],
 		},
 		{ role: "windowMenu" },
+		...(mac ? [] : [{ label: "Help", submenu: [{ role: "about" }] }]),
 	];
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -376,9 +408,13 @@ async function main() {
 		if (process.platform !== "darwin") app.quit();
 	});
 
-	app.on("before-quit", killServer);
-	process.on("exit", killServer);
-	process.on("SIGHUP", killServer);
+	app.on("will-quit", stopBeforeQuit);
+	process.on("exit", () => serverProcess && endServer(serverProcess));
+	// Until the app is ready; then Electron quits on SIGHUP, SIGINT and SIGTERM itself.
+	process.on("SIGHUP", () => app.quit());
+
+	// The app is always dark; without this its menus and dialogs follow a light system.
+	if (process.platform !== "darwin") nativeTheme.themeSource = "dark";
 
 	await app.whenReady();
 
@@ -411,8 +447,7 @@ async function main() {
 		log(`starting server: ${serverEntry()}`);
 		log(`data dir: ${DATA_DIR()}${fs.existsSync(AUTH_FILE()) ? " · auth.json: present" : " · auth.json: ABSENT (no BYOK keys yet)"}`);
 		// The SDK loads while the server boots; each subscription operation also awaits ready itself.
-		await startServer(new URL(url).port);
-		await Promise.all([waitUntilUp(url), subscriptions.ready]);
+		await Promise.all([waitUntilUp(url, startServer(new URL(url).port)), subscriptions.ready]);
 		log(`server up: ${url}`);
 	} else {
 		log(`dev mode: ${devUrl} — waiting for server`);

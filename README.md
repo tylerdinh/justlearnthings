@@ -46,7 +46,21 @@ Future teaching sessions can read the graph instead of starting from scratch. Pr
 
 **[Download from GitHub Releases](https://github.com/tylerdinh/justlearnthings/releases)**
 
-- **macOS (Apple Silicon) only:** an unsigned DMG. Drag the app to Applications, then open **System Settings → Privacy & Security** and click **Open Anyway** the first time (see [desktop releases](docs/desktop-release.md)). Windows and Linux builds are not released.
+- **Mac (Apple silicon, macOS 14 or later):** open the `.dmg` and drag the app to Applications. The first time, open **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Windows 10 or 11 (x64):** open the `-setup.exe`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+- **Linux (x64):** install the `.deb` on Ubuntu and Debian, or run the `.AppImage` on other distributions.
+
+The builds aren't signed, which is why Mac and Windows ask. [Getting started](docs/getting-started.md#install) has the details for each system.
+
+<!-- WHAT WORKS WHERE: the only claims in this file about features by system. Change them together with FEATURE_PLATFORMS in src/core/runtime-status.ts. -->
+
+| | Mac (Apple silicon) | Windows (x64) | Linux (x64) |
+| --- | --- | --- | --- |
+| Lessons and the knowledge graph | Yes | Yes | Yes |
+| Practice sets (PDF, made with LaTeX) | Yes | TO FILL IN | TO FILL IN |
+| Videos | Yes | TO FILL IN | TO FILL IN |
+| Dictation | Yes | TO FILL IN | TO FILL IN |
+| Cloned voices | Yes | TO FILL IN | TO FILL IN |
 
 Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional dictation and web search use separate service keys. Web research can use a Tavily, Brave, Exa, Firecrawl, or Ollama key in **Settings → Providers and keys → Search**. Ollama search uses its hosted service, not a local model server.
 
