@@ -61,8 +61,8 @@ export const PINS = {
 			envBytes: 250_000_000,
 			model: { repo: "mlx-community/whisper-large-v3-turbo", revision: "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb", bytes: 1_613_979_758 },
 		},
-		"linux-x64": { python: "3.12.12", lock: "whisper-requirements-linux-x64.lock", envBytes: 119_000_000, model: WHISPER_CT2 },
-		"win-x64": { python: "3.12.12", lock: "whisper-requirements-win-x64.lock", envBytes: 93_000_000, model: WHISPER_CT2 },
+		"linux-x64": { python: "3.12.12", lock: "whisper-requirements-linux-x64.lock", envBytes: 121_000_000, model: WHISPER_CT2 },
+		"win-x64": { python: "3.12.12", lock: "whisper-requirements-win-x64.lock", envBytes: 94_000_000, model: WHISPER_CT2 },
 	}),
 	// Voice cloning: the env from python/zonos-requirements.lock (ZONOS3-Mini's packages at commit
 	// a50e14117d99181ba7f28047b451ba03ba1a09a9, built into python/wheels) and the three GGUFs

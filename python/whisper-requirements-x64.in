@@ -2,5 +2,7 @@
 #   uv pip compile --generate-hashes --only-binary :all: --python-version 3.12 --python-platform x86_64-manylinux_2_28 whisper-requirements-x64.in -o whisper-requirements-linux-x64.lock
 #   uv pip compile --generate-hashes --only-binary :all: --python-version 3.12 --python-platform x86_64-pc-windows-msvc whisper-requirements-x64.in -o whisper-requirements-win-x64.lock
 faster-whisper==1.2.1
+# faster-whisper reads audio files with an option PyAV 19 removed.
+av<19
 # Microsoft's C++ library, which CTranslate2 and ONNX Runtime need and neither they nor Windows bring.
 msvc-runtime==14.51.36231 ; sys_platform == "win32"

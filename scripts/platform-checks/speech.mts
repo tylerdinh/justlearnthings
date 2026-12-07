@@ -113,14 +113,18 @@ try {
 	}
 
 	if (installed && (await check("the worker starts", async () => { await warmWhisper(); assert(whisperState().state === "ready", whisperState().state); }))) {
-		const jfk = wavData(fs.readFileSync(await fetchFile(
-			"https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav",
-			"59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
-		)));
-		const german = seconds(decodeMp3(await fetchFile(
-			"https://raw.githubusercontent.com/SYSTRAN/faster-whisper/bcd8ce0fc72d1fa4e42bdf5fd34d5d17bae680c2/tests/data/multilingual.mp3",
-			"717fe3e42d425ed1c9fc55c424f32ac0cf82ba3c64d0fc4b2a09a441e059f865",
-		)), 30, 42);
+		let jfk = Buffer.alloc(0);
+		let german = Buffer.alloc(0);
+		await check("the test recordings open", async () => {
+			jfk = Buffer.from(wavData(fs.readFileSync(await fetchFile(
+				"https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav",
+				"59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+			))));
+			german = Buffer.from(seconds(decodeMp3(await fetchFile(
+				"https://raw.githubusercontent.com/SYSTRAN/faster-whisper/bcd8ce0fc72d1fa4e42bdf5fd34d5d17bae680c2/tests/data/multilingual.mp3",
+				"717fe3e42d425ed1c9fc55c424f32ac0cf82ba3c64d0fc4b2a09a441e059f865",
+			)), 30, 42));
+		});
 		const ENGLISH = [/fellow Americans/i, /what your country can do for you/i, /what you can do for your country/i];
 		const GERMAN = [/Software/, /Genehmigung/, /uneingeschränkt/];
 
