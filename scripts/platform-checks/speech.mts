@@ -114,17 +114,18 @@ try {
 
 	if (installed && (await check("the worker starts", async () => { await warmWhisper(); assert(whisperState().state === "ready", whisperState().state); }))) {
 		let jfk = Buffer.alloc(0);
-		let german = Buffer.alloc(0);
+		let recording = Buffer.alloc(0);
 		await check("the test recordings open", async () => {
 			jfk = Buffer.from(wavData(fs.readFileSync(await fetchFile(
 				"https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav",
 				"59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
 			))));
-			german = Buffer.from(seconds(decodeMp3(await fetchFile(
+			recording = Buffer.from(seconds(decodeMp3(await fetchFile(
 				"https://raw.githubusercontent.com/SYSTRAN/faster-whisper/bcd8ce0fc72d1fa4e42bdf5fd34d5d17bae680c2/tests/data/multilingual.mp3",
 				"717fe3e42d425ed1c9fc55c424f32ac0cf82ba3c64d0fc4b2a09a441e059f865",
-			)), 30, 42));
+			)), 30, 55));
 		});
+		const german = seconds(recording, 0, 12);
 		const ENGLISH = [/fellow Americans/i, /what your country can do for you/i, /what you can do for your country/i];
 		const GERMAN = [/Software/, /Genehmigung/, /uneingeschränkt/];
 
@@ -133,11 +134,10 @@ try {
 		await check("German", () => says(german, "de", GERMAN));
 		await check("German, detected", () => says(german, "multi", GERMAN));
 		await check("a full segment keeps up with speech", async () => {
-			const pcm = Buffer.concat([jfk, jfk]);
 			const started = Date.now();
-			await says(pcm, "en", ENGLISH);
+			await says(recording, "de", [...GERMAN, /vervielfältigen/]);
 			const took = (Date.now() - started) / 1000;
-			const spoken = pcm.length / 2 / RATE;
+			const spoken = recording.length / 2 / RATE;
 			assert(platform === "mac-arm64" || took < spoken, `${took.toFixed(1)} s for ${spoken} s of speech`);
 			return `${took.toFixed(1)} s for ${spoken} s of speech`;
 		});
