@@ -76,7 +76,8 @@ export function listVideos(): VideoRecord[] {
 export function deleteVideo(id: string): boolean {
 	const dir = videoDir(id);
 	if (!fs.existsSync(dir)) return false;
-	fs.rmSync(dir, { recursive: true, force: true });
+	// Windows can hold a file for a moment after Stop ended the program using it.
+	fs.rmSync(dir, { recursive: true, force: true, ...(process.platform === "win32" ? { maxRetries: 8, retryDelay: 100 } : {}) });
 	return true;
 }
 
