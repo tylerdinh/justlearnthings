@@ -2,6 +2,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { replaceFile } = require("./replace-file.cjs");
 
 const PROVIDERS = ["github-copilot", "xai"];
 const failure = (code) => Object.assign(new Error(code), { code });
@@ -51,7 +52,7 @@ function fileStore(file, providerId, io = fs) {
 				handle = await io.open(temporary, "wx", 0o600);
 				await handle.writeFile(`${JSON.stringify(state)}\n`);
 				await handle.sync(); await handle.close(); handle = null;
-				await io.rename(temporary, file);
+				await replaceFile(temporary, file, io.rename);
 				if (process.platform !== "win32") {
 					const directory = await io.open(path.dirname(file), "r");
 					try { await directory.sync(); } finally { await directory.close(); }
