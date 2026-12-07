@@ -8,9 +8,9 @@ import { plainFileInside, type ProjectPaths } from "../store/videos.ts";
 import { HEADER_BLOCK, sceneHeader } from "../agent/video/coder.ts";
 import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimePaths } from "./runtime/paths.ts";
-import { killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
-import { runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
+import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { getVoice, voiceTools } from "./voices.ts";
 
@@ -66,12 +66,15 @@ function run(cmd: string, args: string[], o: RunOpts, env: NodeJS.ProcessEnv): P
 }
 
 // No secrets; Hugging Face offline so Kokoro loads its pinned snapshot and never fetches or moves refs.
-export const serverEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1" });
+// On Windows, UTF-8 as on the Mac, and no program is looked for in the working folder.
+const WINDOWS_ENV = process.platform === "win32" ? { PYTHONUTF8: "1", NoDefaultCurrentDirectoryInExePath: "1" } : {};
+export const serverEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1", ...WINDOWS_ENV });
 
-// -I so nothing in the working folder is imported; -B because -I ignores PYTHONDONTWRITEBYTECODE.
-const runAppPython = (args: string[], o: RunOpts): Promise<RunResult> => run(videoPython(), ["-B", ...(args[0] === "-I" ? args : ["-I", ...args])], o, { ...serverEnv(), ...o.env });
+// -I so nothing in the working folder is imported; -B and -X because -I ignores PYTHONDONTWRITEBYTECODE and PYTHONUTF8.
+const FLAGS = process.platform === "win32" ? ["-B", "-X", "utf8"] : ["-B"];
+const runAppPython = (args: string[], o: RunOpts): Promise<RunResult> => run(videoPython(), [...FLAGS, ...(args[0] === "-I" ? args : ["-I", ...args])], o, { ...serverEnv(), ...o.env });
 // ZONOS3 would otherwise write its tokenizer cache to ~/.cache/zonos3-mlx.
-const runZonosPython = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().zonosPython, ["-B", ...args], o, { ...serverEnv(), ZONOS3_MLX_CACHE: path.join(/* turbopackIgnore: true */ runtimePaths().cache, "zonos3-mlx"), ...o.env });
+const runZonosPython = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().zonosPython, [...FLAGS, ...args], o, { ...serverEnv(), ZONOS3_MLX_CACHE: path.join(/* turbopackIgnore: true */ runtimePaths().cache, "zonos3-mlx"), ...o.env });
 export const runFfmpeg = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().ffmpeg, args, o, serverEnv());
 
 export async function mediaSeconds(file: string): Promise<number> {
@@ -86,6 +89,7 @@ function espeakDataDir(): string {
 		if (!data) throw new Error("Your Video Python no longer works: can't import espeakng_loader");
 		return data;
 	}
+	if (process.platform === "win32") return path.join(/* turbopackIgnore: true */ runtimePaths().videoEnv, "Lib", "site-packages", "espeakng_loader", "espeak-ng-data");
 	const lib = path.join(/* turbopackIgnore: true */ runtimePaths().videoEnv, "lib");
 	const py = fs.readdirSync(lib).find((n) => /^python3\.\d+$/.test(n)) ?? "python3.12";
 	return path.join(/* turbopackIgnore: true */ lib, py, "site-packages", "espeakng_loader", "espeak-ng-data");
@@ -95,7 +99,7 @@ function captionFontsDir(): string {
 	const p = runtimePaths();
 	const fallback = path.join(/* turbopackIgnore: true */ p.texRoot, "texmf-dist", "fonts", "opentype", "public", "cm-unicode");
 	try {
-		const out = execFileSync(path.join(/* turbopackIgnore: true */ toolPaths().latexBin, "kpsewhich"), ["cmunorm.otf"], { encoding: "utf8", env: serverEnv() });
+		const out = execFileSync(path.join(/* turbopackIgnore: true */ toolPaths().latexBin, exe("kpsewhich")), ["cmunorm.otf"], { encoding: "utf8", env: serverEnv(), windowsHide: true });
 		return out.trim() ? path.dirname(out.trim()) : fallback;
 	} catch { return fallback; }
 }
@@ -204,7 +208,7 @@ function cloneVoice(id: string, settings: VideoSettings): number[] {
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
 	const clone = cloneVoiceId(settings.voice);
 	const embedding = clone ? cloneVoice(clone, settings) : null;
-	fs.rmSync(paths.audio, { recursive: true, force: true });
+	removeWritten(paths.audio, paths.intermediate);
 	fs.mkdirSync(paths.audio, { recursive: true });
 	const base = { root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short" };
 	let r: RunResult;
@@ -264,7 +268,7 @@ export async function joinVideo(sceneNames: string[], paths: ProjectPaths, setti
 	fs.mkdirSync(paths.final, { recursive: true });
 	const listFile = (name: string, files: string[]) => {
 		const f = path.join(paths.output, name);
-		fs.writeFileSync(f, files.map((x) => `file '${x.replace(/'/g, "'\\''")}'`).join("\n"));
+		fs.writeFileSync(f, files.map((x) => `file '${x.split(path.sep).join("/").replace(/'/g, "'\\''")}'`).join("\n"));
 		return f;
 	};
 	if (settings.kind === "full") {
@@ -303,6 +307,13 @@ export async function joinVideo(sceneNames: string[], paths: ProjectPaths, setti
 
 export const CAPTION_FONT = "CMU Concrete";
 
+// ffmpeg unescapes a filter's value twice: as part of the filter list, then as an option. A path like
+// C:/Users/O'Brien needs both.
+export function filterPath(p: string): string {
+	const option = p.split(path.sep).join("/").replace(/[\\':]/g, "\\$&");
+	return `'${option.replace(/'/g, "'\\''")}'`;
+}
+
 function captionProgram(kind: "full" | "short"): string[] {
 	return [
 		"import json, subprocess, sys",
@@ -311,8 +322,8 @@ function captionProgram(kind: "full" | "short"): string[] {
 		"from video_utils.captions import SRT_STYLE, ffmpeg_with_libass, generate_ass_words, generate_srt",
 		"generate_srt(cfg['durations'], cfg['srt'])",
 		...(kind === "short"
-			? [`generate_ass_words(cfg['durations'], cfg['ass'], font="${CAPTION_FONT}")`, "vf = f\"ass='{cfg['ass_name']}':fontsdir='{cfg['fonts']}'\""]
-			: [`style = SRT_STYLE.replace('FontName=Arial', 'FontName=${CAPTION_FONT}')`, "vf = f\"subtitles='{cfg['srt_name']}':fontsdir='{cfg['fonts']}':force_style='{style}'\""]),
+			? [`generate_ass_words(cfg['durations'], cfg['ass'], font="${CAPTION_FONT}")`, "vf = f\"ass='{cfg['ass_name']}':fontsdir={cfg['fonts']}\""]
+			: [`style = SRT_STYLE.replace('FontName=Arial', 'FontName=${CAPTION_FONT}')`, "vf = f\"subtitles='{cfg['srt_name']}':fontsdir={cfg['fonts']}:force_style='{style}'\""]),
 		"subprocess.run([ffmpeg_with_libass(), '-y', '-i', cfg['video'], '-vf', vf, '-c:a', 'copy', '-movflags', '+faststart', cfg['output']], cwd=cfg['dir'], check=True, capture_output=True)",
 	];
 }
@@ -325,8 +336,8 @@ export async function addCaptions(paths: ProjectPaths, settings: VideoSettings, 
 	const captioned = path.join(paths.final, short ? `${slug}_short.mp4` : `${slug}_captioned.mp4`);
 	const video = o.video ?? (short ? path.join(paths.output, `${slug}_short_raw.mp4`) : path.join(paths.final, `${slug}.mp4`));
 	const input = JSON.stringify({
-		root: toolsRoot(), durations: paths.durations, srt, ass, video, output: captioned, fonts: captionFontsDir(),
-		// Names relative to `dir`, so paths never need filter escaping.
+		root: toolsRoot(), durations: paths.durations, srt, ass, video, output: captioned, fonts: filterPath(captionFontsDir()),
+		// Names relative to `dir`, so these never need filter escaping.
 		dir: short ? paths.output : paths.final, ass_name: path.basename(ass), srt_name: path.basename(srt),
 	});
 	check(await runAppPython(py(captionProgram(short ? "short" : "full")), { ...o, cwd: paths.root, input }), "Captions");
