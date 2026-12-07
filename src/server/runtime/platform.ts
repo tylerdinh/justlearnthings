@@ -1,4 +1,5 @@
 import { spawnSync, type ChildProcess } from "node:child_process";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { FEATURE_PLATFORMS, type Feature, type RuntimePlatform } from "../../core/runtime-status.ts";
 export type { RuntimePlatform } from "../../core/runtime-status.ts";
@@ -26,6 +27,49 @@ const WINDOWS = process.platform === "win32";
 export const exe = (name: string): string => (WINDOWS ? `${name}.exe` : name);
 
 export const venvPython = (env: string): string => (WINDOWS ? path.join(env, "Scripts", "python.exe") : path.join(env, "bin", "python"));
+
+// Removes PATH, however it is spelled, and returns it. Windows says `Path` and ignores case, but a
+// copied environment is a plain object, where `PATH` beside `Path` would be a second entry.
+export function takePath(env: NodeJS.ProcessEnv): string | undefined {
+	let value: string | undefined;
+	for (const k of Object.keys(env)) {
+		if (k !== "PATH" && !(WINDOWS && k.toUpperCase() === "PATH")) continue;
+		value ??= env[k];
+		delete env[k];
+	}
+	return value;
+}
+
+// Through links, and on Windows through slashes, letter case and 8.3 names.
+export function isUnder(file: string, dir: string): boolean {
+	try {
+		const rel = path.relative(fs.realpathSync.native(dir), fs.realpathSync.native(file));
+		return rel !== "" && rel.split(path.sep)[0] !== ".." && !path.isAbsolute(rel);
+	} catch {
+		return false;
+	}
+}
+
+const HELD_FOR_MS = 10_000;
+
+// Windows refuses to rename or replace what antivirus or another process holds open, which is usual
+// for a moment after a file is written. Synchronous, like the calls it retries.
+export function whileHeld<T>(act: () => T): T {
+	const deadline = Date.now() + HELD_FOR_MS;
+	for (let delay = 10; ; delay = Math.min(delay * 2, 500)) {
+		try {
+			return act();
+		} catch (error) {
+			const held = ["EPERM", "EACCES", "EBUSY", "ENOTEMPTY"].includes((error as NodeJS.ErrnoException).code ?? "");
+			if (!WINDOWS || !held || Date.now() >= deadline) throw error;
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+		}
+	}
+}
+
+export function removeTree(p: string): void {
+	fs.rmSync(p, { recursive: true, force: true, ...(WINDOWS ? { maxRetries: 8, retryDelay: 100 } : {}) });
+}
 
 // Its own process group, so killTree also ends what it starts. Windows has no groups, and
 // `detached` would open a console window there; taskkill walks the tree instead.

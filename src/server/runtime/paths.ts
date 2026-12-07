@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ROOT } from "../../../config.ts";
 import { FEATURE_PLATFORMS, type Feature } from "../../core/runtime-status.ts";
-import { exe, featureSupported, forPlatform, venvPython } from "./platform.ts";
+import { exe, featureSupported, forPlatform, takePath, venvPython } from "./platform.ts";
 
 export function runtimeSupported(): boolean {
 	return (Object.keys(FEATURE_PLATFORMS) as Feature[]).some((f) => featureSupported(f));
@@ -83,22 +83,28 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	};
 }
 
+// TeX reads a backslash as the start of a command, on Windows too.
+export const texPath = (p: string): string => p.replaceAll(path.sep, "/");
+
 export function runtimeEnv(base: NodeJS.ProcessEnv, p = runtimePaths()): NodeJS.ProcessEnv {
-	const env: NodeJS.ProcessEnv = {
-		...base,
-		PATH: [p.bin, p.texBin, base.PATH].filter(Boolean).join(path.delimiter),
+	const env: NodeJS.ProcessEnv = { ...base };
+	const rest = takePath(env);
+	Object.assign(env, {
+		PATH: [p.bin, p.texBin, rest].filter(Boolean).join(path.delimiter),
 		HF_HOME: p.hfHome,
 		HF_HUB_DISABLE_TELEMETRY: "1",
 		UV_CACHE_DIR: p.uvCache,
 		XDG_CACHE_HOME: p.cache,
 		UV_PYTHON_INSTALL_DIR: p.pythonInstalls,
-		TEXMFVAR: path.join(p.texRoot, "texmf-var"),
-		TEXMFCONFIG: path.join(p.texRoot, "texmf-config"),
-	};
+		TEXMFVAR: texPath(path.join(p.texRoot, "texmf-var")),
+		TEXMFCONFIG: texPath(path.join(p.texRoot, "texmf-config")),
+	});
 	delete env.HF_TOKEN;
 	delete env.HUGGING_FACE_HUB_TOKEN;
 	// These would send downloads outside the runtime folder.
 	delete env.HF_HUB_CACHE;
 	delete env.HUGGINGFACE_HUB_CACHE;
+	// Off the Mac, TeX's scripts run on a Perl the runtime brings, which can't load modules built for another.
+	if (process.platform !== "darwin") for (const k of Object.keys(env)) if (/^PERL/i.test(k)) delete env[k];
 	return env;
 }

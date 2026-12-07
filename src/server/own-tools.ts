@@ -6,8 +6,9 @@ import { emit } from "../core/events.ts";
 import { TOOL_ITEMS, type ToolItem, type ToolsSettings } from "../core/settings.ts";
 import { readSettings, writeSettings } from "../store/settings.ts";
 import type { PieceId } from "./runtime/manifest.ts";
-import { runtimeEnv, runtimePaths, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
-import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { runtimeEnv, runtimePaths, runtimeSupported, texPath, type RuntimePaths } from "./runtime/paths.ts";
+import { elfLibraries } from "./elf.ts";
+import { exe, killTree, OWN_GROUP, removeTree } from "./runtime/platform.ts";
 import { PINS } from "./runtime/pins.ts";
 import { hfSnapshot, installerEnv } from "./runtime/pieces/common.ts";
 import type { Feature } from "./runtime/setup.ts";
@@ -96,7 +97,8 @@ const pass = (roots: string[] = [], espeak: string | null = null): Checked => ({
 const isFile = (p: string, executable: boolean): boolean => {
 	try {
 		const st = fs.statSync(p);
-		return st.isFile() && (!executable || (st.mode & 0o111) !== 0);
+		// Windows has no execute bit.
+		return st.isFile() && (!executable || process.platform === "win32" || (st.mode & 0o111) !== 0);
 	} catch {
 		return false;
 	}
@@ -117,7 +119,7 @@ function run(cmd: string, args: string[]): Promise<{ ok: boolean; stdout: string
 			if (done) return;
 			done = true;
 			clearTimeout(timer);
-			fs.rmSync(cwd, { recursive: true, force: true });
+			try { removeTree(cwd); } catch { /* still held open (Windows): an empty temp folder */ }
 			resolve({ ok, stdout });
 		};
 		const child = spawn(/* turbopackIgnore: true */ cmd, args, { cwd, env: installerEnv(process.env, runtimePaths()), stdio: ["ignore", "pipe", "ignore"], ...OWN_GROUP });
@@ -143,6 +145,7 @@ async function probe(python: string, modules: string[]): Promise<Probe | null> {
 function sandboxRoots(roots: string[]): { roots: string[] } | { problem: string } {
 	const out = new Set<string>();
 	for (const r of roots) {
+		if (process.platform === "linux" && r === "/usr") continue; // every sandboxed run reads the system's folders
 		try {
 			out.add(installRoot(r));
 		} catch (error) {
@@ -161,9 +164,11 @@ function prefixOf(program: string): string {
 
 async function checkLatex(folder: string): Promise<Checked> {
 	if (!isDir(folder)) return fail("not found");
-	const missing = TEX_PROGRAMS.filter((n) => !isFile(path.join(folder, n), true));
+	// MiKTeX keeps its files in several places and downloads packages while it runs; the sandbox allows neither.
+	if (process.platform !== "darwin" && isFile(path.join(folder, exe("initexmf")), true)) return fail("MiKTeX doesn't work here, only TeX Live");
+	const missing = TEX_PROGRAMS.filter((n) => !isFile(path.join(folder, exe(n)), true));
 	if (missing.length) return fail(`missing ${missing.join(", ")}`);
-	const r = sandboxRoots(SANDBOXED_TEX.map((n) => prefixOf(path.join(folder, n))));
+	const r = sandboxRoots(SANDBOXED_TEX.map((n) => prefixOf(path.join(folder, exe(n)))));
 	return "problem" in r ? fail(r.problem) : pass(r.roots);
 }
 
@@ -181,10 +186,10 @@ async function checkPython(python: string, modules: string[], sandboxed: boolean
 	const prefixes = own.roots;
 	// Compiled modules may load libraries from elsewhere (Homebrew's ssl, pycairo's cairo), so the
 	// sandbox opens those prefixes too. A partial scan would miss some, so it is all or fail.
-	const framework = path.join(prefixes.at(-1)!, "Python");
+	const framework = path.join(prefixes.at(-1) ?? "/", "Python");
 	const native = [real(python), ...(isFile(framework, false) ? [framework] : [])];
 	let budget = MAX_SCAN_ENTRIES;
-	for (const d of prefixes) {
+	for (const d of process.platform === "win32" ? [] : prefixes) {
 		const scan = await nativeFiles(path.join(d, "lib"), budget);
 		if (!scan) return fail("too many files to check");
 		native.push(...scan.files);
@@ -202,7 +207,7 @@ async function checkFfmpeg(ffmpeg: string): Promise<Checked> {
 	const filters = await run(ffmpeg, ["-hide_banner", "-filters"]);
 	if (!filters.ok) return fail("not found");
 	if (!FILTER("ass").test(filters.stdout) || !FILTER("subtitles").test(filters.stdout)) return fail("no caption support (libass)");
-	const ffprobe = path.join(path.dirname(ffmpeg), "ffprobe");
+	const ffprobe = path.join(path.dirname(ffmpeg), exe("ffprobe"));
 	if (!isFile(ffprobe, true)) return fail("missing ffprobe");
 	const programs = [real(ffmpeg), real(ffprobe)];
 	const libs = await linkedLibraries(programs, []);
@@ -239,6 +244,8 @@ function hasOtool(): Promise<boolean> {
 }
 
 const MAX_LIBRARIES = 1000;
+const LIBRARY = process.platform === "linux" ? /\.so(\.\d+)*$/ : /\.(so|dylib)$/;
+const LINUX_SYSTEM = /^(\/usr)?\/lib(32|64|x32)?\//;
 
 // Never follows folder links; null past maxEntries.
 async function nativeFiles(dir: string, maxEntries: number): Promise<{ files: string[]; seen: number } | null> {
@@ -251,16 +258,40 @@ async function nativeFiles(dir: string, maxEntries: number): Promise<{ files: st
 			if (++seen > maxEntries) return false;
 			const p = path.join(folder, e.name);
 			if (e.isDirectory()) { if (!(await walk(p))) return false; }
-			else if (e.isFile() && /\.(so|dylib)$/.test(e.name)) files.push(p);
+			else if (e.isFile() && LIBRARY.test(e.name)) files.push(p);
 		}
 		return true;
 	};
 	return (await walk(dir)) ? { files, seen } : null;
 }
 
-// @rpath dependencies are not followed: wheels and static builds keep those beside themselves.
+// Libraries outside `inside` and the system's folders. On Windows there are none to open: a program
+// finds its DLLs beside itself or in Windows' folders, since the sandbox doesn't pass the user's PATH on.
 async function linkedLibraries(files: string[], inside: string[]): Promise<string[]> {
-	if (process.platform !== "darwin" || files.length === 0 || !(await hasOtool())) return [];
+	if (process.platform === "linux") return elfLinked(files, inside);
+	return process.platform === "darwin" ? machoLinked(files, inside) : [];
+}
+
+function elfLinked(files: string[], inside: string[]): string[] {
+	const seen = new Set<string>(files);
+	const found: string[] = [];
+	const queue = [...files];
+	while (queue.length > 0 && found.length < MAX_LIBRARIES) {
+		for (const lib of elfLibraries(queue.shift()!)) {
+			let file: string;
+			try { file = real(lib); } catch { continue; }
+			if (seen.has(file) || LINUX_SYSTEM.test(file) || inside.some((d) => file.startsWith(`${d}/`))) continue;
+			seen.add(file);
+			found.push(file);
+			queue.push(file);
+		}
+	}
+	return found;
+}
+
+// @rpath dependencies are not followed: wheels and static builds keep those beside themselves.
+async function machoLinked(files: string[], inside: string[]): Promise<string[]> {
+	if (files.length === 0 || !(await hasOtool())) return [];
 	const within = (p: string) => inside.some((d) => p === d || p.startsWith(`${d}/`));
 	const seen = new Set<string>(files);
 	const found: string[] = [];
@@ -379,7 +410,7 @@ export function ownBins(): string[] {
 	const dirOf = (program: string) => {
 		try { out.push(path.dirname(real(program))); } catch { /* gone: the re-check says so */ }
 	};
-	if (saved.latex) dirOf(path.join(saved.latex, "latex"));
+	if (saved.latex) dirOf(path.join(saved.latex, exe("latex")));
 	if (saved.ffmpeg) dirOf(saved.ffmpeg);
 	return [...new Set(out)];
 }
@@ -429,8 +460,8 @@ export function toolEnv(base: NodeJS.ProcessEnv, p: RuntimePaths = runtimePaths(
 	const bins = ownBins();
 	if (bins.length) env.PATH = [...bins, env.PATH].filter(Boolean).join(path.delimiter);
 	if (savedTools().latex) {
-		env.TEXMFVAR = path.join(p.cache, "own-tex", "texmf-var");
-		env.TEXMFCONFIG = path.join(p.cache, "own-tex", "texmf-config");
+		env.TEXMFVAR = texPath(path.join(p.cache, "own-tex", "texmf-var"));
+		env.TEXMFCONFIG = texPath(path.join(p.cache, "own-tex", "texmf-config"));
 	}
 	return env;
 }
@@ -463,6 +494,14 @@ export function ownVoiceHome(): { home: string; cleanup(): void } | null {
 	fs.mkdirSync(path.join(model, "refs"), { recursive: true });
 	fs.mkdirSync(path.join(model, "snapshots"), { recursive: true });
 	fs.writeFileSync(path.join(model, "refs", "main"), PINS.kokoro.revision);
-	fs.symlinkSync(voice, path.join(model, "snapshots", PINS.kokoro.revision));
-	return { home, cleanup: () => fs.rmSync(home, { recursive: true, force: true }) };
+	const link = path.join(model, "snapshots", PINS.kokoro.revision);
+	fs.symlinkSync(voice, link, "junction"); // only Windows looks at the type: a junction needs no privilege there
+	return {
+		home,
+		cleanup() {
+			// First and by itself: Electron's recursive delete follows a junction, into your folder.
+			try { fs.unlinkSync(link); } catch { return; }
+			fs.rmSync(home, { recursive: true, force: true });
+		},
+	};
 }
