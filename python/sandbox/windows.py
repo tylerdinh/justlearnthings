@@ -15,6 +15,7 @@ import msvcrt
 import os
 import subprocess
 import sys
+import time
 from ctypes import POINTER, byref, c_int, c_size_t, c_ssize_t, c_void_p, c_wchar_p, sizeof
 from ctypes.wintypes import BOOL, DWORD, HANDLE, LPWSTR, WORD
 
@@ -100,7 +101,11 @@ class SERVICE_STATUS(ctypes.Structure):
 
 
 def declare(dll, name, result, *args):
-    f = getattr(dll, name)
+    f = getattr(dll, name, None)
+    if f is None:
+        sys.stderr.write(f"{MARK}Videos need Windows 10 or later ({name} is missing).\n")
+        sys.stderr.flush()
+        os._exit(REFUSED)
     f.restype, f.argtypes = result, args
     return f
 
@@ -407,10 +412,14 @@ def image(pid):
     if not h:
         return None if ctypes.get_last_error() == 87 else "a hidden program"
     try:
-        code, text, n = DWORD(), ctypes.create_unicode_buffer(32768), DWORD(32768)
-        if QueryFullProcessImageName(h, 0, text, byref(n)):
-            return text.value
-        return None if GetExitCodeProcess(h, byref(code)) and code.value != 259 else "a hidden program"
+        code, text = DWORD(), ctypes.create_unicode_buffer(32768)
+        for _ in range(50):  # A process can be announced a moment before it has a name.
+            if QueryFullProcessImageName(h, 0, text, byref(DWORD(32768))):
+                return text.value
+            if GetExitCodeProcess(h, byref(code)) and code.value != 259:
+                return None
+            time.sleep(0.005)
+        return "a hidden program"
     finally:
         CloseHandle(h)
 
