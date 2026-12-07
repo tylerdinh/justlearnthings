@@ -1,9 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ROOT } from "../../../config.ts";
+import { FEATURE_PLATFORMS, type Feature } from "../../core/runtime-status.ts";
+import { exe, featureSupported, forPlatform, venvPython } from "./platform.ts";
 
 export function runtimeSupported(): boolean {
-	return process.platform === "darwin" && process.arch === "arm64";
+	return (Object.keys(FEATURE_PLATFORMS) as Feature[]).some((f) => featureSupported(f));
 }
 
 // Worktrees share the main checkout's runtime folder. A worktree's `.git` is a file pointing there
@@ -63,21 +65,21 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 		lock: path.join(root, "setup.lock"),
 		bin,
 		texRoot,
-		texBin: path.join(texRoot, "bin", "universal-darwin"),
+		texBin: path.join(texRoot, "bin", forPlatform({ "mac-arm64": "universal-darwin", "linux-x64": "x86_64-linux", "win-x64": "windows" })),
 		pythonInstalls: path.join(root, "python"),
 		videoEnv,
-		videoPython: path.join(videoEnv, "bin", "python"),
+		videoPython: venvPython(videoEnv),
 		whisperEnv,
-		whisperPython: path.join(whisperEnv, "bin", "python"),
+		whisperPython: venvPython(whisperEnv),
 		zonosEnv,
-		zonosPython: path.join(zonosEnv, "bin", "python"),
+		zonosPython: venvPython(zonosEnv),
 		zonosModel: path.join(root, "zonos"),
 		hfHome: path.join(root, "hf"),
 		cache: path.join(root, "cache"),
 		uvCache: path.join(root, "uv-cache"),
-		uv: path.join(bin, "uv"),
-		ffmpeg: path.join(bin, "ffmpeg"),
-		ffprobe: path.join(bin, "ffprobe"),
+		uv: path.join(bin, exe("uv")),
+		ffmpeg: path.join(bin, exe("ffmpeg")),
+		ffprobe: path.join(bin, exe("ffprobe")),
 	};
 }
 

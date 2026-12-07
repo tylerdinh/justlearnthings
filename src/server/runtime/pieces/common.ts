@@ -6,6 +6,7 @@ import { ROOT } from "../../../../config.ts";
 import { withoutSecrets } from "../../video-sandbox.ts";
 import type { InstallCtx } from "../manifest.ts";
 import { runtimeEnv, type RuntimePaths } from "../paths.ts";
+import { venvPython } from "../platform.ts";
 
 export type Download = { url: string; sha256: string; bytes: number };
 export type HfModel = { repo: string; revision: string; bytes: number };
@@ -49,7 +50,7 @@ export async function buildEnv(ctx: InstallCtx, o: { python: string; lock: strin
 	await ctx.run(uv, ["venv", o.target, "--python", o.python, "--relocatable", "--no-config", "--no-python-downloads", "--quiet"]);
 	await ctx.run(uv, [
 		"pip", "sync", "--require-hashes", "--no-build", "--no-config", "--quiet",
-		"--python", path.join(o.target, "bin", "python"),
+		"--python", venvPython(o.target),
 		...(o.findLinks ? ["--find-links", o.findLinks] : []),
 		o.lock,
 	]);

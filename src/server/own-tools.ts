@@ -7,10 +7,11 @@ import { TOOL_ITEMS, type ToolItem, type ToolsSettings } from "../core/settings.
 import { readSettings, writeSettings } from "../store/settings.ts";
 import type { PieceId } from "./runtime/manifest.ts";
 import { runtimeEnv, runtimePaths, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
+import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { PINS } from "./runtime/pins.ts";
 import { hfSnapshot, installerEnv } from "./runtime/pieces/common.ts";
 import type { Feature } from "./runtime/setup.ts";
-import { installRoot, killTree } from "./video-sandbox.ts";
+import { installRoot } from "./video-sandbox.ts";
 
 // The sandbox opens exactly the install roots ownCopyRoots() derives from the saved items.
 
@@ -119,7 +120,7 @@ function run(cmd: string, args: string[]): Promise<{ ok: boolean; stdout: string
 			fs.rmSync(cwd, { recursive: true, force: true });
 			resolve({ ok, stdout });
 		};
-		const child = spawn(/* turbopackIgnore: true */ cmd, args, { cwd, env: installerEnv(process.env, runtimePaths()), stdio: ["ignore", "pipe", "ignore"], detached: true });
+		const child = spawn(/* turbopackIgnore: true */ cmd, args, { cwd, env: installerEnv(process.env, runtimePaths()), stdio: ["ignore", "pipe", "ignore"], ...OWN_GROUP });
 		child.stdout.setEncoding("utf8").on("data", (c: string) => { if (stdout.length < MAX_OUTPUT) stdout += c; });
 		timer = setTimeout(() => { killTree(child); finish(false); }, CHECK_TIMEOUT_MS);
 		child.on("error", () => finish(false));
@@ -412,7 +413,7 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 		latexBin: saved.latex ?? p.texBin,
 		videoPython: saved.videoPython ?? p.videoPython,
 		ffmpeg: saved.ffmpeg ?? p.ffmpeg,
-		ffprobe: saved.ffmpeg ? path.join(path.dirname(saved.ffmpeg), "ffprobe") : p.ffprobe,
+		ffprobe: saved.ffmpeg ? path.join(path.dirname(saved.ffmpeg), exe("ffprobe")) : p.ffprobe,
 		voiceModel: saved.voiceModel ?? hfSnapshot(p, PINS.kokoro),
 		dictationPython: saved.dictationPython ?? p.whisperPython,
 		dictationModel: saved.dictationModel ?? hfSnapshot(p, PINS.whisper.model),

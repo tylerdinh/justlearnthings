@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SetupFailed, setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
 import { MAX_VOICE_UPLOAD_BYTES, addVoice, deleteVoice, useVoices } from "@/components/videos/video-api";
-import type { VoiceSummary } from "@/src/core";
+import { platformNeeds, type VoiceSummary } from "@/src/core";
 import { SettingsGroup, SettingsRow } from "./controls";
 
 /** The voice tools download only when asked; of each clip only the fingerprint is kept. */
@@ -112,7 +112,7 @@ export function VoicePage() {
 	const status = useRuntimeStatus();
 	const voices = useVoices();
 	if (!setupShown(status)) return null;
-	if (!status.supported) return <p className={NOTE}>Cloned voices need a Mac with Apple silicon.</p>;
+	if (!status.supports.voice) return <p className={NOTE}>{platformNeeds("Cloned voices", "voice")}</p>;
 	const ready = status.stage.voice === "ready";
 	return (
 		<div data-testid="group-voice">

@@ -7,6 +7,7 @@ import { writeFileAtomicSync } from "../../store/atomic-write.ts";
 import { classifyFailure, releaseLock, runPieces } from "./engine.ts";
 import { PIECES, type Piece, type PieceId, type PieceStatus } from "./manifest.ts";
 import { runtimePaths, runtimeSupported, type RuntimePaths } from "./paths.ts";
+import { featureSupported } from "./platform.ts";
 import { ownPieces, refreshOwnChecks } from "../own-tools.ts";
 
 // Practice is always wanted; other features once requested or once one of their own pieces is installed.
@@ -129,8 +130,9 @@ function wantedNow(j: Job): { features: Record<Feature, boolean>; ids: Set<Piece
 	if (j.supported) {
 		const state = readState(j.paths.state);
 		const requested = readRequested(j.paths);
-		features.practice = downloads.practice = true;
+		features.practice = downloads.practice = featureSupported("practice");
 		for (const f of REQUESTABLE) {
+			if (!featureSupported(f)) continue;
 			downloads[f] = requested.has(f) || IMPLIED_BY[f].some((id) => state[id] !== undefined);
 			features[f] = downloads[f] || IMPLIED_BY[f].some((id) => own.has(id));
 		}
@@ -233,7 +235,7 @@ export function startRuntimeSetup(): void {
 export function requestFeature(feature: Feature): void {
 	try {
 		const j = job();
-		if (!j.supported || j.skip) return;
+		if (!featureSupported(feature) || j.skip) return;
 		const requested = readRequested(j.paths);
 		// Practice is always wanted, but may lack pieces (an own LaTeX switched back to the download).
 		if (feature !== "practice" && !requested.has(feature)) {
@@ -331,7 +333,7 @@ function summarize(j: Job): RuntimeStatus {
 		const lackingOf = (ids: PieceId[]) => statuses.filter((s) => ids.includes(s.id) && !own.has(s.id) && s.state !== "ready");
 		const lacking = lackingOf(featurePieces(feature, own));
 		const waiting = lacking.length > 0 ? lacking : feature === "videos" ? lackingOf(["tex"]) : [];
-		stage[feature] = !j.supported || j.skip ? "unavailable"
+		stage[feature] = !featureSupported(feature) || j.skip ? "unavailable"
 			: failure[feature] ? "failed"
 			: ready[feature] ? "ready"
 			: waiting.some((s) => installing.has(s.id)) ? "setting-up"
@@ -340,6 +342,7 @@ function summarize(j: Job): RuntimeStatus {
 	const counted = statuses.filter((s) => pieces.some((p) => p.id === s.id));
 	return {
 		supported: j.supported,
+		supports: Object.fromEntries((Object.keys(FEATURES) as Feature[]).map((f) => [f, featureSupported(f)])) as Record<Feature, boolean>,
 		skipped: j.skip,
 		checked: !j.supported || j.checked,
 		pieces: statuses,

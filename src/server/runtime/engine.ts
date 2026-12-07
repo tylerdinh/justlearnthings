@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { writeFileAtomicSync } from "../../store/atomic-write.ts";
 import { REASON_LABELS, type InstallCtx, type Piece, type PieceStatus } from "./manifest.ts";
 import type { RuntimePaths } from "./paths.ts";
+import { killTree, OWN_GROUP } from "./platform.ts";
 import { installerEnv } from "./pieces/common.ts";
 
 // One piece at a time, under a lock every server sharing the folder respects. A piece is ready
@@ -256,10 +257,10 @@ function run(cmd: string, args: string[], cwd: string | undefined, o: RunOptions
 	return new Promise((resolve, reject) => {
 		if (o.signal.aborted) return reject(o.signal.reason);
 		// Its own process group, so an abort also ends what it starts.
-		const child = spawn(cmd, args, { cwd, env: installerEnv(process.env, o.paths), stdio: ["ignore", "ignore", "pipe"], detached: true });
+		const child = spawn(cmd, args, { cwd, env: installerEnv(process.env, o.paths), stdio: ["ignore", "ignore", "pipe"], ...OWN_GROUP });
 		let stderr = "";
 		child.stderr.setEncoding("utf8").on("data", (c: string) => { stderr = (stderr + c).slice(-100_000); });
-		const kill = () => { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } };
+		const kill = () => killTree(child);
 		o.signal.addEventListener("abort", kill, { once: true });
 		child.on("error", (error) => {
 			o.signal.removeEventListener("abort", kill);

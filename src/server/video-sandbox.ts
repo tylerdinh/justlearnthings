@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { PATHS, ROOT } from "../../config.ts";
 import { runtimePaths, runtimeRoot, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
+import { killTree, OWN_GROUP } from "./runtime/platform.ts";
 
 // Model-written Python may write only its video's folder and a per-run temp folder, has no network,
 // reads only what rendering needs, and never sees an API key.
@@ -170,17 +171,12 @@ export function deniedPaths(stderr: string): string[] {
 
 const tail = (s: string, n = 200_000) => (s.length > n ? s.slice(-n) : s);
 
-export function killTree(child: ChildProcess): void {
-	try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ }
-	try { child.kill("SIGKILL"); } catch { /* gone */ }
-}
-
 // writeDir is a video's intermediate/ folder, never its record, sources or final files.
 export function runSandboxed(args: string[], o: { cwd: string; writeDir: string; timeoutMs: number; signal?: AbortSignal; onChild?(child: ChildProcess): void; readable?: string[]; allowRoots?: string[]; bins?: string[] }): Promise<SandboxResult> {
 	const profile = sandboxProfile({ writable: [...new Set([fs.realpathSync(o.writeDir), o.writeDir])], readable: sandboxReadable(o.readable), listable: [realish(toolsRoot())], closing: sandboxDenied(o.allowRoots ?? []) });
 	const tmpDir = fs.mkdtempSync(path.join(o.writeDir, ".run-"));
 	return new Promise((resolve) => {
-		const child = spawn("/usr/bin/sandbox-exec", ["-p", profile, ...args], { cwd: o.cwd, env: scrubbedEnv(process.env, tmpDir, runtimePaths(), runtimeSupported(), o.bins) as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], detached: true });
+		const child = spawn("/usr/bin/sandbox-exec", ["-p", profile, ...args], { cwd: o.cwd, env: scrubbedEnv(process.env, tmpDir, runtimePaths(), runtimeSupported(), o.bins) as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], ...OWN_GROUP });
 		o.onChild?.(child);
 		let stdout = "";
 		let stderr = "";

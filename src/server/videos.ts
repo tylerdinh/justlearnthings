@@ -19,9 +19,11 @@ import { withStallRetry } from "../agent/video/stall-retry.ts";
 import { assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
 import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
-import { killTree, runSandboxed, toolsRoot } from "./video-sandbox.ts";
+import { runSandboxed, toolsRoot } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { ownSandbox, recheckOwnCopies, VIDEO_ITEMS } from "./own-tools.ts";
+import { platformNeeds } from "../core/runtime-status.ts";
+import { killTree } from "./runtime/platform.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
 import { getVoice } from "./voices.ts";
@@ -295,7 +297,7 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 	const steps = VIDEO_STEPS.slice(VIDEO_STEPS.indexOf(from));
 	let current: VideoStep = from;
 	try {
-		if (!runtimeStatus().supported) throw new Error("Videos need a Mac with Apple silicon.");
+		if (!runtimeStatus().supports.videos) throw new Error(platformNeeds("Videos", "videos"));
 		// Fail now with a clear reason rather than a cryptic render error later.
 		const broken = await recheckOwnCopies(VIDEO_ITEMS);
 		if (broken.length) throw new Error(broken.join("\n"));

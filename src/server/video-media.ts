@@ -6,9 +6,11 @@ import { VIDEO_FPS, cloneVoiceId, deletedVoiceMessage, inParallel, ttsScenes, ty
 import { pronunciationsFor } from "../core/pronunciations.ts";
 import { plainFileInside, type ProjectPaths } from "../store/videos.ts";
 import { HEADER_BLOCK, sceneHeader } from "../agent/video/coder.ts";
+import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimePaths } from "./runtime/paths.ts";
+import { killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
-import { killTree, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
+import { runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { getVoice, voiceTools } from "./voices.ts";
 
@@ -48,7 +50,7 @@ type RunResult = Pick<SandboxResult, "code" | "stdout" | "stderr">;
 function run(cmd: string, args: string[], o: RunOpts, env: NodeJS.ProcessEnv): Promise<RunResult> {
 	return new Promise((resolve) => {
 		// Own process group, so Stop also ends what it starts.
-		const child = spawn(cmd, args, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+		const child = spawn(cmd, args, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], ...OWN_GROUP });
 		o.onChild?.(child);
 		let stdout = "";
 		let stderr = "";
@@ -194,7 +196,7 @@ function cloneVoice(id: string, settings: VideoSettings): number[] {
 	const voice = getVoice(id);
 	if (!voice) throw new Error(deletedVoiceMessage(settings.voiceName));
 	const tools = voiceTools();
-	if (tools === "unsupported") throw new Error("Cloned voices need a Mac with Apple silicon.");
+	if (tools === "unsupported") throw new Error(platformNeeds("Cloned voices", "voice"));
 	if (tools !== "ready") throw new Error("Voice tools aren't set up yet.");
 	return voice.embedding;
 }
