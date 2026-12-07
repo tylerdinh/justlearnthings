@@ -14,10 +14,11 @@ on:
       - src/server/runtime/**
       - src/server/**sandbox**
       - src/server/**whisper**
+      - src/server/elf.ts
       - src/server/latex.ts
       - src/server/own-tools.ts
       - src/server/video-media.ts
-      - src/server/voices.ts
+      - src/server/voice*
 
 permissions:
   contents: read
