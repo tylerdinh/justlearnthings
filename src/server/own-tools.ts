@@ -7,7 +7,7 @@ import { TOOL_ITEMS, type ToolItem, type ToolsSettings } from "../core/settings.
 import { readSettings, writeSettings } from "../store/settings.ts";
 import type { PieceId } from "./runtime/manifest.ts";
 import { runtimeEnv, runtimePaths, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
-import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { exe, forPlatform, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { PINS } from "./runtime/pins.ts";
 import { hfSnapshot, installerEnv } from "./runtime/pieces/common.ts";
 import type { Feature } from "./runtime/setup.ts";
@@ -65,7 +65,12 @@ export const noLongerWorks = (item: ToolItem, problem: string) => `Your ${TOOL_L
 
 // en_core_web_sm: misaki pip-installs it on first use when missing, which must never happen to the user's env.
 const VIDEO_MODULES = ["manim", "kokoro", "pydub", "soundfile", "fitz", "pptx", "en_core_web_sm"];
-const DICTATION_MODULES = ["mlx_whisper"];
+const ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
+const DICTATION_MODULES = ON_MAC ? ["mlx_whisper"] : ["faster_whisper", "onnxruntime"];
+// tokenizer.json: faster-whisper would download a missing one.
+const DICTATION_FILES = ON_MAC
+	? [{ name: "config.json" }, { name: "weights.safetensors", any: ["weights.safetensors", "weights.npz"] }]
+	: [{ name: "config.json" }, { name: "model.bin" }, { name: "tokenizer.json" }, { name: "vocabulary.json", any: ["vocabulary.json", "vocabulary.txt"] }];
 // mlx-whisper times the words the voice speaks.
 const CLONE_MODULES = ["zonos3_mlx", "mlx_whisper"];
 const TEX_PROGRAMS = ["latex", "dvisvgm", "kpsewhich", "latexmk"];
@@ -225,7 +230,7 @@ async function inspect(item: ToolItem, p: string): Promise<Checked> {
 		case "ffmpeg": return checkFfmpeg(p);
 		case "voiceModel": return checkFolder(p, [{ name: "config.json" }, { name: "kokoro-v1_0.pth" }, { name: "voices", dir: true }]);
 		case "dictationPython": return checkPython(p, DICTATION_MODULES, false);
-		case "dictationModel": return checkFolder(p, [{ name: "config.json" }, { name: "weights.safetensors", any: ["weights.safetensors", "weights.npz"] }]);
+		case "dictationModel": return checkFolder(p, DICTATION_FILES);
 		case "clonePython": return checkPython(p, CLONE_MODULES, false);
 		case "cloneModel": return checkFolder(p, [{ name: "backbone-ptq.gguf" }, { name: "spk-encoder.gguf" }, { name: "zac-keep2.gguf" }]);
 	}
