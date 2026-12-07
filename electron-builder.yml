@@ -6,9 +6,9 @@
 #     because native .node/dylib can't dlopen from a read-only archive and
 #     server.js process.chdir()s into its own dir;
 #   - the asar holds only the shell (electron/main.cjs + package.json);
-#   - this fork ships unsigned (ad-hoc) macOS builds from version tags via
-#     .github/workflows/release.yml; desktop:dist signs + notarizes only
-#     for a maintainer with a Developer ID (LH_NOTARY keychain profile).
+#   - this fork ships unsigned builds (ad-hoc signed on macOS) from version
+#     tags via .github/workflows/release.yml; desktop:dist signs + notarizes
+#     only for a maintainer with a Developer ID (LH_NOTARY keychain profile).
 appId: com.justlearnthings.app
 productName: Just Learn Things
 directories:
@@ -72,6 +72,9 @@ extraResources:
     to: server
     filter:
       - "standalone/**/*"
+  # Preloaded into the server, so outside app.asar like the server itself.
+  - from: electron/server-guard
+    to: server-guard
 mac:
   # The backend's --require runs before Next loads. Keep this resource
   # outside app.asar so early Node-mode loading needs no ASAR support.
@@ -132,7 +135,8 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: "${productName}-${version}-${arch}-setup.${ext}"
+  # Dots, not spaces: GitHub renames release assets with spaces this way, the DMG included.
+  artifactName: "Just.Learn.Things-${version}-${arch}-setup.${ext}"
   # Unsigned Windows release (owner ruling): preserve icon/version metadata,
   # skip signing, and do not require a publisher signature for updates.
   signExecutable: false
@@ -149,8 +153,15 @@ linux:
     - target: deb
       arch:
         - x64
-  artifactName: "${productName}-${version}-${arch}.${ext}"
+  artifactName: "Just.Learn.Things-${version}-${arch}.${ext}"
   category: Education
+  # electron-builder copies the app over its own AppRun, so this one wins.
+  extraFiles:
+    - from: build/AppRun
+      to: AppRun
   # Match Electron's app_id/WM_CLASS to the installed desktop launcher.
   syncDesktopName: true
-# No publish block: the fork does not ship releases or auto-updates.
+toolsets:
+  # The default AppImage runtime needs libfuse2, which Ubuntu 22.04 and later don't install.
+  appimage: "1.0.3"
+# No publish block: the app does not update itself.
