@@ -1,6 +1,8 @@
-"""Narration in a cloned voice: ZONOS3-Mini (MLX, Apple silicon) speaking with a voice's fingerprint.
+"""Narration in a cloned voice: ZONOS3-Mini speaking with a voice's fingerprint, through MLX on Apple silicon and
+through the app's voice engine (zonos_engine.py) on Windows and Linux.
 
-Same interface and durations.json schema as tts_kokoro; the app runs it with the Voice clone Python:
+Same interface and durations.json schema as tts_kokoro; the app runs it with the Voice clone Python (Windows and
+Linux: the Dictation Python):
     from video_utils.tts_zonos import generate_and_save
     timing = generate_and_save(SCENES, AUDIO_DIR, short=False, model_dir=..., embedding=[...], whisper_model=...,
                                respell={"Euler": "Oiler"})
@@ -36,6 +38,7 @@ from video_utils.tts_kokoro import LEAD_MS, PAUSE_CUE, PAUSE_MS, SCENE_GAP_MS, T
 SR = 44100            # zonos3.generation.SAMPLE_RATE
 MATCH = 0.8           # a take this close to the script (difflib ratio over normalized words) is kept
 TRIES = 3
+NOISE = 0.5           # no take closer than this: perhaps not the sentence's fault but a broken GPU's (zonos_engine)
 # Silence between sentences, on top of the TAIL_MS each take keeps after its speech and the LEAD_MS before it:
 # a pause of about 0.3 s in a short and 0.4 s in a full video, near Kokoro's own pauses inside a run. ZONOS3
 # pauses 0.3-1.2 s between sentences when it speaks several at once, so it speaks one at a time.
@@ -285,23 +288,29 @@ def _ahead(synth, takes: list[tuple[str, int]]):
     return get, lambda: pool.shutdown(cancel_futures=True)
 
 
-def _sentence(text: str, tmp_wav: Path, synth, hear, respell: dict) -> tuple[np.ndarray, list[dict]]:
+def _sentence(text: str, tmp_wav: Path, synth, hear, respell: dict, doubt=None) -> tuple[np.ndarray, list[dict]]:
     """The first take that matches the script, else the closest of TRIES; lead and tail trimmed as Kokoro's.
     Respelled words are generated and matched respelled, and timed under the script's spelling."""
     words = _script_words(text)
     said = [_respell(w, respell) for w in words]
     seed = _seed(text)
     best = None
-    for attempt in range(TRIES):
-        pcm = synth(_respell(text, respell), seed + attempt)
+
+    def listen(pcm: np.ndarray) -> float:
+        nonlocal best
         _write_wav(pcm, tmp_wav)
         ratio, timed = _align(words, hear(tmp_wav), len(pcm) / SR, said)
         if best is None or ratio > best[0]:
-            best = (ratio, pcm, timed, attempt)
-        if ratio >= MATCH:
+            best = (ratio, pcm, timed)
+        return ratio
+
+    for attempt in range(TRIES):
+        if listen(synth(_respell(text, respell), seed + attempt)) >= MATCH:
             break
+    if doubt and best[0] < NOISE:
+        doubt(_respell(text, respell), seed, listen)
     tmp_wav.unlink(missing_ok=True)
-    ratio, pcm, timed, attempt = best
+    ratio, pcm, timed = best
     if ratio < MATCH:
         print(f"    kept the closest of {TRIES} takes (match {ratio:.2f}): {text[:65]}")
     # ZONOS3 starts a take with about half a second of silence, which Whisper often gives to the first
@@ -320,7 +329,7 @@ def _sentence(text: str, tmp_wav: Path, synth, hear, respell: dict) -> tuple[np.
     return pcm, timed
 
 
-def _segment(seg_key: str, narration: str, audio_dir: Path, gap_ms: int, synth, hear, respell: dict) -> tuple[dict, np.ndarray]:
+def _segment(seg_key: str, narration: str, audio_dir: Path, gap_ms: int, synth, hear, respell: dict, doubt=None) -> tuple[dict, np.ndarray]:
     """One segment, as tts_kokoro.generate_segment returns it, plus its audio (a {PAUSE} adds
     PAUSE_MS of silence after the sentence it follows, as there)."""
     clean_text, cues = _extract_cues(narration)
@@ -334,7 +343,7 @@ def _segment(seg_key: str, narration: str, audio_dir: Path, gap_ms: int, synth, 
         parts.append(_silence(PAUSE_MS))
         cumulative += PAUSE_MS / 1000.0
     for i, sent in enumerate(sentences):
-        pcm, words = _sentence(sent, audio_dir / f"{seg_key}_s{i}.take.wav", synth, hear, respell)
+        pcm, words = _sentence(sent, audio_dir / f"{seg_key}_s{i}.take.wav", synth, hear, respell, doubt)
         _write_wav(pcm, audio_dir / f"{seg_key}_s{i}.wav")
         if i > 0:
             parts.append(_silence(gap_ms))
@@ -403,16 +412,25 @@ def speaking_rate(scenes: dict, gap_ms: int, segment_gap_ms: int) -> float:
 
 
 def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir, embedding, whisper_model,
-                      respell: dict | None = None) -> dict:
+                      respell: dict | None = None, engine: dict | None = None) -> dict:
     """Generate every scene in the cloned voice and save durations.json (tts_kokoro's schema).
-    `respell`: {word: how to say it}, the pronunciation list's respellings (Kokoro's sound codes don't apply)."""
+    `respell`: {word: how to say it}, the pronunciation list's respellings (Kokoro's sound codes don't apply).
+    `engine`: the voice engine to use instead of MLX (zonos_engine.load), with the folder of `packages` it needs."""
     respell = respell or {}
     audio_dir = Path(audio_dir)
     audio_dir.mkdir(parents=True, exist_ok=True)
     gap_ms, segment_gap_ms = (SHORT_GAP_MS, SHORT_SCENE_GAP_MS) if short else (GAP_MS, SCENE_GAP_MS)
     rate = speaking_rate(scenes, gap_ms, segment_gap_ms)
     print(f"  Speaking rate: {rate} for 150 words a minute")
-    synth, hear, close = _load(model_dir, embedding, whisper_model, {"loudness": LOUDNESS, "speaking_rate": rate})
+    conditions = {"loudness": LOUDNESS, "speaking_rate": rate}
+    if engine:
+        if engine.get("packages"):
+            sys.path.append(engine["packages"])
+        from video_utils import zonos_engine
+        synth, hear, close = zonos_engine.load(model_dir, embedding, whisper_model, conditions, engine)
+    else:
+        synth, hear, close = _load(model_dir, embedding, whisper_model, conditions)
+    doubt = getattr(synth, "doubt", None)
     sentences = [s for sc in scenes.values() for t in sc["segments"].values() for s in _split_at_pauses(*_extract_cues(t))[0]]
     synth, stop = _ahead(synth, [(_respell(s, respell), _seed(s)) for s in sentences])
     all_timing, flat_seg = {}, {}
@@ -422,7 +440,7 @@ def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir
             parts, seg_results = [], {}
             for i, (seg_key, narration) in enumerate(scene_data["segments"].items()):
                 print(f"  {seg_key}:")
-                result, audio = _segment(seg_key, narration, audio_dir, gap_ms, synth, hear, respell)
+                result, audio = _segment(seg_key, narration, audio_dir, gap_ms, synth, hear, respell, doubt)
                 if i > 0:
                     parts.append(_silence(segment_gap_ms))
                 parts.append(audio)
@@ -438,7 +456,7 @@ def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir
     all_timing["segments"] = flat_seg
     all_timing["meta"] = {"sentence_gap": gap_ms / 1000.0, "segment_gap": segment_gap_ms / 1000.0, "speed": 1.0, "voice": "zonos3",
                           "speaking_rate": rate}
-    with open(audio_dir / "durations.json", "w") as f:
+    with open(audio_dir / "durations.json", "w", encoding="utf-8") as f:
         json.dump(all_timing, f, indent=2)
     return all_timing
 
@@ -536,6 +554,14 @@ def _self_test() -> None:
                                lambda p: [{"word": w, "start": 0.0 if i == 0 else 0.7 + 0.3 * i, "end": 1.0 + 0.3 * i} for i, w in enumerate(["One", "two", "three"])], {})
     assert abs(len(pcm) / SR - (LEAD_MS / 1000 + 1.0 + TAIL_MS / 1000)) < 0.02, len(pcm) / SR
     assert abs(timed[0]["end"] - (LEAD_MS / 1000 + 0.3)) < 0.02, timed
+
+    # Noise three times over: the sentence is checked once more through `doubt`, and a better take from there is kept.
+    asked = []
+    with tempfile.TemporaryDirectory() as d:
+        heard = iter([[], [], [], [{"word": w, "start": 0.3 * i, "end": 0.3 * i + 0.2} for i, w in enumerate(["One", "two", "three"])]])
+        pcm, _ = _sentence("One two three.", Path(d) / "t.wav", lambda text, seed: _tone(0.5), lambda p: next(heard), {},
+                           lambda text, seed, listen: asked.append(listen(_tone(1.0))))
+    assert asked == [1.0] and abs(len(pcm) / SR - 1.0) < 0.02, (asked, len(pcm) / SR)
     print("tts_zonos self-test: ok")
 
 
