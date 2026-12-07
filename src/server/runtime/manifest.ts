@@ -11,13 +11,16 @@ import { videoEnvPiece } from "./pieces/video-env.ts";
 import { whisperEnvPiece, whisperModelPiece } from "./pieces/whisper.ts";
 import { zonosEnvPiece, zonosModelPiece } from "./pieces/zonos.ts";
 
+// `path`: folders to look in before PATH.
+export type RunIn = { cwd?: string; path?: string[]; env?: Record<string, string> };
+
 export type InstallCtx = {
 	paths: RuntimePaths;
 	// The piece builds here and moves its result into place as its last step.
 	stage: string;
 	signal: AbortSignal;
 	download(url: string, sha256: string, bytes: number): Promise<string>;
-	run(cmd: string, args: string[], o?: { cwd?: string }): Promise<void>;
+	run(cmd: string, args: string[], o?: RunIn): Promise<void>;
 	progress(doneBytes: number): void;
 };
 

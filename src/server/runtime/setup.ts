@@ -161,7 +161,8 @@ function merge(j: Job, from: PieceStatus[], checked: boolean): void {
 }
 
 // Detached children (tlmgr, uv) ignore Ctrl-C, so abort them and release the lock here; the process
-// may be gone before the job's own cleanup runs.
+// may be gone before the job's own cleanup runs. Windows has only Ctrl-C: there a server that is
+// killed takes its direct children with it, and the next one sees that the lock's owner is dead.
 function hookSignals(): void {
 	const hooked = (g.__jltRuntimeSignals ??= new Set());
 	for (const sig of ["SIGINT", "SIGTERM"] as const) {

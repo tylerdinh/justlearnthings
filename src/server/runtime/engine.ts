@@ -4,10 +4,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { writeFileAtomicSync } from "../../store/atomic-write.ts";
-import { REASON_LABELS, type InstallCtx, type Piece, type PieceStatus } from "./manifest.ts";
+import { REASON_LABELS, type InstallCtx, type Piece, type PieceStatus, type RunIn } from "./manifest.ts";
 import type { RuntimePaths } from "./paths.ts";
-import { killTree, OWN_GROUP } from "./platform.ts";
-import { installerEnv } from "./pieces/common.ts";
+import { killTree, OWN_GROUP, removeTree, whileHeld } from "./platform.ts";
+import { installerEnv, REPLACED, SetupError } from "./pieces/common.ts";
 
 // One piece at a time, under a lock every server sharing the folder respects. A piece is ready
 // only once `verify` passes and state.json holds its version. `.part` downloads survive to resume.
@@ -33,8 +33,8 @@ const NO_INTERNET = "No internet connection.";
 const NO_SPACE = "Not enough disk space.";
 const NETWORK_CODES = /\b(ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT)\b|fetch failed/;
 const NETWORK_MESSAGES = new Set(["terminated"]);
-const CHILD_NETWORK = /failed to fetch|connection refused|could not resolve host|name or service not known|nodename nor servname|network is unreachable|timed out|temporary failure in name resolution|ConnectionError|MaxRetryError|unable to download/i;
-const DISK_FULL = /\bENOSPC\b|No space left on device/i;
+const CHILD_NETWORK = /failed to fetch|connection refused|could not resolve host|name or service not known|nodename nor servname|network is unreachable|timed out|temporary failure in name resolution|no such host is known|unable to resolve host|ConnectionError|MaxRetryError|unable to download/i;
+const DISK_FULL = /\bENOSPC\b|No space left on device|not enough space on the disk/i;
 const OLD_MACOS = "Videos need macOS 14 or later.";
 
 function errorParts(error: unknown): { texts: string[]; stderr: string[] } {
@@ -61,6 +61,7 @@ function errorParts(error: unknown): { texts: string[]; stderr: string[] } {
 export function classifyFailure(error: unknown, piece: Pick<Piece, "id">): string {
 	const { texts, stderr } = errorParts(error);
 	const text = texts.join("\n");
+	if (error instanceof SetupError) return error.message;
 	if (texts.includes(OLD_MACOS)) return OLD_MACOS;
 	if (DISK_FULL.test(text) || stderr.some((t) => DISK_FULL.test(t))) return NO_SPACE;
 	if (NETWORK_CODES.test(text) || texts.some((t) => NETWORK_MESSAGES.has(t))) return NO_INTERNET;
@@ -149,7 +150,7 @@ async function install(piece: Piece, s: PieceStatus, o: RunOptions, emit: () => 
 			await piece.install(installCtx(s, stage, o, emit));
 			if (!(await piece.verify(o.paths))) throw new Error(`${piece.label} failed its check after installing`);
 			writeState(o.paths.state, piece.id, piece.version);
-			fs.rmSync(stage, { recursive: true, force: true });
+			try { removeTree(stage); } catch { /* the replaced copy is still in use: the next install clears it */ }
 			s.state = "ready";
 			s.doneBytes = s.totalBytes;
 			return emit();
@@ -159,7 +160,7 @@ async function install(piece: Piece, s: PieceStatus, o: RunOptions, emit: () => 
 				s.doneBytes = 0;
 				return emit();
 			}
-			if (attempt >= TRIES) {
+			if (attempt >= TRIES || error instanceof SetupError) {
 				s.state = "failed";
 				s.error = error instanceof Error ? error.message : String(error);
 				s.reason = classifyFailure(error, piece);
@@ -174,7 +175,12 @@ async function install(piece: Piece, s: PieceStatus, o: RunOptions, emit: () => 
 function freshStage(stage: string): void {
 	fs.mkdirSync(stage, { recursive: true });
 	for (const name of fs.readdirSync(stage)) {
-		if (!name.endsWith(PARTIAL)) fs.rmSync(path.join(stage, name), { recursive: true, force: true });
+		if (name.endsWith(PARTIAL)) continue;
+		try {
+			removeTree(path.join(stage, name));
+		} catch (error) {
+			if (!name.includes(REPLACED)) throw error;
+		}
 	}
 }
 
@@ -198,7 +204,7 @@ function installCtx(s: PieceStatus, stage: string, o: RunOptions, emit: () => vo
 			downloaded += bytes;
 			return file;
 		},
-		run: (cmd, args, ro) => run(cmd, args, ro?.cwd, o),
+		run: (cmd, args, ro) => run(cmd, args, ro ?? {}, o),
 	};
 }
 
@@ -249,15 +255,17 @@ async function download(url: string, sha256: string, stage: string, o: RunOption
 		fs.rmSync(partial, { force: true });
 		throw new Error(`checksum mismatch for ${name}`);
 	}
-	fs.renameSync(partial, file);
+	whileHeld(() => fs.renameSync(partial, file));
 	return file;
 }
 
-function run(cmd: string, args: string[], cwd: string | undefined, o: RunOptions): Promise<void> {
+function run(cmd: string, args: string[], ro: RunIn, o: RunOptions): Promise<void> {
 	return new Promise((resolve, reject) => {
 		if (o.signal.aborted) return reject(o.signal.reason);
+		const env = { ...installerEnv(process.env, o.paths), ...ro.env };
+		if (ro.path) env.PATH = [...ro.path, env.PATH].join(path.delimiter);
 		// Its own process group, so an abort also ends what it starts.
-		const child = spawn(cmd, args, { cwd, env: installerEnv(process.env, o.paths), stdio: ["ignore", "ignore", "pipe"], ...OWN_GROUP });
+		const child = spawn(cmd, args, { cwd: ro.cwd, env, stdio: ["ignore", "ignore", "pipe"], ...OWN_GROUP });
 		let stderr = "";
 		child.stderr.setEncoding("utf8").on("data", (c: string) => { stderr = (stderr + c).slice(-100_000); });
 		const kill = () => killTree(child);
@@ -270,7 +278,7 @@ function run(cmd: string, args: string[], cwd: string | undefined, o: RunOptions
 			o.signal.removeEventListener("abort", kill);
 			if (code === 0) return resolve();
 			if (o.signal.aborted) return reject(o.signal.reason);
-			const last = stderr.trim().split("\n").filter(Boolean).at(-1);
+			const last = stderr.trim().split(/\r?\n/).filter(Boolean).at(-1);
 			// Whole stderr, so classifyFailure can spot a network error above the last line.
 			reject(Object.assign(new Error(last ?? `${path.basename(cmd)} exited with ${code ?? signal}`), { stderr }));
 		});
@@ -294,7 +302,7 @@ function tryLock(lock: string): boolean {
 	fs.mkdirSync(path.dirname(lock), { recursive: true });
 	for (let i = 0; i < 2; i++) {
 		try {
-			const fd = fs.openSync(lock, "wx");
+			const fd = whileHeld(() => fs.openSync(lock, "wx")); // Windows: the last owner's is still being deleted
 			try {
 				fs.writeSync(fd, JSON.stringify({ pid: process.pid, startedAt: Date.now() }));
 			} finally {
@@ -332,8 +340,9 @@ function lockIsStale(lock: string): boolean {
 	try {
 		text = fs.readFileSync(lock, "utf8").trim();
 		age = Date.now() - fs.statSync(lock).mtimeMs;
-	} catch {
-		return true; // already gone
+	} catch (error) {
+		// Already gone. On Windows it may only be held open for a moment.
+		return process.platform !== "win32" || (error as NodeJS.ErrnoException).code === "ENOENT";
 	}
 	if (!text) return age > EMPTY_LOCK_STALE_MS; // its owner may be writing its PID right now
 	const owner = lockOwner(text);
