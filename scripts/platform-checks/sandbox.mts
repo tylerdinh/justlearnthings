@@ -4,9 +4,9 @@
 // then both again from a child process. Where it can be, it is judged by what it did (a file changed, a
 // connection arrived), not by what it says. Ordinary work must still succeed.
 //
-// Needs Python 3.12 or later as `python3` or `python`, or at JLT_CHECK_PYTHON. With JLT_CHECK_RUNTIME set to a
-// runtime folder that has the video tools, it also renders a Manim scene with LaTeX. JLT_CHECK_SLOW=5 waits
-// five times as long, for an emulated computer.
+// Needs Python 3.12 or later as `python3` or `python`, or at JLT_CHECK_PYTHON. On CI it also installs the app's
+// video tools and renders a Manim scene with LaTeX; elsewhere, set JLT_CHECK_RUNTIME to a runtime folder that has
+// them. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer.
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as dgram from "node:dgram";
@@ -375,10 +375,20 @@ async function refusals(): Promise<void> {
 	}
 }
 
+async function installTools(): Promise<void> {
+	const { PIECES } = await import("../../src/server/runtime/manifest.ts");
+	const { runPieces } = await import("../../src/server/runtime/engine.ts");
+	const started = Date.now();
+	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
+	const done = await runPieces(pieces, { paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {} });
+	for (const s of done) if (s.state !== "ready") failed(`install ${s.id}`, s.error ?? s.state);
+	console.log(`The video tools took ${Math.round((Date.now() - started) / 1000)} s to install.`);
+}
+
 // The app's own video tools: Manim starting latex, dvisvgm and ffmpeg's libraries.
 async function manim(): Promise<void> {
 	const p = runtimePaths();
-	if (!process.env.JLT_CHECK_RUNTIME) return skip("render a Manim scene", "JLT_CHECK_RUNTIME isn't set");
+	if (!fs.existsSync(p.videoPython)) return skip("render a Manim scene", "no video tools: set JLT_CHECK_RUNTIME");
 	fs.writeFileSync(path.join(work, "scene.py"), [
 		"import sys", `sys.path.insert(0, ${py(toolsRoot())})`, "from video_utils.manim_helpers import *",
 		"class Check(Scene):", "    def construct(self):", "        a = MathTex(r'\\int_0^1 x^2\\,dx = \\frac{1}{3}'); b = Text('sandbox').next_to(a, DOWN)", "        self.play(Write(a), FadeIn(b), run_time=0.5)",
@@ -395,6 +405,7 @@ async function manim(): Promise<void> {
 
 try {
 	console.log(`${os.type()} ${os.release()} ${process.arch}, ${execFileSync(python, ["--version"], { encoding: "utf8" }).trim()}`);
+	if (process.env.CI && !process.env.JLT_CHECK_RUNTIME) await installTools();
 	let started = Date.now();
 	await checkSandbox(python, { writeDir: work, readable: opts.readable });
 	console.log(`The sandbox set itself up in ${Date.now() - started} ms.`);
