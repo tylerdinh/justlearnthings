@@ -5,19 +5,36 @@ import * as path from "node:path";
 import { PATHS, ROOT } from "../../config.ts";
 import { runtimePaths, runtimeRoot, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
 import { killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { linuxConfig, linuxFonts } from "./video-sandbox-linux.ts";
+import { windowsConfig, windowsFonts, windowsKey, windowsRoot, type WindowsFolders } from "./video-sandbox-windows.ts";
 
 // Model-written Python may write only its video's folder and a per-run temp folder, has no network,
-// reads only what rendering needs, and never sees an API key.
+// reads only what rendering needs, and never sees an API key. On the Mac sandbox-exec does that, on
+// Linux and Windows a launcher in python/sandbox. Where it can't be set up, the code doesn't run.
+
+const MAC = process.platform === "darwin";
+const LINUX = process.platform === "linux";
+const WINDOWS = process.platform === "win32";
+
+/** The sandbox couldn't be set up, so nothing ran. */
+export class SandboxError extends Error {}
 
 export function toolsRoot(): string {
 	return path.join(/* turbopackIgnore: true */ ROOT, "python");
 }
 
+const launchers = () => path.join(/* turbopackIgnore: true */ toolsRoot(), "sandbox");
+
 const SECRET = /KEY|TOKEN|SECRET|PASSWORD|AUTH|COOKIE|CREDENTIAL/i;
 
 export type Env = Record<string, string | undefined>;
 
-const SYSTEM_BIN = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+const SYSTEM_BIN = WINDOWS ? [path.join(windowsRoot(), "System32"), windowsRoot()] : ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
+// Linux and Windows pass only these on, since a key can be in a variable of any name.
+const KEPT = WINDOWS
+	? /^(SYSTEMROOT|WINDIR|SYSTEMDRIVE|COMSPEC|PATHEXT|OS|NUMBER_OF_PROCESSORS|PROCESSOR_\w+|PROGRAMDATA|PROGRAMFILES|USERPROFILE|USERNAME|HOMEDRIVE|HOMEPATH)$/i
+	: /^(HOME|USER|LOGNAME|LANG|LANGUAGE|LC_[A-Z]+|TZ)$/;
 
 // On Apple silicon the runtime brings its own tools, so sandboxed code may not read or run these,
 // even under /usr and /Library/Frameworks, which it otherwise reads.
@@ -37,7 +54,8 @@ export function withoutSecrets(env: Env): Env {
 	const out: Env = {};
 	for (const [k, v] of Object.entries(env)) {
 		if (v === undefined || SECRET.test(k) || k.startsWith("LH_") || k.startsWith("npm_")) continue;
-		out[k] = v;
+		// Windows calls it Path; a copy of the environment must not end up with both.
+		out[WINDOWS && k.toUpperCase() === "PATH" ? "PATH" : k] = v;
 	}
 	return out;
 }
@@ -45,9 +63,10 @@ export function withoutSecrets(env: Env): Env {
 // Caches go in the run's temp folder because the sandbox can't write the runtime.
 export function scrubbedEnv(env: Env, tmpDir: string, p: RuntimePaths = runtimePaths(), supported = runtimeSupported(), bins: string[] = []): Env {
 	const out = withoutSecrets(env);
+	if (!MAC) for (const k of Object.keys(out)) if (!KEPT.test(k)) delete out[k];
 	const extra = [...bins, p.bin, p.texBin];
 	// Apple silicon: nothing may fall back to MacTeX or Homebrew.
-	const rest = supported ? SYSTEM_BIN : (env.PATH ?? "/usr/bin:/bin").split(path.delimiter).filter((d) => !extra.includes(d));
+	const rest = supported || !MAC ? SYSTEM_BIN : (env.PATH ?? "/usr/bin:/bin").split(path.delimiter).filter((d) => !extra.includes(d));
 	out.PATH = [...extra, ...rest].join(path.delimiter);
 	out.TMPDIR = tmpDir;
 	out.MPLCONFIGDIR = tmpDir;
@@ -55,6 +74,13 @@ export function scrubbedEnv(env: Env, tmpDir: string, p: RuntimePaths = runtimeP
 	out.TEXMFVAR = tmpDir;
 	out.TEXMFCONFIG = tmpDir;
 	out.PYTHONDONTWRITEBYTECODE = "1";
+	if (LINUX) out.XDG_CONFIG_HOME = tmpDir;
+	if (WINDOWS) {
+		for (const k of ["TEMP", "TMP", "APPDATA", "LOCALAPPDATA"]) out[k] = tmpDir;
+		out.SystemRoot = windowsRoot(); // Python doesn't start without it.
+		out.PYTHONUTF8 = "1"; // As on the Mac; Windows would use its old code page.
+		out.PYTHONPATH = path.join(launchers(), "site");
+	}
 	return out;
 }
 
@@ -64,33 +90,46 @@ const q = (p: string) => JSON.stringify(p);
 const LAUNCHERS = `(deny process-exec ${["/usr/bin/open", "/usr/bin/osascript", "/usr/bin/automator", "/usr/bin/shortcuts", "/usr/bin/lsappinfo", "/usr/bin/security", "/bin/launchctl"].map((b) => `(literal ${q(b)})`).join(" ")})`;
 
 // Folders no install root may be or contain.
-const PROTECTED = () => [
+const PROTECTED = () => WINDOWS ? [
+	os.homedir(), windowsRoot(), path.join(os.homedir(), "AppData", "Local", "Programs"),
+	...["ProgramFiles", "ProgramFiles(x86)", "ProgramData", "PUBLIC", "APPDATA", "LOCALAPPDATA"].flatMap((k) => process.env[k] ?? []),
+	os.tmpdir(), ROOT, runtimeRoot(), PATHS.data,
+] : LINUX ? [
+	os.homedir(), "/home", "/root", "/etc", "/var", "/opt", "/srv", "/mnt", "/media", "/run", "/proc", "/sys", "/dev", "/boot", "/tmp", "/snap",
+	os.tmpdir(), ROOT, runtimeRoot(), PATHS.data,
+] : [
 	"/", os.homedir(), "/usr", "/usr/local", "/bin", "/sbin", "/System", "/Library", "/private", "/opt", "/opt/homebrew", "/Applications", "/Users", "/Volumes",
 	"/private/var", "/private/tmp", "/private/etc", "/var", "/tmp", "/etc",
 	...FOREIGN_TOOLS, ROOT, runtimeRoot(), PATHS.data,
 ];
 
 // Folders no install root may be inside. /System/Volumes/Data is another name for the whole disk.
-const NOT_INSIDE = () => [os.tmpdir(), "/private/tmp", "/private/var", "/System/Volumes/Data", ROOT, runtimeRoot(), PATHS.data];
+const NOT_INSIDE = () => WINDOWS ? [windowsRoot(), os.tmpdir(), ROOT, runtimeRoot(), PATHS.data]
+	: LINUX ? ["/etc", "/var", "/run", "/proc", "/sys", "/dev", "/tmp", "/boot", "/root", os.tmpdir(), ROOT, runtimeRoot(), PATHS.data]
+	: [os.tmpdir(), "/private/tmp", "/private/var", "/System/Volumes/Data", ROOT, runtimeRoot(), PATHS.data];
 
-// Ignores letter case, as the disk and the sandbox do.
+// Ignores letter case where the disk and the sandbox do.
+const fold = (p: string) => (LINUX ? p : p.toLowerCase());
 const inside = (p: string, dir: string) => {
-	const a = p.toLowerCase(), b = dir.toLowerCase();
-	return a === b || a.startsWith(b === "/" ? "/" : `${b}/`);
+	const a = fold(p), b = fold(dir);
+	return a === b || a.startsWith(b.endsWith(path.sep) ? b : `${b}${path.sep}`);
 };
 
 const TOOLS = ["python3", "ffmpeg", "ffprobe", "latex", "kpsewhich", "dvisvgm"];
 const PYTHON_N = /^python3\.\d+$/;
-const LIBRARY = /\.(dylib|so)$/;
+const LIBRARY = LINUX ? /\.so(\.\d+)*$/ : /\.(dylib|so)$/;
 
 const names = (dir: string): fs.Dirent[] => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 const isFile = (p: string, executable: boolean): boolean => {
-	try { const st = fs.statSync(p); return st.isFile() && (!executable || (st.mode & 0o111) !== 0); } catch { return false; }
+	// Windows has no execute bit; the name says it.
+	try { const st = fs.statSync(WINDOWS && executable ? `${p}.exe` : p); return st.isFile() && (!executable || WINDOWS || (st.mode & 0o111) !== 0); } catch { return false; }
 };
 
 // Looks only at <root>, <root>/bin, <root>/bin/<one folder> (TeX's arch folder) and <root>/lib,
 // so a parent of an install doesn't count. Folder links aren't followed; a link to the program is.
+// On Windows also <root>/Scripts (a Python environment's) and python.exe, which has no version in its name.
 function isInstallPrefix(root: string): boolean {
+	if (WINDOWS && ["", "Scripts", "bin"].some((d) => isFile(path.join(root, d, "python"), true))) return true;
 	const bin = path.join(root, "bin");
 	const binNames = names(bin);
 	const inBin = [...TOOLS, ...binNames.filter((e) => PYTHON_N.test(e.name)).map((e) => e.name)];
@@ -106,11 +145,13 @@ function isInstallPrefix(root: string): boolean {
 export function installRoot(root: string): string {
 	const real = realish(root);
 	const refuse = () => new Error(`The sandbox won't open ${real} to your tools: point at the tool's own install folder instead.`);
+	if (path.dirname(real) === real) throw refuse();
 	for (const p of PROTECTED()) if (inside(p, real) || inside(realish(p), real)) throw refuse();
 	for (const p of NOT_INSIDE()) if (inside(real, p) || inside(real, realish(p))) throw refuse();
 	const home = realish(os.homedir());
 	if (inside(real, home) && path.relative(home.toLowerCase(), real.toLowerCase()).split(path.sep).length < 2) throw refuse();
-	const user = inside(real, "/Users") ? path.relative("/users", real.toLowerCase()).split(path.sep)[0] : undefined;
+	const users = MAC ? "/Users" : LINUX ? "/home" : path.dirname(home);
+	const user = inside(real, users) ? path.relative(fold(users), fold(real)).split(path.sep)[0] : undefined;
 	if (user !== undefined && (user === "shared" || !inside(real, home))) throw refuse();
 	let folder = false;
 	try { folder = fs.statSync(real).isDirectory(); } catch { /* missing */ }
@@ -157,13 +198,33 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 
 // Realpath'd because the sandbox matches real paths (the runtime can be a link to another disk).
 export function sandboxReadable(extra: string[] = [], p: RuntimePaths = runtimePaths()): string[] {
-	return [p.pythonInstalls, p.videoEnv, path.join(toolsRoot(), "video_utils"), p.texRoot, p.bin, path.join(os.homedir(), "Library", "Fonts"), ...extra].map(realish);
+	const fonts = LINUX ? linuxFonts() : [path.join(os.homedir(), "Library", "Fonts")];
+	return [p.pythonInstalls, p.videoEnv, path.join(toolsRoot(), "video_utils"), p.texRoot, p.bin, ...fonts, ...extra].map(realish);
+}
+
+function windowsFolders(o: Pick<SandboxRun, "writeDir" | "readable" | "allowRoots">, p: RuntimePaths = runtimePaths()): WindowsFolders {
+	return {
+		write: realish(o.writeDir),
+		trees: [p.pythonInstalls, p.videoEnv, p.texRoot, ...(o.readable ?? []), ...(o.allowRoots ?? []).map(installRoot)].map(realish),
+		files: [path.join(toolsRoot(), "video_utils"), p.bin, ...windowsFonts()].map(realish),
+		listable: [realish(toolsRoot())],
+	};
 }
 
 export type SandboxResult = { code: number | null; stdout: string; stderr: string; denied: string[]; timedOut: boolean };
 
+// Python quotes a path as it would in code. Windows says "Access is denied" in the user's language, so go by the number.
+const DENIED = /\[(?:Errno 1|Errno 13|WinError 5)\][^\n]*?: ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")(?: -> ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"))?/g;
+const LAUNCHER_DENIED = /^jlt-sandbox: Permission denied: '(.+)'$/gm;
+
 export function deniedPaths(stderr: string): string[] {
 	const out = new Set<string>();
+	if (!MAC) {
+		const unquoted = (q: string) => q.slice(1, -1).replace(/\\(.)/g, "$1");
+		for (const m of stderr.matchAll(DENIED)) for (const p of m.slice(1)) if (p) out.add(unquoted(p));
+		for (const m of stderr.matchAll(LAUNCHER_DENIED)) out.add(unquoted(`'${m[1]!}'`));
+		return [...out];
+	}
 	for (const m of stderr.matchAll(/(?:Operation not permitted|Permission denied):\s*'([^']+)'/g)) out.add(m[1]!);
 	for (const m of stderr.matchAll(/deny\(\d+\)\s+file-[a-z-]+\s+(\S+)/g)) out.add(m[1]!);
 	return [...out];
@@ -171,26 +232,97 @@ export function deniedPaths(stderr: string): string[] {
 
 const tail = (s: string, n = 200_000) => (s.length > n ? s.slice(-n) : s);
 
-// writeDir is a video's intermediate/ folder, never its record, sources or final files.
-export function runSandboxed(args: string[], o: { cwd: string; writeDir: string; timeoutMs: number; signal?: AbortSignal; onChild?(child: ChildProcess): void; readable?: string[]; allowRoots?: string[]; bins?: string[] }): Promise<SandboxResult> {
-	const profile = sandboxProfile({ writable: [...new Set([fs.realpathSync(o.writeDir), o.writeDir])], readable: sandboxReadable(o.readable), listable: [realish(toolsRoot())], closing: sandboxDenied(o.allowRoots ?? []) });
-	const tmpDir = fs.mkdtempSync(path.join(o.writeDir, ".run-"));
+/** `writeDir` is a video's intermediate/ folder, never its record, sources or final files. */
+export type SandboxRun = { cwd: string; writeDir: string; timeoutMs: number; signal?: AbortSignal; onChild?(child: ChildProcess): void; readable?: string[]; allowRoots?: string[]; bins?: string[] };
+
+// What the launchers in python/sandbox say when they won't start the program.
+const REFUSED = 125;
+const REFUSAL = /^jlt-sandbox: (?!Permission denied)(.+)$/m;
+
+/** args[0] is a Python; on Linux and Windows the launcher runs on it too. */
+export async function runSandboxed(args: string[], o: SandboxRun): Promise<SandboxResult> {
+	if (MAC) {
+		const profile = sandboxProfile({ writable: [...new Set([fs.realpathSync(o.writeDir), o.writeDir])], readable: sandboxReadable(o.readable), listable: [realish(toolsRoot())], closing: sandboxDenied(o.allowRoots ?? []) });
+		return inTempFolder(o, (env) => start("/usr/bin/sandbox-exec", ["-p", profile, ...args], o, { cwd: o.cwd, env }));
+	}
+	if (WINDOWS) await openToWindowsSandbox(args[0]!, o);
+	return launch(args[0]!, args, o);
+}
+
+/** Confirms the sandbox works on this computer, so a video fails before it has cost anything. Throws SandboxError. */
+export async function checkSandbox(python: string, o: Omit<SandboxRun, "cwd" | "timeoutMs">): Promise<void> {
+	if (MAC) return;
+	const run = { ...o, cwd: o.writeDir, timeoutMs: OPENING_MS };
+	await (WINDOWS ? openToWindowsSandbox(python, run) : launch(python, [], run));
+}
+
+// Opening a new install's 50,000 files to the sandbox takes a while, so it happens before a run's time starts.
+const OPENING_MS = 15 * 60_000;
+const opened = new Map<string, Promise<void>>();
+
+async function openToWindowsSandbox(python: string, o: SandboxRun): Promise<void> {
+	const key = windowsKey(windowsFolders(o));
+	let opening = opened.get(key);
+	if (!opening) {
+		opening = launch(python, [], { ...o, cwd: o.writeDir, timeoutMs: OPENING_MS }).then(() => undefined);
+		opened.set(key, opening);
+		opening.catch(() => opened.delete(key));
+	}
+	await opening;
+}
+
+// With no args: sets the sandbox up, tries its walls, and runs nothing.
+async function launch(python: string, args: string[], o: SandboxRun): Promise<SandboxResult> {
+	if (!LINUX && !WINDOWS) throw new SandboxError("Videos don't run on this computer.");
+	if (o.signal?.aborted) throw new Error("aborted");
+	const write = realish(o.writeDir);
+	// -I and -S: nothing from the environment or the Python's own packages loads before the walls are up.
+	const flags = ["-I", "-S", "-B", "-X", "utf8"];
+	const r = await inTempFolder(o, (env) => {
+		if (LINUX) {
+			const readable = [...sandboxReadable(o.readable), ...(o.allowRoots ?? []).map(installRoot)].filter((p) => !inside(realish(os.homedir()), p));
+			return start(python, [...flags, path.join(launchers(), "linux.py"), linuxConfig({ write, readable, listable: [realish(toolsRoot())] }), ...args], o, { cwd: o.cwd, env });
+		}
+		const input = windowsConfig({ ...windowsFolders(o), args, cwd: realish(o.cwd), env });
+		// Not in the video's folder, where a planted DLL could load into the launcher.
+		return start(python, [...flags, path.join(launchers(), "windows.py")], o, { cwd: launchers(), env, input });
+	});
+	const refusal = r.code === REFUSED ? REFUSAL.exec(r.stderr)?.[1] : undefined;
+	if (refusal) throw new SandboxError(refusal);
+	if (args.length === 0 && r.code !== 0) throw new SandboxError(r.timedOut ? "Setting up the video sandbox took too long." : `The video sandbox didn't start: ${r.stderr.trim().split("\n").at(-1) || `exit ${r.code}`}`);
+	// Windows gives the same error for a file in use or a folder opened as a file, so a path the run may write isn't a refusal.
+	return { ...r, denied: r.denied.filter((p) => !inside(realish(path.resolve(/* turbopackIgnore: true */ o.cwd, p)), write)) };
+}
+
+async function inTempFolder(o: SandboxRun, run: (env: NodeJS.ProcessEnv) => Promise<SandboxResult>): Promise<SandboxResult> {
+	const tmpDir = fs.mkdtempSync(path.join(MAC ? o.writeDir : realish(o.writeDir), ".run-"));
+	try {
+		return await run(scrubbedEnv(process.env, tmpDir, runtimePaths(), runtimeSupported(), o.bins) as NodeJS.ProcessEnv);
+	} finally {
+		// Windows can hold a file for a moment after its program is gone.
+		fs.rmSync(tmpDir, { recursive: true, force: true, ...(WINDOWS ? { maxRetries: 10, retryDelay: 100 } : {}) });
+	}
+}
+
+function start(cmd: string, args: string[], o: SandboxRun, s: { cwd: string; env: NodeJS.ProcessEnv; input?: string }): Promise<SandboxResult> {
 	return new Promise((resolve) => {
-		const child = spawn("/usr/bin/sandbox-exec", ["-p", profile, ...args], { cwd: o.cwd, env: scrubbedEnv(process.env, tmpDir, runtimePaths(), runtimeSupported(), o.bins) as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], ...OWN_GROUP });
+		const child = spawn(cmd, args, { cwd: s.cwd, env: s.env, stdio: [s.input === undefined ? "ignore" : "pipe", "pipe", "pipe"], ...OWN_GROUP });
 		o.onChild?.(child);
 		let stdout = "";
 		let stderr = "";
 		let timedOut = false;
-		child.stdout.setEncoding("utf8").on("data", (c: string) => { stdout = tail(stdout + c); });
-		child.stderr.setEncoding("utf8").on("data", (c: string) => { stderr = tail(stderr + c); });
+		child.stdout!.setEncoding("utf8").on("data", (c: string) => { stdout = tail(stdout + c); });
+		child.stderr!.setEncoding("utf8").on("data", (c: string) => { stderr = tail(stderr + c); });
+		child.stdin?.on("error", () => { /* it ended first, and says why */ }).end(s.input);
 		const kill = () => killTree(child);
+		// What the program left running. On Windows the launcher does this.
+		if (LINUX) child.on("exit", kill);
 		const timer = setTimeout(() => { timedOut = true; kill(); }, o.timeoutMs);
 		const onAbort = () => kill();
 		o.signal?.addEventListener("abort", onAbort, { once: true });
 		const done = (code: number | null) => {
 			clearTimeout(timer);
 			o.signal?.removeEventListener("abort", onAbort);
-			fs.rmSync(tmpDir, { recursive: true, force: true });
 			resolve({ code, stdout, stderr, denied: deniedPaths(stderr), timedOut });
 		};
 		child.on("error", (e) => { stderr += `\n${e.message}`; done(null); });

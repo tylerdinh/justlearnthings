@@ -19,7 +19,7 @@ import { withStallRetry } from "../agent/video/stall-retry.ts";
 import { assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
 import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
-import { runSandboxed, toolsRoot } from "./video-sandbox.ts";
+import { checkSandbox, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { ownSandbox, recheckOwnCopies, VIDEO_ITEMS } from "./own-tools.ts";
 import { platformNeeds } from "../core/runtime-status.ts";
@@ -303,6 +303,9 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 		if (broken.length) throw new Error(broken.join("\n"));
 		const tools = runtimeStatus();
 		if (!tools.ready.videos) throw new Error(`Setting up… (${tools.percent.videos}%)`);
+		const work = path.join(/* turbopackIgnore: true */ videoDir(id), "intermediate");
+		fs.mkdirSync(work, { recursive: true });
+		await checkSandbox(videoPython(), { writeDir: work, signal: ctx.signal, onChild: ctx.onChild, ...ownSandbox() });
 		const main = () => { const e = engineFor("teacher"); if (!e) throw new Error("Set a Main model in Settings → Models."); return withStallRetry(e); };
 		let record = read(id)!;
 		const runPython = (paths: ProjectPaths) => async (code: string) => {
@@ -616,7 +619,8 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 	const codeFile = part ? path.join(paths.src, "parts", `${part.name}.py`) : paths.sceneFile;
 	const sandbox = async (args: string[], timeoutMs: number) => {
 		fs.mkdirSync(paths.intermediate, { recursive: true });
-		const r = await runSandboxed(args, { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs, signal: part?.signal ?? ctx.signal, onChild: ctx.onChild, ...ownSandbox() });
+		const r = await runSandboxed(args, { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs, signal: part?.signal ?? ctx.signal, onChild: ctx.onChild, ...ownSandbox() })
+			.catch((e: unknown) => { throw e instanceof SandboxError ? new FatalToolError(e.message) : e; });
 		// A refusal is the profile's problem, not the scene's: stop with the path instead of burning layout rounds.
 		if (r.denied.length) throw new FatalToolError(`the sandbox blocked ${r.denied[0]}`);
 		return r;
@@ -635,11 +639,12 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 			return { ok: true };
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e);
-			if (/the sandbox blocked/.test(message)) throw new FatalToolError(message);
+			if (e instanceof SandboxError || /the sandbox blocked/.test(message)) throw new FatalToolError(message);
 			return { ok: false, error: message };
 		}
 	};
-	const rel = (p: string) => path.relative(paths.intermediate, p);
+	// The model puts these in Python code, where a backslash would start an escape.
+	const rel = (p: string) => path.relative(paths.intermediate, p).split(path.sep).join("/");
 	let figure = 0;
 	// For scenes with few fill() calls (shorts): frames at every cue and segment end, from a quick render.
 	const cueFrames = async (): Promise<string[]> => {
