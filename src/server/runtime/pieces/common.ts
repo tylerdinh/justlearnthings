@@ -124,6 +124,13 @@ export async function buildEnv(ctx: InstallCtx, o: { python: string; lock: strin
 	try { removeTree(ctx.paths.uvCache); } catch { /* held open (Windows): the next env empties it */ }
 }
 
+// For Windows: torch, CTranslate2 and others need Microsoft's C++ runtime, which Windows doesn't come with
+// and Python ships only part of. The msvc-runtime wheel puts it in the env's own folder; Python runs this
+// line at startup, so every extension finds it there.
+export function useOwnMsvcRuntime(env: string): void {
+	fs.writeFileSync(path.join(env, "Lib", "site-packages", "msvc-runtime.pth"), "import os, sys; os.add_dll_directory(sys.prefix)\n");
+}
+
 export function hfModelDir(hub: string, repo: string): string {
 	return path.join(hub, `models--${repo.replaceAll("/", "--")}`);
 }

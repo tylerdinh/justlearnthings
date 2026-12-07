@@ -3,19 +3,13 @@ import * as path from "node:path";
 import { toolPaths } from "../../own-tools.ts";
 import type { Piece } from "../manifest.ts";
 import { forPlatform, runtimePlatform } from "../platform.ts";
-import { buildEnv, type Download, type HfModel, hfModelDir, hfSnapshot, installSnapshot, managedPython, moveIntoPlace, output, PYTHON_DIR, shortDigest } from "./common.ts";
+import { buildEnv, type Download, type HfModel, hfModelDir, hfSnapshot, installSnapshot, managedPython, moveIntoPlace, output, PYTHON_DIR, shortDigest, useOwnMsvcRuntime } from "./common.ts";
 
 // With `files`, the model is downloaded file by file and each is checked by SHA-256; without, as a Hugging Face snapshot.
 export type WhisperPin = { python: string; lock: string; envBytes: number; model: HfModel & { files?: readonly Download[] } };
 
 // What the worker imports. onnxruntime runs the speech detector faster-whisper brings.
 const IMPORTS = forPlatform({ "mac-arm64": "mlx_whisper", "linux-x64": "faster_whisper, onnxruntime", "win-x64": "faster_whisper, onnxruntime" });
-
-// CTranslate2 and ONNX Runtime need Microsoft's C++ library, which Windows doesn't come with. The
-// msvc-runtime wheel puts it in the env's own folder; Python runs this line when it starts.
-function findMsvcRuntime(env: string): void {
-	fs.writeFileSync(path.join(env, "Lib", "site-packages", "msvc-runtime.pth"), "import os, sys; os.add_dll_directory(sys.prefix)\n");
-}
 
 export function whisperEnvPiece(pin: WhisperPin): Piece {
 	const lock = path.join(PYTHON_DIR, pin.lock);
@@ -28,7 +22,7 @@ export function whisperEnvPiece(pin: WhisperPin): Piece {
 		async install(ctx) {
 			const env = path.join(ctx.stage, "whisper");
 			await buildEnv(ctx, { python: managedPython(ctx.paths, pin.python), lock, target: env });
-			if (runtimePlatform() === "win-x64") findMsvcRuntime(env);
+			if (runtimePlatform() === "win-x64") useOwnMsvcRuntime(env);
 			ctx.progress(pin.envBytes);
 			moveIntoPlace(env, ctx.paths.whisperEnv);
 		},

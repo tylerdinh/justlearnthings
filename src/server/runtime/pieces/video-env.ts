@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Piece } from "../manifest.ts";
 import { forPlatform, runtimePlatform, type RuntimePlatform } from "../platform.ts";
-import { buildEnv, managedPython, moveIntoPlace, output, PYTHON_DIR, shortDigest } from "./common.ts";
+import { buildEnv, managedPython, moveIntoPlace, output, PYTHON_DIR, shortDigest, useOwnMsvcRuntime } from "./common.ts";
 
 export type VideoEnvPin = { python: string; bytes: Record<RuntimePlatform, number> };
 
@@ -17,13 +17,6 @@ const WHEELS = path.join(PYTHON_DIR, "wheels");
 // torch's wheels need macOS 14; say so instead of a resolver error. `release` is Darwin's version.
 export function assertMacos14(release = os.release()): void {
 	if (!(Number.parseInt(release, 10) >= 23)) throw new Error("Videos need macOS 14 or later.");
-}
-
-// torch and others need Microsoft's C++ runtime, which Windows doesn't come with and Python ships only
-// part of. The msvc-runtime wheel puts it in the env's own folder; Python runs this line at startup, so
-// every extension finds it there.
-export function useOwnMsvcRuntime(env: string): void {
-	fs.writeFileSync(path.join(env, "Lib", "site-packages", "msvc-runtime.pth"), "import os, sys; os.add_dll_directory(sys.prefix)\n");
 }
 
 export function videoEnvPiece(pin: VideoEnvPin): Piece {
