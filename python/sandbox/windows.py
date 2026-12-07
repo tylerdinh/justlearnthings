@@ -453,7 +453,7 @@ def watch(job, port, process, programs):
                     return REFUSED
         elif ctypes.get_last_error() != 258:
             raise Refused(f"lost track of the job: {ctypes.WinError(ctypes.get_last_error())}")
-        elif WaitForSingleObject(process, 0) == 0:
+        if WaitForSingleObject(process, 0) == 0:
             code = DWORD()
             ok(GetExitCodeProcess(process, byref(code)), "couldn't read the exit code")
             return code.value
