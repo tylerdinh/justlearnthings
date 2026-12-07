@@ -32,7 +32,7 @@ const problemSchema = Type.Object({
 	answer_text: Type.Optional(Type.String({ description: "short and free: the expected answer, in math text." })),
 	solution: Type.Array(Type.String(), { description: "The worked solution, one step per entry, in math text." }),
 	claims: Type.Optional(Type.Array(Type.String(), { description: "Ids from THE CLAIMS that this problem tests." })),
-	keywords: Type.Array(Type.String(), { description: "1 to 3 short topic keywords." }),
+	keywords: Type.Optional(Type.Array(Type.String(), { description: "1 to 3 short topic keywords." })),
 });
 
 const schema = Type.Object({
@@ -97,7 +97,7 @@ export function toProblems(raw: Raw): PracticeProblem[] {
 		},
 		solution: p.solution.map((s) => s.trim()).filter(Boolean),
 		claims: [...new Set(p.claims ?? [])],
-		keywords: uniqueKeywords(p.keywords ?? []),
+		keywords: uniqueKeywords(p.keywords ?? []).slice(0, 3),
 	}));
 }
 

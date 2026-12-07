@@ -259,9 +259,6 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 		if (!config.types.includes(p.type)) return `${at}: type "${p.type}" was not asked for. Use only ${config.types.join(", ")}.`;
 		if (!p.statement.trim()) return `${at}: the statement is empty.`;
 		if (p.solution.length === 0) return `${at}: give the solution as steps.`;
-		const keywords = p.keywords ?? [];
-		if (keywords.length < 1 || keywords.length > 3) return `${at}: give 1 to 3 keywords.`;
-		if (keywords.some((k) => k.length > 40)) return `${at}: keep each keyword under 40 characters.`;
 		if (!(p.points > 0)) return `${at}: points must be positive.`;
 		if (p.type === "mc" || p.type === "multi") {
 			const n = p.choices?.length ?? 0;
@@ -281,12 +278,14 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 	return null;
 }
 
-/** A keyword at or above this share of its points is a strength; below it, a growth area. */
+/** A keyword at or above this share of its questions is a strength; below it, a growth area. */
 export const STRENGTH_THRESHOLD = 0.75;
 
 export interface KeywordResult {
 	keyword: string;
+	/** Questions right, by question (halves count). */
 	earned: number;
+	/** Questions tagged with this keyword. */
 	possible: number;
 	/** earned ÷ possible, 0–1. */
 	share: number;
@@ -294,7 +293,7 @@ export interface KeywordResult {
 	questions: number[];
 }
 
-export interface QuizSummary {
+export interface ResultsSummary {
 	earned: number;
 	possible: number;
 	/** earned ÷ possible, 0–1. */
@@ -310,9 +309,9 @@ export function problemKeywords(p: Pick<PracticeProblem, "title" | "keywords">):
 	return p.keywords?.length ? p.keywords : [p.title];
 }
 
-/** Points share overall and per keyword; keywords group case-insensitively, labeled by their first spelling. */
-export function quizSummary(problems: readonly PracticeProblem[], results: Pick<PracticeResults, "score" | "total" | "questions">): QuizSummary {
-	const scores = new Map(results.questions.map((q) => [q.n, q.score]));
+/** Scored by question overall and per keyword; keywords group case-insensitively, labeled by their first spelling. */
+export function resultsSummary(problems: readonly PracticeProblem[], results: Pick<PracticeResults, "questions">): ResultsSummary {
+	const scores = new Map(results.questions.map((q) => [q.n, questionScore(q)]));
 	const groups = new Map<string, KeywordResult>();
 	for (const p of problems) {
 		const earned = scores.get(p.n) ?? 0;
@@ -324,17 +323,18 @@ export function quizSummary(problems: readonly PracticeProblem[], results: Pick<
 			seen.add(key);
 			const g = groups.get(key) ?? { keyword: label, earned: 0, possible: 0, share: 0, questions: [] };
 			g.earned += earned;
-			g.possible += p.points;
+			g.possible += 1;
 			g.questions.push(p.n);
 			groups.set(key, g);
 		}
 	}
 	const all = [...groups.values()].map((g) => ({ ...g, share: g.possible > 0 ? g.earned / g.possible : 0 }));
 	const first = (g: KeywordResult) => g.questions[0] ?? 0;
+	const { score, total } = setScore(results);
 	return {
-		earned: results.score,
-		possible: results.total,
-		share: results.total > 0 ? results.score / results.total : 0,
+		earned: score,
+		possible: total,
+		share: total > 0 ? score / total : 0,
 		strengths: all.filter((g) => g.share >= STRENGTH_THRESHOLD).sort((a, b) => b.share - a.share || first(a) - first(b)),
 		growth: all.filter((g) => g.share < STRENGTH_THRESHOLD).sort((a, b) => a.share - b.share || first(a) - first(b)),
 	};

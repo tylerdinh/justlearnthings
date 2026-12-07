@@ -113,16 +113,11 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const [retaking, setRetaking] = useState(false);
 	const [retrying, setRetrying] = useState(false);
 	const [retryError, setRetryError] = useState<string | null>(null);
-	const [rework, setRework] = useState(false);
-	useEffect(() => { if (set?.status === "grading") setRework(false); }, [set?.status]);
 	const started = useRef(false);
-	// This visit's pick, keyed by set so "Retake similar" asks again. Until one is made, a submitted
-	// set opens in the mode it was handed in.
+	// This visit's pick, keyed by set so "Retake similar" asks again.
 	const [pick, setPick] = useState<{ id: string; mode: WorkMode | null } | null>(null);
-	const picked = pick?.id === id ? pick.mode : undefined;
+	const mode: WorkMode | null = pick?.id === id ? pick.mode : null;
 	const setPicked = (next: WorkMode | null) => setPick({ id, mode: next });
-	const sub = set?.submission;
-	const mode: WorkMode | null = picked !== undefined ? picked : sub ? ("answers" in sub ? "app" : "paper") : null;
 
 	// A timed set's countdown starts the first time a way to take it is picked.
 	useEffect(() => {
@@ -151,7 +146,6 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const cost = costLabel(data?.cost ?? null);
 
 	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} />
-		: set?.status === "graded" ? <button type="button" className={button.primary} onClick={() => void retake()} disabled={retaking}>Retake similar</button>
 		: set?.status === "failed" ? <button type="button" className={button.primary} onClick={() => void retry()} disabled={retrying}>Try again</button>
 		: null;
 
@@ -163,12 +157,20 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 				{!set && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
 				{set && writingRun && <WritingScreen set={set} retryError={retryError} />}
 				{set && gradingRun && <GradingScreen set={set} retryError={retryError} />}
+<<<<<<< HEAD
 				{set && (set.status === "ready" || (set.status === "graded" && rework)) && (
+=======
+				{set?.status === "ready" && (
+>>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 					mode === null
 						? <ModeChooser set={set} onPick={setPicked} />
 						: <WorkView set={set} mode={mode} onMode={setPicked} onChange={setData} />
 				)}
+<<<<<<< HEAD
 				{set?.status === "graded" && !rework && <ResultsView set={set} onRework={() => setRework(true)} />}
+=======
+				{set?.status === "graded" && <ResultsView set={set} onRetake={() => void retake()} retaking={retaking} />}
+>>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 			</div>
 			<StatsBar turns={[]} facts={[set?.status === "graded" && set.results && `Graded in ${formatClock(set.results.seconds * 1000)}`, model, cost]} />
 		</div>

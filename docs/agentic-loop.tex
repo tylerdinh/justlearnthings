@@ -1,0 +1,260 @@
+% The agentic loop of the learning harness. Build: latexmk -pdf agentic-loop.tex
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{1F1F1F}
+\definecolor{mute}{HTML}{6B6560}
+\definecolor{line}{HTML}{CFC8C0}
+\definecolor{sunk}{HTML}{F5F2EE}
+\definecolor{accent}{HTML}{2F5D8A}
+\definecolor{accentbg}{HTML}{E9F0F7}
+\definecolor{warm}{HTML}{8A5A2F}
+\definecolor{warmbg}{HTML}{F7EFE6}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{\textcolor{mute}{#1}}}
+\sloppy
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+
+\tikzset{
+  box/.style={draw=line, fill=white, rounded corners=2pt, align=center, font=\small,
+    inner sep=5pt, minimum height=2.4em, text width=#1},
+  box/.default=3.6cm,
+  step/.style={box=#1, fill=sunk},
+  step/.default=3.6cm,
+  core/.style={box=#1, draw=accent, fill=accentbg},
+  core/.default=3.6cm,
+  bg/.style={box=#1, draw=warm, fill=warmbg},
+  bg/.default=3.6cm,
+  note/.style={font=\footnotesize\itshape, text=mute, align=left},
+  arr/.style={-{Stealth[length=5pt]}, draw=ink, line width=0.6pt},
+  darr/.style={-{Stealth[length=5pt]}, draw=mute, line width=0.6pt, dashed},
+  lbl/.style={font=\footnotesize, text=mute, fill=white, inner sep=1.5pt},
+  group/.style={draw=accent, dashed, rounded corners=4pt, inner sep=14pt},
+}
+
+\title{\textbf{The agentic loop of the learning harness}}
+\author{justlearnthings \textperiodcentered{} architecture note}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent The harness runs one main agentic loop, the \emph{turn}. Each turn rebuilds a fresh
+agent from the saved conversation, lets it call the model and tools until it reaches a natural
+stopping point (usually a question for the learner), saves what happened and discards the agent.
+Long-running work (research, PDFs, demos, visuals) runs in background worker subagents that feed
+their results back into the conversation later, either into a running turn or by waking a new one.
+\end{abstract}
+
+\section{The turn at a glance}
+
+Figure~\ref{fig:turn} follows one turn from the browser's request to the saved result. The
+browser's \code{POST /api/chat} only confirms the turn was accepted and returns immediately; live
+output reaches the browser over a separate event stream, \code{GET /api/chats/:id/stream}. Closing
+the browser detaches the view but does not stop the agent: only an explicit abort does.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+  % Left column: request to agent
+  \node[step] (post) {Browser\\\code{POST /api/chat}};
+  \node[step, below=of post] (pre) {\textbf{Preflight}\\checks, compaction,\\save input, claim turn};
+  \node[step, below=of pre] (pick) {\textbf{Pick the agent}\\practice, prober\\or teacher};
+  \node[step, below=of pick] (build) {\textbf{Build a fresh agent}\\prompt, tools, hooks};
+
+  % Middle: the Pi loop
+  \node[core, right=1.6cm of pre, yshift=0.2cm] (steer) {Add queued steering\\(job results, steers)};
+  \node[core, below=of steer] (model) {\textbf{Call the model}\\(streamed)};
+  \node[core, below=of model] (tools) {\textbf{Run tool calls}\\results join the context};
+  \node[core, below=of tools] (check) {\code{finishTurn}?\\more work waiting?};
+  \node[group, fit=(steer)(model)(tools)(check), label={[font=\small\bfseries, text=accent]above:Pi agent loop}] (loop) {};
+
+  % Right: outputs
+  \node[step, right=1.6cm of model] (sse) {SSE event stream\\to the browser};
+  \node[step, right=1.6cm of check, yshift=-0.2cm] (settle) {\textbf{Settle}\\save messages + usage,\\release the turn};
+  \node[step, below=of settle] (after) {graph extraction,\\early compaction};
+
+  \draw[arr] (post) -- (pre);
+  \draw[arr] (pre) -- (pick);
+  \draw[arr] (pick) -- (build);
+  \draw[arr] (build.east) -- (build.east -| loop.west);
+  \draw[arr] (steer) -- (model);
+  \draw[arr] (model) -- (tools);
+  \draw[arr] (tools) -- (check);
+  \draw[arr] (check.west) -- ++(-0.3,0) |- (steer.west);
+  \draw[darr] (model.east) -- node[lbl, above] {events} (sse.west);
+  \draw[arr] (check.east) -- node[lbl, above] {end} (settle.west);
+  \draw[arr] (settle) -- (after);
+  \draw[darr] (post.east) -| node[lbl, pos=0.25, above] {\code{\{ok:true\}} at once} (sse.north);
+\end{tikzpicture}
+\caption{One turn. Grey boxes run in the chat handler (\file{src/server/chat-handler.ts}); blue
+boxes are the Pi SDK loop (\file{@earendil-works/pi-agent-core}) driven by \code{runPiTurn}
+(\file{src/server/pi/ui-stream.ts}).}
+\label{fig:turn}
+\end{figure}
+
+\section{Before the model runs}
+
+\code{handleChatInput} in \file{src/server/chat-handler.ts} does, in order:
+\begin{enumerate}
+  \item \textbf{Check the input}: text, thinking, an answer, steers, continue, retry or
+    retry-question. Is an answer aimed at the right question? Is a retry allowed?
+  \item \textbf{Check setup}: a model is configured and its provider key exists. If not, it returns
+    503 and writes nothing.
+  \item \textbf{Compact if needed}: near the model's context limit, \code{ensureCompacted} waits for
+    (or runs) a summary of older history and re-reads the saved record.
+  \item \textbf{Hold partial answers}: when the learner answered one of several questions posed
+    together, the answer is saved and no model call is made until all are answered.
+  \item \textbf{Claim the turn}: \code{beginTurn} allows one turn per chat; a second gets 409.
+  \item \textbf{Save the input first}, so a crash or a second window still sees it.
+  \item \textbf{Pick the agent}: a practice session gets the practice agent; otherwise, if the
+    history holds a \code{probe\_done} call, the teacher, else the prober.
+\end{enumerate}
+
+\section{How the agent is built}
+
+\code{baseAgentOptions} in \file{src/agent/teacher-agent.ts} makes a new Pi \code{Agent} every turn.
+Nothing about the agent outlives the turn except the messages it saved.
+
+\textbf{System prompt.} Composed from the markdown segments in \file{src/agent/prompts/}
+(one folder each for prober, teacher and practice, plus shared), with optional per-section overrides from
+Settings. It is rebuilt every turn and never stored, so prompt edits apply on the next turn.
+
+\textbf{Tools.} Each agent gets its own registry:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Agent} & \textbf{Questions and flow} & \textbf{Other tools} \\
+\midrule
+Prober   & \code{probe}/\code{recall}, \code{ask\_user\_question}, \code{probe\_done}
+         & \code{read}, \code{ls}, \code{find}, \code{grep}, \code{research}, \code{pdf}, graph readers \\
+Teacher  & \code{quiz}/\code{explain}, \code{plan\_init}, \code{pass\_step}, \code{ask\_user\_question}
+         & file tools, \code{research}, \code{pdf}, \code{demo}, \code{visual}, \code{show\_image} \\
+Practice & \code{problem}, \code{conclude}
+         & file tools, \code{research}, \code{pdf}, graph readers \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Claude models also get \code{send\_to\_user} for prose that accompanies a question.
+
+\textbf{Hooks that shape the loop.}
+\begin{itemize}
+  \item \code{finishTurn} (\code{makeQuestionStopper}) ends the run once a question or problem has
+    been posed cleanly. The learner cannot answer mid-turn, so the answer becomes the next turn's input.
+  \item \code{requirePlanBeforeTeaching} makes the teacher's \code{quiz}, \code{explain},
+    \code{demo} and similar tools fail until \code{plan\_init} has produced a lesson plan.
+  \item \code{convertToLlm} turns saved messages into what the provider expects.
+  \item \code{prepareNextTurnWithContext} and \code{prepareRequest} add new side-question
+    exchanges, track foreground versus background requests and check the context budget before
+    each model call. \code{onUsage} collects token usage.
+\end{itemize}
+
+\section{Inside the Pi loop}
+
+The Pi SDK's \code{runLoop} (\file{agent-loop.js}) is a standard model-and-tools loop with an inner
+loop for tool calls and steering and an outer loop for follow-ups:
+\begin{verbatim}
+loop:
+  add queued steering messages (finished job results, learner steers)
+  prepareRequest; call the model (streamed)
+  error or abort                          -> stop
+  run its tool calls (parallel or one at a time); add results to context
+    (calls cut off by the output length limit fail instead of running)
+  every call in the batch says terminate  -> stop
+  finishTurn says "end"                   -> stop     <- a question was posed
+  tool calls or steering still waiting    -> loop again
+  otherwise check follow-ups; none        -> stop
+\end{verbatim}
+One turn can therefore make several model calls. \code{runPiTurn} wraps the loop: it runs
+\code{beforeCycle()} (which injects side-chat steers) before each \code{agent.continue()}, streams
+every agent event to the browser, coalesces partial-message updates, replays them to reconnecting
+views and renumbers tool-call ids for providers that reuse them.
+
+\section{Settling the turn}
+
+On \code{agent\_end}, \code{onFinish} calls \code{persistTurn} to save the new messages and the
+turn's usage, then releases the turn. With the knowledge graph on, a correct answer or
+\code{pass\_step} starts graph extraction (never for practice). \code{settleSteers} handles steers
+that arrived too late, and \code{kickCompaction} starts compaction early, during the learner's
+pause, so the next turn does not wait for it.
+
+\section{The loop across turns}
+
+\textbf{Questions split turns.} Question tools run on the server and return a terminating
+placeholder. The agent poses a question, the turn ends, the learner answers, and the answer arrives
+as a new \code{answer} input, becoming the tool's real result in a fresh turn rebuilt from the
+saved record.
+
+\textbf{Prober to teacher.} A successful \code{probe\_done} queues a handoff message
+(\code{buildProbeHandoffSteer}). The wake pipeline starts a server-side turn, which sees
+\code{probe\_done} in the history and builds the teacher. The teacher's first job is
+\code{plan\_init}, a lesson plan drawn as a Mermaid graph.
+
+\section{Background work}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.7cm and 0.9cm]
+  \node[core] (tool) {\textbf{Job tool call}\\\code{research}, \code{pdf},\\\code{demo}, \code{visual}};
+  \node[step, right=of tool] (job) {Save the job,\\acknowledge at once};
+  \node[bg, right=of job] (worker) {\textbf{Worker subagent}\\\code{runSubagent}\\(its own Pi loop)};
+  \node[bg, above=of worker] (gate) {Shared admission gate\\(default 8 requests)};
+  \node[bg, below=of worker] (done) {Result ready};
+  \node[core=4.2cm, below=1.1cm of done, xshift=-2.4cm, minimum height=4.4em] (steer) {\textbf{Turn running}\\\code{agent.steer()} before\\its next model call};
+  \node[core=4.2cm, below=1.1cm of done, xshift=2.4cm, minimum height=4.4em] (wake) {\textbf{Chat idle}\\start a wake turn};
+
+  \draw[arr] (tool) -- (job);
+  \draw[arr] (job) -- (worker);
+  \draw[darr] (worker) -- node[lbl, right] {each request} (gate);
+  \draw[arr] (worker) -- (done);
+  \draw[arr] (done.south) -- ++(0,-0.45) -| (steer.north);
+  \draw[arr] (done.south) -- ++(0,-0.45) -| (wake.north);
+\end{tikzpicture}
+\caption{Background jobs. The turn that dispatched the job keeps going; the result comes back later.}
+\label{fig:jobs}
+\end{figure}
+
+Job tools never block a turn. They save a job, acknowledge the dispatch and spawn
+\code{jobRunner.runJob}, which runs a worker subagent through \code{runSubagent}. When the worker
+finishes, its result reaches the conversation in one of two ways: if a turn is running, the result
+is injected with \code{agent.steer()} at the next boundary between model calls (live agents are
+found through \code{registerLiveAgent}); if the chat is idle, a wake turn starts. Every background
+model request passes one shared first-in, first-out admission gate
+(\file{src/agent/worker-request-admission.ts}).
+
+{\raggedright The code: \file{src/server/jobs.ts}, \file{src/agent/subagents/runner.ts} and
+\file{src/agent/subagents/pi-run.ts}.\par}
+
+\section{Related loops that are not the turn}
+
+\begin{itemize}
+  \item \textbf{Side questions} (``Ask'' on selected text) are one streamed model call with no
+    tools, outside the turn. Their exchanges are added to the main agent's context as
+    \code{side-question} entries before its next model call.
+  \item \textbf{Practice sets} (the \code{/practice} screen) use \code{runSubmitAgent}
+    (\file{src/agent/subagents/submit-agent.ts}): a short loop that runs until the model calls a
+    single submit tool with output that passes \code{validate}, sending validation errors back
+    for another try, up to \code{maxTurns}. The practice writer and grader both use it.
+  \item \textbf{Claude Code as a provider} keeps the harness's own loop. The Claude Code CLI acts
+    only as the model; the harness's tools reach it through a token-protected loopback MCP server.
+\end{itemize}
+
+\section{Where to read more}
+
+\file{docs/architecture.md} is the full reference; \file{src/agent/prompts/README.md} covers how
+the prompts are assembled; \file{docs/claude-code.md} covers the Claude Code provider.
+
+\end{document}

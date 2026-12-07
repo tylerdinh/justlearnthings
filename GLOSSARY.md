@@ -24,8 +24,22 @@ _Avoid_: Quiz, exam, test, a practice, practice session (for this)
 The older practice mode inside a lesson, where the tutor asks questions in the chat. Not a practice set.
 _Avoid_: Practice (on its own), quiz
 
+<<<<<<< HEAD
 ### Walkthroughs
 
 **Walkthrough**:
 A narrated, animated explainer in chapters that plays in the app: math writes itself on, equations transform, graphs and shapes move with the voice, and multiple-choice predict pauses stop it until the learner answers. The Walkthroughs pages are about walkthroughs.
 _Avoid_: Interactive lesson, lesson (for this), video
+=======
+**Summary**:
+The first page of a graded practice set's results: the score by question, then its Strengths and Growth areas.
+
+**Keyword**:
+One of 1 to 3 short topic labels on a problem, naming the skill it tests. Results group by keyword. A problem without keywords uses its title.
+
+**Strength**:
+A keyword whose questions scored 75% or more.
+
+**Growth area**:
+A keyword whose questions scored below 75%.
+>>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
