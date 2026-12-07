@@ -15,7 +15,6 @@ Usage:
 from __future__ import annotations
 
 import json
-import locale
 import re
 import sys
 import tempfile
@@ -63,14 +62,28 @@ class _OneAtATime:
         return getattr(self.g2p, name)
 
 
+def _short_espeak_paths() -> None:
+    """On Windows espeak-ng can't read its data in a folder like C:\\Users\\Zoë, so hand it the path's short (8.3)
+    form, which has only plain letters."""
+    import ctypes
+    from phonemizer.backend.espeak.api import EspeakAPI
+    init = EspeakAPI.__init__
+
+    def with_short_path(self, library, data_path):
+        short = ctypes.create_unicode_buffer(1024)
+        ctypes.windll.kernel32.GetShortPathNameW(str(data_path), short, len(short))
+        init(self, library, short.value or data_path)
+
+    EspeakAPI.__init__ = with_short_path
+
+
 def _pipeline(voice: str):
     """One KPipeline per language; the voice's first letter is Kokoro's lang code (a=US, b=UK, ...)."""
     lang = voice[0]
     if lang not in _PIPELINES:
         from kokoro import KPipeline
-        if sys.platform == "win32":
-            # espeak-ng opens its data with C's fopen, which reads C:\Users\Zoë in an old code page unless told.
-            locale.setlocale(locale.LC_CTYPE, ".UTF8")
+        if sys.platform == "win32" and not _PIPELINES:
+            _short_espeak_paths()
         print(f"  Loading Kokoro pipeline (lang={lang})...")
         _PIPELINES[lang] = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M")
         _PIPELINES[lang].g2p = _OneAtATime(_PIPELINES[lang].g2p)

@@ -47,10 +47,11 @@ function python(what: string, args: string[], input?: unknown): string | null {
 }
 const lastJson = (out: string) => JSON.parse(out.trim().split("\n").at(-1) ?? "null") as Record<string, unknown>;
 
+const WORDS = "Café naïve Rugby 258";
 const SCENE = `
 class Check(Scene):
     def construct(self):
-        words = CText("Café ≤ naïve", font_size=48).to_edge(UP)
+        words = CText("${WORDS}", font_size=48).to_edge(UP)
         maths = MathTex(r"\\int_0^1 x^2\\,dx = \\frac{1}{3}")
         shape = Circle(color=BLUE, fill_opacity=0.8).scale(0.8).to_edge(DOWN)
         self.add(words, maths)
@@ -58,17 +59,30 @@ class Check(Scene):
         self.wait(0.5)
 `;
 
-// Each third of the last frame holds one of the scene's three things.
+// Each third of the last frame holds one of the scene's three things. The words must also look like the
+// ones Pillow draws from the same font's file: a broken font backend still draws something.
 const LOOK = `
-import json, sys, av, numpy as np
+import glob, json, sys, av, numpy as np
+from PIL import Image, ImageDraw, ImageFont
 cfg = json.load(sys.stdin)
 with av.open(cfg["video"]) as c:
     frames = [f.to_ndarray(format="gray") for f in c.decode(video=0)]
 last = frames[-1].astype(int)
 h = last.shape[0]
 thirds = [int((last[a:b] > 100).sum()) for a, b in ((0, h // 3), (h // 3, 2 * h // 3), (2 * h // 3, h))]
-print(json.dumps({"frames": len(frames), "size": list(last.shape), "thirds": thirds}))
+def line(a):  # just the words, at one size
+    ys, xs = np.where(a > 100)
+    return np.asarray(Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)).resize((600, 60))).astype(float)
+font = next((f for g in cfg["fonts"] for f in glob.glob(g, recursive=True)), None)
+alike = None
+if font and thirds[0]:
+    im = Image.new("L", (2000, 300))
+    ImageDraw.Draw(im).text((50, 50), cfg["words"], font=ImageFont.truetype(font, 120), fill=255)
+    alike = round(float(np.corrcoef(line(last[:h // 3]).ravel(), line(np.asarray(im)).ravel())[0, 1]), 3)
+print(json.dumps({"frames": len(frames), "size": list(last.shape), "thirds": thirds, "font": font, "alike": alike}))
 `;
+// The default text font's file on each system (manim_helpers.py chooses it).
+const FONT_FILES = ["/System/Library/Fonts/Times.ttc", "C:/Windows/Fonts/times.ttf", "/usr/share/fonts/**/LiberationSerif-Regular.ttf"];
 
 // What the renderer loaded, and from where: nothing of the computer's own that it should bring along.
 const LIBRARIES = `
@@ -149,10 +163,12 @@ try {
 	fs.writeFileSync(file, `${sceneHeader({ toolsRoot: PYTHON_DIR, durations, kind: "full" })}${SCENE}`);
 	python("render a scene", ["-m", "manim", "render", "-ql", "--disable_caching", "--progress_bar", "none", "--media_dir", "media", "video_check.py", "Check"]);
 	const video = path.join(work, "media", "videos", "video_check", "480p15", "Check.mp4");
-	const seen = fs.existsSync(video) ? python("read the video back", ["-I", "-c", LOOK], { video }) : null;
+	const seen = fs.existsSync(video) ? python("read the video back", ["-I", "-c", LOOK], { video, words: WORDS, fonts: FONT_FILES }) : null;
 	if (seen) {
-		const { thirds, size, frames } = lastJson(seen) as { thirds: number[]; size: number[]; frames: number };
+		const { thirds, size, frames, font, alike } = lastJson(seen) as { thirds: number[]; size: number[]; frames: number; font: string | null; alike: number | null };
 		["text", "maths", "shape"].forEach((what, i) => report((thirds[i] ?? 0) > 200, `the frame shows the ${what}`, `${thirds[i]} bright pixels of ${size.join("x")}, ${frames} frames`));
+		if (font) report((alike ?? 0) > 0.8, "the words are drawn right", `${alike} like ${font}`);
+		else console.log("     no font file to compare the words with");
 	} else report(false, "a rendered video");
 
 	// A copy at a short path, as the app makes one, but in the folder with the accent.
