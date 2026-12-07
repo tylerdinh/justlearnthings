@@ -12,7 +12,7 @@ npm run dev            # normally http://localhost:3000
 npm run desktop:dev    # Next dev + Electron on localhost:3000
 ```
 
-`desktop:dev` waits for the development server to answer HTTP before opening its Electron window, including first-route compilation. Startup has a 30-second total budget; an unavailable server produces a terminal/log error and unsuccessful exit, while Next's development error pages remain visible normally.
+`desktop:dev` waits for the development server to answer HTTP before opening its Electron window, including first-route compilation. Startup has a two-minute total budget, since a first compile can be slow; an unavailable server produces a terminal/log error and unsuccessful exit, while Next's development error pages remain visible normally.
 
 On Ubuntu 23.10 and later, `desktop:dev` stops with a message about the SUID sandbox helper, because Ubuntu blocks the sandbox for programs it doesn't know. After each `npm ci`, do what the message says:
 
