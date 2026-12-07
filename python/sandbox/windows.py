@@ -278,10 +278,19 @@ def allow_list(folder, tools):
         p.change((tools, READ, THIS_ONLY, GRANT))
 
 
+def no_links(folder):
+    for e in os.scandir(folder):
+        if e.is_symlink() or e.is_junction():
+            raise Refused(f"{e.path} is a link; the sandbox won't open it")
+        if e.is_dir(follow_symlinks=False):
+            no_links(e.path)
+
+
 def allow_writes(folder, own):
-    """Not deleting the folder itself."""
+    """Not deleting the folder itself. An earlier run could have left a link here, which the change might follow."""
     p = Permissions(folder)
     if not p.names(own, WRITE):
+        no_links(folder)
         p.change((own, WRITE, THIS_ONLY, GRANT), (own, WRITE | DELETE, CHILDREN_ONLY, GRANT))
 
 

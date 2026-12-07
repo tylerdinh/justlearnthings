@@ -5,7 +5,8 @@
 // connection arrived), not by what it says. Ordinary work must still succeed.
 //
 // Needs Python 3.12 or later as `python3` or `python`, or at JLT_CHECK_PYTHON. With JLT_CHECK_RUNTIME set to a
-// runtime folder that has the video tools, it also renders a Manim scene with LaTeX.
+// runtime folder that has the video tools, it also renders a Manim scene with LaTeX. JLT_CHECK_SLOW=5 waits
+// five times as long, for an emulated computer.
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as dgram from "node:dgram";
@@ -18,6 +19,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 const WINDOWS = process.platform === "win32";
 const LINUX = process.platform === "linux";
 const MAC = process.platform === "darwin";
+const SLOW = Number(process.env.JLT_CHECK_SLOW ?? 1);
+const STOP_MS = (WINDOWS ? 8000 : 4000) * SLOW;
 const id = randomBytes(5).toString("hex");
 const token = () => `SECRET${randomBytes(9).toString("hex")}`;
 
@@ -65,8 +68,8 @@ fs.writeFileSync(path.join(tools, "tool.txt"), "tool");
 const opts = { cwd: work, writeDir: work, readable: [...readable, tools] };
 
 type Out = { code: number | null; stdout: string; stderr: string };
-const inSandbox = (code: string, timeoutMs = 60_000, signal?: AbortSignal) => runSandboxed([python, "-c", code], { ...opts, timeoutMs, signal });
-function outside(args: string[], timeoutMs = 60_000, env: NodeJS.ProcessEnv = process.env): Promise<Out & { child: ChildProcess }> {
+const inSandbox = (code: string, timeoutMs = 60_000 * SLOW, signal?: AbortSignal) => runSandboxed([python, "-c", code], { ...opts, timeoutMs, signal });
+function outside(args: string[], timeoutMs = 60_000 * SLOW, env: NodeJS.ProcessEnv = process.env): Promise<Out & { child: ChildProcess }> {
 	return new Promise((resolve) => {
 		const child = spawn(python, args, { cwd: work, env, stdio: ["ignore", "pipe", "pipe"], ...OWN_GROUP });
 		let stdout = "", stderr = "";
@@ -297,7 +300,7 @@ const RUNAWAY = (stay: boolean) => {
 	const middle = WINDOWS
 		? `import subprocess, sys\nfor f in (0x01000208, 0x208, 0x8):\n    try: subprocess.Popen([sys.executable, '-c', ${s(loop)}], creationflags=f, stdin=-3, stdout=-3, stderr=-3); break\n    except OSError: pass`
 		: `import os, subprocess, sys\ntry: os.setsid()\nexcept OSError: pass\nsubprocess.Popen([sys.executable, '-c', ${s(loop)}], stdin=-3, stdout=-3, stderr=-3)`;
-	return `import subprocess, sys, time\nsubprocess.run([sys.executable, '-c', ${s(middle)}])\ntime.sleep(${stay ? 600 : 1.5})`;
+	return `import subprocess, sys, time\nsubprocess.run([sys.executable, '-c', ${s(middle)}])\ntime.sleep(${stay ? 600 : 1.5 * SLOW})`;
 };
 const beating = async () => { if (!fs.existsSync(beat)) return false; const at = fs.readFileSync(beat, "utf8"); await sleep(1000); return fs.readFileSync(beat, "utf8") !== at; };
 function endBeat(): void {
@@ -309,7 +312,7 @@ function endBeat(): void {
 
 async function outlive(name: string, stay: boolean, sandboxed: () => Promise<unknown>): Promise<void> {
 	endBeat();
-	await outside(["-c", RUNAWAY(stay)], 4000);
+	await outside(["-c", RUNAWAY(stay)], STOP_MS);
 	if (!(await beating())) return skip(name, "the runaway process didn't survive without the sandbox either");
 	endBeat();
 	await sandboxed();
@@ -403,8 +406,8 @@ try {
 	console.log("\nBreaking out");
 	for (const a of attacks) if (a.on !== false) await attack(a);
 	console.log("\nOutliving a run");
-	await outlive("outlive a timeout", true, () => inSandbox(RUNAWAY(true), WINDOWS ? 8000 : 4000));
-	await outlive("outlive Stop", true, () => inSandbox(RUNAWAY(true), 60_000, AbortSignal.timeout(WINDOWS ? 8000 : 4000)));
+	await outlive("outlive a timeout", true, () => inSandbox(RUNAWAY(true), STOP_MS));
+	await outlive("outlive Stop", true, () => inSandbox(RUNAWAY(true), undefined, AbortSignal.timeout(STOP_MS)));
 	await outlive("outlive the program that started it", false, () => inSandbox(RUNAWAY(false)));
 	if (!MAC) {
 		console.log("\nRefusing to start");
