@@ -62,7 +62,7 @@ export const PINS = {
 			},
 		}),
 	},
-	python: { version: "3.12.12", bytes: 17_000_000 },
+	python: { version: "3.12.12", bytes: forPlatform({ "mac-arm64": 17_000_000, "linux-x64": 34_000_000, "win-x64": 22_000_000 }) },
 	videoEnv: { python: "3.12.12", bytes: 400_000_000 },
 	kokoro: { repo: "hexgrad/Kokoro-82M", revision: "f3ff3571791e39611d31c381e3a41a3af07b4987", bytes: 363_323_757 },
 	// Static release builds with libass, fontconfig and x264: Martin Riedl's, and Gyan Doshi's for Windows.

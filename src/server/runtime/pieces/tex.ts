@@ -49,6 +49,14 @@ async function addPerl(ctx: InstallCtx, perl: NonNullable<TexPin["perl"]>, tree:
 	fs.symlinkSync(path.relative(bin, path.join(tree, "perl", "bin", "perl")), path.join(bin, "perl"));
 }
 
+// On Linux XeTeX needs the system's fontconfig, and installing a package fails if any program's format
+// can't be rebuilt. Nothing here uses XeTeX, so its formats are switched off.
+function skipXetex(tree: string): void {
+	const dir = path.join(tree, "texmf-config", "web2c");
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, "fmtutil.cnf"), "#! xetex xetex language.def -etex xetex.ini\n#! xelatex xetex language.dat -etex xelatex.ini\n");
+}
+
 function onPath(name: string): boolean {
 	return (process.env.PATH ?? "").split(path.delimiter).some((d) => d && fs.existsSync(path.join(/* turbopackIgnore: true */ d, name)));
 }
@@ -81,6 +89,7 @@ export function texPiece(pin: TexPin, packages: string[]): Piece {
 			const tree = path.join(ctx.stage, pin.folder);
 			const bin = path.join(tree, path.relative(ctx.paths.texRoot, ctx.paths.texBin));
 			if (pin.perl) await addPerl(ctx, pin.perl, tree, bin);
+			if (process.platform === "linux") skipXetex(tree);
 			const repository = texRepository(await ctanHead(ctx.signal), pin.year);
 			await tlmgr(ctx, tree, bin, ["option", "repository", repository]);
 			await tlmgr(ctx, tree, bin, ["update", "--self"]);

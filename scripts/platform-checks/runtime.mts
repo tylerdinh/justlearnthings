@@ -2,7 +2,9 @@
  * Installs the shared tools (LaTeX, uv, Python, ffmpeg, the voice model) for real in a temp folder
  * whose name has spaces, uses each one, and deletes the folder. Downloads about 700 MB.
  *
- *   npx tsx scripts/platform-checks/runtime.mts
+ *   npx tsx scripts/platform-checks/runtime.mts [tex] [uv] [python] [ffmpeg]
+ *
+ * With names, only those are installed and used.
  */
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -124,7 +126,9 @@ await check("stopping setup ends everything it started", async () => {
 
 // One at a time, so one failure doesn't hide the others.
 const ready: Partial<Record<PieceId, boolean>> = {};
+const only = process.argv.slice(2);
 for (const id of ["tex", "uv", "python", "ffmpeg"] as const) {
+	if (only.length > 0 && !only.includes(id)) continue;
 	ready[id] = await check(`installs ${id}`, async () => {
 		const { installed } = await install([piece(id)].map((p) => ({ ...p, needs: [] })));
 		assert(installed.includes(id), "nothing was installed");
@@ -213,9 +217,10 @@ if (ready.ffmpeg && ready.tex) {
 		fs.mkdirSync(path.join(work, "fonts"));
 		fs.copyFileSync(font, path.join(work, "fonts", "cmunorm.otf"));
 		fs.writeFileSync(path.join(work, "c.srt"), "1\n00:00:00,000 --> 00:00:02,000\nHello captions\n");
-		const frame = (vf: string[]) => tool(paths.ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:d=1", ...vf, "-frames:v", "1", "-f", "framemd5", "-"]);
-		const burn = ["-vf", "subtitles=c.srt:fontsdir=fonts:force_style='FontName=CMU Serif'"];
-		assert(frame(burn) !== frame([]), "the captions drew nothing");
+		const burn = ["-vf", "subtitles=c.srt:fontsdir=fonts:force_style='FontName=CMU Concrete'"];
+		const r = spawnSync(paths.ffmpeg, ["-v", "verbose", "-f", "lavfi", "-i", "color=black:s=640x360:d=1", ...burn, "-frames:v", "1", "-f", "null", "-"], { cwd: work, env: runtimeEnv(process.env), encoding: "utf8", windowsHide: true });
+		const chosen = r.stderr.split(/\r?\n/).find((l) => l.includes("fontselect:"))?.replace(/^.*fontselect: /, "");
+		assert(chosen && /-> CMUConcrete-Roman\b/.test(chosen), `the captions' font: ${chosen ?? "none"}`);
 		tool(paths.ffmpeg, ["-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:d=2", "-f", "lavfi", "-i", "sine=d=2", ...burn, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "out.mp4"]);
 		const codecs = tool(paths.ffprobe, ["-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", "out.mp4"]).trim().split(/\s+/);
 		assert(codecs.join() === "h264,aac", codecs.join());
