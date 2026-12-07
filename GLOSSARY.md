@@ -23,3 +23,9 @@ _Avoid_: Quiz, exam, test, a practice, practice session (for this)
 **Practice session**:
 The older practice mode inside a lesson, where the tutor asks questions in the chat. Not a practice set.
 _Avoid_: Practice (on its own), quiz
+
+### Walkthroughs
+
+**Walkthrough**:
+A narrated, animated explainer in chapters that plays in the app: math writes itself on, equations transform, graphs and shapes move with the voice, and multiple-choice predict pauses stop it until the learner answers. The Walkthroughs pages are about walkthroughs.
+_Avoid_: Interactive lesson, lesson (for this), video
