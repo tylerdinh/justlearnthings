@@ -31,6 +31,8 @@ Build **on each target OS**. Next traces native binaries for its build machine; 
 4. `node scripts/smoke-server.mjs --electron`: check renderer/demo dependencies, providers, gzip backpressure, and isolated standalone HTTP boot under Electron's Node.
 5. `electron-builder`
 
+A minimal Linux system also needs `binutils` (for the `.deb`) and the libraries a desktop has, which the smoke tests start Electron with: those in the `deb` section of `electron-builder.yml`.
+
 `npm run desktop:dist` is the signed macOS path for a maintainer with a Developer ID, using the `LH_NOTARY` keychain profile and Xcode `DEVELOPER_DIR`. Both Mac commands clear `dist` and `.next/standalone`, and run the server smoke under **host Node**.
 
 ### Check a package
