@@ -29,6 +29,13 @@ function replaceLinks(standalone) {
 	return links;
 }
 
+// A link is only unlinked: Electron's recursive delete follows a junction, and one in a copied app
+// folder still points into the original.
+function removeOld(file) {
+	if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return fs.rmSync(file, { recursive: true, force: true });
+	try { fs.unlinkSync(file); } catch { fs.rmdirSync(file); }
+}
+
 // Every start: the folder may have been moved or restored from a backup since.
 function restoreLinks(standalone) {
 	if (!fs.existsSync(listFile(standalone))) return;
@@ -38,7 +45,7 @@ function restoreLinks(standalone) {
 		try {
 			if (fs.realpathSync(file) === fs.realpathSync(target)) continue;
 		} catch { /* missing, or points at nothing */ }
-		fs.rmSync(file, { recursive: true, force: true });
+		removeOld(file);
 		fs.mkdirSync(path.dirname(file), { recursive: true });
 		fs.symlinkSync(target, file, "junction");
 	}
