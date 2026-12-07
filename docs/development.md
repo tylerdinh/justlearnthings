@@ -4,7 +4,7 @@ For product setup, see [Getting started](getting-started.md). For runtime flows,
 
 ## Setup
 
-CI and release builds use **Node 26**. Use the lockfile and a compatible native build environment:
+The same commands work on macOS, Windows and Linux. CI and release builds use **Node 26**; nothing needs a compiler.
 
 ```sh
 npm ci
@@ -14,6 +14,13 @@ npm run desktop:dev    # Next dev + Electron on localhost:3000
 
 `desktop:dev` waits for the development server to answer HTTP before opening its Electron window, including first-route compilation. Startup has a 30-second total budget; an unavailable server produces a terminal/log error and unsuccessful exit, while Next's development error pages remain visible normally.
 
+On Ubuntu 23.10 and later, `desktop:dev` stops with a message about the SUID sandbox helper, because Ubuntu blocks the sandbox for programs it doesn't know. After each `npm ci`, do what the message says:
+
+```sh
+sudo chown root node_modules/electron/dist/chrome-sandbox
+sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+```
+
 No key is needed to open the UI. Configure connections and the Strong/Cheap/Vision slots before model-driven use; there are no factory model selections. OpenRouter is supported, not mandatory.
 
 ```sh
@@ -21,7 +28,9 @@ npm run build          # Next production/standalone build
 npm start              # serve the production build with Next
 ```
 
-`npm run desktop:dist` is the local **signed macOS** packaging path, not a portable unsigned shortcut. Prerequisites and Windows/Linux instructions are in [Desktop builds and releases](desktop-release.md).
+`npm run desktop:package` builds an unsigned package for the system you are on. `npm run desktop:dist` is the local **signed macOS** path. Prerequisites are in [Desktop builds and releases](desktop-release.md).
+
+`npm run dev:fresh` (a throwaway profile on port 3005, to try the first run) is a bash script, for macOS and Linux.
 
 ### Other devices on your network
 
@@ -71,6 +80,8 @@ LH_AUTH_FILE=/absolute/path/to/scratch/auth.json \
 npm run dev -- --port 3001
 ```
 
+In PowerShell, set them first: `$env:LH_DATA_DIR = "C:\scratch\data"; $env:LH_AUTH_FILE = "C:\scratch\auth.json"; npm run dev -- --port 3001`. They stay set until you close that window.
+
 These variables isolate app records/saved keys, **not every external effect**. Ambient keys still win; subscription files follow the auth directory; Claude Code can use its native profile. File tools have broad read access under the server's user, subject to the [path guard](architecture.md#file-access-and-external-services). A scratch data root is not a filesystem or credential sandbox. Use synthetic fixtures/fake providers for automated reproduction and avoid personal files or ambient credentials.
 
 Do not commit `.env.local`, credentials, or learning records. Do not copy a personal profile into a fixture. Avoid separate writers against live profiles; store initialization and maintenance scripts can mutate data or invoke model stages. Inspect scripts before using them. See [storage and compatibility](architecture.md#storage-and-notifications) before changing formats.
@@ -109,6 +120,9 @@ Additional runtime gates have prerequisites:
 | `node scripts/smoke-provider-runtime.mjs` | Fresh build; traced provider payload/runtime paths with fixtures. Also used during packaging. |
 | `node scripts/smoke-web-subscriptions.mjs` | Build, no dev server running; isolated synthetic connection checks, external traffic blocked. Briefly changes/restores a source mtime to exercise reload. |
 | `node scripts/build-server.mjs` then `node scripts/smoke-server.mjs --isolated` | Fresh build; assemble/verify a source-free standalone copy. Add `--electron` for Electron's bundled Node. |
+| `node scripts/smoke-quit.mjs` | None; quitting, hanging or killing the desktop app leaves no process behind. |
+| `node scripts/smoke-app.mjs <app binary>` | A [packaged app](desktop-release.md); its window loads, a second start hands over, and quitting leaves nothing running. Uses a throwaway profile. |
+| `npx tsx scripts/platform-checks/<area>.mts` | Several GB of downloads into a temporary folder; installs and runs the real tools of one area (`runtime`, `video-env`, `sandbox`, `speech`, `voices`). |
 | Other `scripts/smoke-*.mjs` | Standalone/native renderers, image workers, demo helper, compression. Read each script and the [release guide](desktop-release.md) before running. |
 
 Run checks proportionate to the change. Offline gates prove exercised contracts, not live entitlements or model-authored lesson quality.
