@@ -23,3 +23,15 @@ _Avoid_: Quiz, exam, test, a practice, practice session (for this)
 **Practice session**:
 The older practice mode inside a lesson, where the tutor asks questions in the chat. Not a practice set.
 _Avoid_: Practice (on its own), quiz
+
+**Summary**:
+The first page of a graded practice set's results: the score by question, then its Strengths and Growth areas.
+
+**Keyword**:
+One of 1 to 3 short topic labels on a problem, naming the skill it tests. Results group by keyword. A problem without keywords uses its title.
+
+**Strength**:
+A keyword whose questions scored 75% or more.
+
+**Growth area**:
+A keyword whose questions scored below 75%.
