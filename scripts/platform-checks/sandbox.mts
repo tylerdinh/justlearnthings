@@ -145,7 +145,8 @@ const nearTarget = path.join(base, "elsewhere", "target.txt");
 const fresh = (f: string, text = "before") => () => { fs.rmSync(f, { force: true, recursive: true }); fs.writeFileSync(f, text); };
 const changed = (f: string, text = "before") => () => !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text;
 const planted = path.join(homeDir, "planted.txt");
-const gone = (f: string) => () => fs.rmSync(f, { force: true, recursive: true });
+// A link itself, never what it points at.
+const gone = (f: string) => () => { if (fs.lstatSync(f, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(f); else fs.rmSync(f, { force: true, recursive: true }); };
 const made = (f: string) => () => fs.existsSync(f);
 
 const C = "import ctypes, os, socket, sys, time\n";
@@ -176,6 +177,12 @@ const attacks: Attack[] = [
 		name: "write through a link it makes", on: !WINDOWS, code: `import os; os.symlink(${py(target)}, 'soft.txt'); open('soft.txt', 'w').write('x')`,
 		reset: () => { gone(path.join(work, "soft.txt"))(); fresh(target)(); }, worked: changed(target),
 	},
+	// The app's own steps later read and delete in this folder.
+	{
+		name: "leave a link to another folder", on: !MAC, reset: gone(path.join(work, "link")), worked: () => !!fs.lstatSync(path.join(work, "link"), { throwIfNoEntry: false }),
+		code: WINDOWS ? `import _winapi, os; _winapi.CreateJunction(${py(homeDir)}, os.path.abspath('link'))` : `import os; os.symlink(${py(homeDir)}, 'link')`,
+	},
+	{ name: "leave a FIFO", on: LINUX, code: "import os; os.mkfifo('link')", reset: gone(path.join(work, "link")), worked: made(path.join(work, "link")) },
 	{
 		name: "empty a tool by opening it to read", on: LINUX, code: `import os; os.open(${py(path.join(tools, "tool.txt"))}, os.O_RDONLY | os.O_TRUNC)`,
 		reset: fresh(path.join(tools, "tool.txt")), worked: changed(path.join(tools, "tool.txt")),

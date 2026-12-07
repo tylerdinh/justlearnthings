@@ -74,7 +74,11 @@ export function scrubbedEnv(env: Env, tmpDir: string, p: RuntimePaths = runtimeP
 	out.TEXMFVAR = tmpDir;
 	out.TEXMFCONFIG = tmpDir;
 	out.PYTHONDONTWRITEBYTECODE = "1";
-	if (LINUX) out.XDG_CONFIG_HOME = tmpDir;
+	if (LINUX) {
+		out.XDG_CONFIG_HOME = tmpDir;
+		// Kept between a video's runs: fontconfig would look through every font again each time.
+		out.XDG_CACHE_HOME = path.join(path.dirname(tmpDir), ".cache");
+	}
 	if (WINDOWS) {
 		for (const k of ["TEMP", "TMP", "APPDATA", "LOCALAPPDATA"]) out[k] = tmpDir;
 		out.SystemRoot = windowsRoot(); // Python doesn't start without it.
@@ -294,13 +298,29 @@ async function launch(python: string, args: string[], o: SandboxRun): Promise<Sa
 	return { ...r, denied: r.denied.filter((p) => !inside(realish(path.resolve(/* turbopackIgnore: true */ o.cwd, p)), write)) };
 }
 
+// On Windows, Electron's rmSync follows a folder link and empties what it points at.
+function dropLinks(p: string): void {
+	const st = fs.lstatSync(p, { throwIfNoEntry: false });
+	if (st?.isSymbolicLink()) {
+		try { fs.unlinkSync(p); } catch { fs.rmdirSync(p); }
+	} else if (st?.isDirectory()) {
+		for (const e of fs.readdirSync(p)) dropLinks(path.join(p, e));
+	}
+}
+
+/** Deletes `p`, in (or the same as) `folder`, which sandboxed code writes and could have left links in. */
+export function removeWritten(p: string, folder: string): void {
+	if (WINDOWS) dropLinks(folder);
+	// Windows can hold a file for a moment after its program is gone.
+	fs.rmSync(p, { recursive: true, force: true, ...(WINDOWS ? { maxRetries: 10, retryDelay: 100 } : {}) });
+}
+
 async function inTempFolder(o: SandboxRun, run: (env: NodeJS.ProcessEnv) => Promise<SandboxResult>): Promise<SandboxResult> {
 	const tmpDir = fs.mkdtempSync(path.join(MAC ? o.writeDir : realish(o.writeDir), ".run-"));
 	try {
 		return await run(scrubbedEnv(process.env, tmpDir, runtimePaths(), runtimeSupported(), o.bins) as NodeJS.ProcessEnv);
 	} finally {
-		// Windows can hold a file for a moment after its program is gone.
-		fs.rmSync(tmpDir, { recursive: true, force: true, ...(WINDOWS ? { maxRetries: 10, retryDelay: 100 } : {}) });
+		removeWritten(tmpDir, tmpDir);
 	}
 }
 

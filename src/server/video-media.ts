@@ -10,7 +10,7 @@ import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimePaths } from "./runtime/paths.ts";
 import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
-import { runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
+import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { getVoice, voiceTools } from "./voices.ts";
 
@@ -208,7 +208,7 @@ function cloneVoice(id: string, settings: VideoSettings): number[] {
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
 	const clone = cloneVoiceId(settings.voice);
 	const embedding = clone ? cloneVoice(clone, settings) : null;
-	fs.rmSync(paths.audio, { recursive: true, force: true });
+	removeWritten(paths.audio, paths.intermediate);
 	fs.mkdirSync(paths.audio, { recursive: true });
 	const base = { root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short" };
 	let r: RunResult;

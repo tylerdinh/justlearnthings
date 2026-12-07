@@ -19,7 +19,7 @@ import { withStallRetry } from "../agent/video/stall-retry.ts";
 import { assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
 import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
-import { checkSandbox, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
+import { checkSandbox, removeWritten, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 import { ownSandbox, recheckOwnCopies, VIDEO_ITEMS } from "./own-tools.ts";
 import { platformNeeds } from "../core/runtime-status.ts";
@@ -221,6 +221,10 @@ export function retryVideo(id: string): VideoRecord | null {
 
 export function deleteVideo(id: string): boolean {
 	stopVideo(id);
+	if (read(id)) {
+		const work = path.join(/* turbopackIgnore: true */ videoDir(id), "intermediate");
+		removeWritten(work, work);
+	}
 	return deleteVideoDir(id);
 }
 
@@ -698,7 +702,7 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 			return { issues: 1, report: `The scene file didn't load:\n${r.stderr.slice(-4000)}` };
 		},
 		screenshots: async () => {
-			fs.rmSync(review, { recursive: true, force: true });
+			removeWritten(review, paths.intermediate);
 			if (!part) refreshSceneHeader(paths, record.kind);
 			const r = await timed(record.id, "screenshots", part?.name, () => sandbox([videoPython(), validator, codeFile, "--screenshots", ...mediaArgs], 15 * 60_000));
 			if (r.code !== 0) return `Screenshots failed: ${r.stderr.trim().split("\n").at(-1) ?? ""}`;
@@ -740,8 +744,8 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 function sceneCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx): SceneCoderTools {
 	const parts = path.join(paths.src, "parts");
 	const media = path.join(paths.intermediate, "media");
-	fs.rmSync(parts, { recursive: true, force: true });
-	fs.rmSync(path.join(media, "parts"), { recursive: true, force: true });
+	removeWritten(parts, paths.intermediate);
+	removeWritten(path.join(media, "parts"), paths.intermediate);
 	return {
 		scene: (name, signal) => makeCoderTools(record, paths, ctx, { name, signal }),
 		join: async (code) => {
@@ -753,8 +757,8 @@ function sceneCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx):
 				const from = path.join(media, "parts", name, cache);
 				if (fs.existsSync(from)) fs.cpSync(from, path.join(media, cache), { recursive: true, force: false, mode: fs.constants.COPYFILE_FICLONE });
 			}
-			fs.rmSync(path.join(media, "parts"), { recursive: true, force: true });
-			fs.rmSync(parts, { recursive: true, force: true });
+			removeWritten(path.join(media, "parts"), paths.intermediate);
+			removeWritten(parts, paths.intermediate);
 		},
 	};
 }
