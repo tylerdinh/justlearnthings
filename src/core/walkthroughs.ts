@@ -251,6 +251,20 @@ function pauseProblems(p: WtPause, at: string): string[] {
 	return out;
 }
 
+/**
+ * A transform moves the parts that survive. One where nothing carries over (every map entry null, or
+ * no identical part without a map) only rewrites the equation, losing the move.
+ */
+function transformProblems(a: WtTransform, from: readonly string[], at: string): string[] {
+	if (a.map !== undefined) {
+		if (a.map.length !== a.to.length) return [];
+		if (a.map.some((m) => m !== null && (!Number.isInteger(m) || m < 0 || m >= from.length))) return [`${at}: each \`map\` entry is null or an old part's 0-based index (0 to ${from.length - 1})`];
+		if (a.map.every((m) => m === null)) return [`${at}: nothing carries over: split the equation into parts so the parts that survive move`];
+		return [];
+	}
+	return a.to.some((p) => from.includes(p)) ? [] : [`${at}: nothing carries over: split the equation into parts so the parts that survive move`];
+}
+
 /** Names are defined before use within the chapter (the panes reset each chapter), and its panes show something. */
 function chapterProblems(ch: WtChapter, c: number): string[] {
 	const L = WT_LIMITS;
@@ -265,6 +279,8 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 	}
 
 	const defined = { graph: new Set<string>(), plot: new Set<string>(), math: new Set<string>(), mark: new Set<string>() };
+	/** Each equation's current parts, so a transform can be checked against what it changes. */
+	const equations = new Map<string, string[]>();
 	const params = new Set<string>();
 	const lets = new Set<string>();
 	ch.lines.forEach((line, n) => {
@@ -298,9 +314,13 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 			if (a.op === "point" && !a.on && a.y === undefined) out.push(`${at}: a point needs y or \`on\``);
 			if (a.op === "transform" && !defined.math.has(a.id)) out.push(`${at}: equation "${a.id}" isn't written yet`);
 			if (a.op === "transform" && a.map !== undefined && a.map.length !== a.to.length) out.push(`${at}: \`map\` needs one entry per new part`);
+			if (a.op === "transform" && equations.has(a.id)) {
+				out.push(...transformProblems(a, equations.get(a.id)!, at));
+				equations.set(a.id, a.to);
+			}
 			if (a.op === "mark" && !defined.mark.has(a.id)) out.push(`${at}: nothing named "${a.id}" to mark yet`);
 			if (a.op === "plot") defined.plot.add(a.id);
-			if (a.op === "math") defined.math.add(a.id);
+			if (a.op === "math") { defined.math.add(a.id); equations.set(a.id, a.parts); }
 			if (a.op === "math" || a.op === "table" || (a.op === "text" && a.id)) defined.mark.add(a.id!);
 
 			for (const [label, expr, allowed] of expressions(a, params)) {

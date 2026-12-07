@@ -4,15 +4,10 @@ import type { PracticeSet } from "@/src/core";
 
 export type WorkMode = "app" | "paper";
 
-// The flow Tile's look (components/flow/form-parts.tsx), as an action rather than a radio.
-const card = "flex flex-1 flex-col gap-2 rounded-sm border border-border bg-jlt-sunk px-5 py-5 text-left transition-colors hover:border-jlt-faint hover:bg-jlt-hover";
+const card = "flex flex-1 flex-col gap-2 rounded-md border border-border bg-jlt-sunk px-5 py-5 text-left transition-colors hover:border-jlt-faint hover:bg-jlt-hover disabled:pointer-events-none disabled:opacity-60";
 
 /** How to take a set: answer it here or work on the PDF. Asked on every visit until it is handed in (ADR 0002). */
 export function ModeChooser({ set, onPick }: { set: PracticeSet; onPick: (mode: WorkMode) => void }) {
-<<<<<<< HEAD
-	const timed = !!set.config.timeLimitMin;
-=======
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 	const count = `${set.problems.length} ${set.problems.length === 1 ? "problem" : "problems"}`;
 	const minutes = set.config.timeLimitMin;
 	return (

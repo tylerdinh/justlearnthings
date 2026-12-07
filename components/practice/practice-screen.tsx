@@ -157,20 +157,12 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 				{!set && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
 				{set && writingRun && <WritingScreen set={set} retryError={retryError} />}
 				{set && gradingRun && <GradingScreen set={set} retryError={retryError} />}
-<<<<<<< HEAD
-				{set && (set.status === "ready" || (set.status === "graded" && rework)) && (
-=======
 				{set?.status === "ready" && (
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 					mode === null
 						? <ModeChooser set={set} onPick={setPicked} />
 						: <WorkView set={set} mode={mode} onMode={setPicked} onChange={setData} />
 				)}
-<<<<<<< HEAD
-				{set?.status === "graded" && !rework && <ResultsView set={set} onRework={() => setRework(true)} />}
-=======
 				{set?.status === "graded" && <ResultsView set={set} onRetake={() => void retake()} retaking={retaking} />}
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 			</div>
 			<StatsBar turns={[]} facts={[set?.status === "graded" && set.results && `Graded in ${formatClock(set.results.seconds * 1000)}`, model, cost]} />
 		</div>

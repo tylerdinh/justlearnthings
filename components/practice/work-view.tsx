@@ -9,24 +9,17 @@ import { MathInline, MathText } from "./math-text";
 import { practiceActions, type SetResponse } from "./practice-api";
 import type { WorkMode } from "./mode-chooser";
 
-<<<<<<< HEAD
-/** Answering in the mode picked on the chooser; "Change how you take it" goes back to the chooser. */
-=======
 /** Answering in the mode picked; either screen can go back to the picker. */
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 export function WorkView({ set, mode, onMode, onChange }: { set: PracticeSet; mode: WorkMode; onMode: (mode: WorkMode | null) => void; onChange: (next: SetResponse) => void }) {
 	return mode === "paper"
 		? <PaperWork set={set} onChange={onChange} onChangeMode={() => onMode(null)} />
 		: <AnswerForm set={set} onChange={onChange} onChangeMode={() => onMode(null)} />;
 }
 
-<<<<<<< HEAD
-=======
 function ChangeMode({ onClick }: { onClick: () => void }) {
 	return <button type="button" data-testid="change-mode" onClick={onClick} className={button.link}>Change how you take it</button>;
 }
 
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange: (next: SetResponse) => void; onChangeMode: () => void }) {
 	const sub = set.submission;
 	const [files, setFiles] = useState<PracticeFile[]>(() => (sub && "files" in sub ? sub.files : []));
@@ -49,11 +42,7 @@ function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange
 					<a href={`/api/practice/${set.id}/pdf?download=1`} className={button.quiet}>Download PDF</a>
 					<a href={`/api/practice/${set.id}/tex`} className={button.quiet}>Download .tex</a>
 					<span className="flex-1" />
-<<<<<<< HEAD
-					<button type="button" data-testid="change-mode" onClick={onChangeMode} className={button.link}>Change how you take it</button>
-=======
 					<ChangeMode onClick={onChangeMode} />
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 				</div>
 			</div>
 			<aside className="flex w-[22rem] shrink-0 flex-col gap-2 overflow-auto border-l border-border px-4 py-5">
@@ -99,11 +88,7 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 			<div className="mx-auto w-full max-w-[44rem] px-8 py-8">
 				<div className="mb-7 flex items-baseline justify-between">
 					<p className="font-ui text-[13px] text-jlt-mute">{`${answered} of ${set.problems.length} answered`}</p>
-<<<<<<< HEAD
-					<button type="button" data-testid="change-mode" onClick={onChangeMode} className={button.link}>Change how you take it</button>
-=======
 					<ChangeMode onClick={onChangeMode} />
->>>>>>> 92517a0bb0b1906fcb12b2ca099c9a002dd2d6c6
 				</div>
 				{set.problems.map((p) => {
 					const a = answers[String(p.n)] ?? {};
