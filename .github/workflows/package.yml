@@ -37,7 +37,7 @@ jobs:
         run: node scripts/smoke-quit.mjs
       - name: Install
         run: |
-          Start-Process -Wait (Get-Item dist/*-setup.exe) /S
+          Start-Process -Wait (Get-Item dist/*-setup.exe).FullName /S
           Get-Item "$env:LOCALAPPDATA\$env:INSTALLED\Just Learn Things.exe"
           # Nothing installed may lean on the build.
           Rename-Item .next .next-built
