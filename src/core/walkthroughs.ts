@@ -9,7 +9,7 @@
 // 360 tall with (0, 0) at the top left. Expressions use calculator notation (`expressionNames`).
 import type { JobUsage } from "./contracts/jobs.ts";
 import type { PracticeFile, PracticeTopic, StepTime } from "./practice.ts";
-import type { VideoVoice } from "./videos.ts";
+import { DEFAULT_VOICE, VIDEO_VOICES, cloneVoiceId, type KokoroVoice, type VideoVoice } from "./videos.ts";
 
 // --- The walkthrough -------------------------------------------------------------------
 
@@ -143,6 +143,8 @@ export const READOUT = /\[\[(.+?)(?::([0-3]))?\]\]/g;
 const CUE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 const URL_LIKE = /(https?:|wss?:|\/\/[a-z0-9-]+\.)/i;
 const VARIABLE = /^[a-df-wyz]$/;
+/** The narrator (python/video_utils/tts_kokoro.py) reads {PAUSE} as 3 seconds of silence. */
+const RESERVED_CUE = "PAUSE";
 
 /** The {CUE} names in a line's narration. */
 export function cueNames(say: string): Set<string> {
@@ -273,6 +275,7 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 			if (!isStr(line.say) || !line.say.trim()) out.push(`${lineAt}: \`say\` is empty`);
 			else if (line.say.length > L.say) out.push(`${lineAt}: keep \`say\` under ${L.say} characters`);
 			else if (/[{}]/.test(line.say.replace(CUE, ""))) out.push(`${lineAt}: narration can't contain braces except {CUE} markers`);
+			else if (cueNames(line.say).has(RESERVED_CUE)) out.push(`${lineAt}: {${RESERVED_CUE}} is reserved by the narrator; name the cue something else`);
 		}
 		if (line.pause !== undefined) out.push(...pauseProblems(line.pause, lineAt));
 		if (actions.length > L.actions) out.push(`${lineAt}: at most ${L.actions} actions per line`);
@@ -404,4 +407,83 @@ export interface WalkthroughRecord {
 	usage: { write?: JobUsage };
 	/** provider:id */
 	models?: { write?: string };
+}
+
+/** A walkthrough in the sidebar and lists. */
+export interface WalkthroughSummary {
+	id: string;
+	title: string;
+	status: WalkthroughStatus;
+	length: WalkthroughLength;
+	chapters: number;
+	/** Predictions right, once any pause is answered. */
+	right: number | null;
+	pauses: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export function walkthroughSummary(r: WalkthroughRecord): WalkthroughSummary {
+	const { right, total } = predictionScore(r);
+	return {
+		id: r.id, title: r.title, status: r.status, length: r.config.length,
+		chapters: r.walkthrough?.chapters.length ?? 0,
+		right: Object.keys(r.answers).length > 0 ? right : null, pauses: total,
+		createdAt: r.createdAt, updatedAt: r.updatedAt,
+	};
+}
+
+/** One line's narration clip; null for a line that has to be spoken by the browser's voice. */
+export interface WtLineAudio {
+	url: string;
+	/** Seconds. */
+	duration: number;
+	/** Seconds into the clip at which each {CUE} is spoken. */
+	cues: Record<string, number>;
+}
+
+/** A chapter's narration, or `browserVoice` when the narrator isn't installed. */
+export type WtChapterAudio =
+	| { chapter: number; browserVoice: false; lines: (WtLineAudio | null)[] }
+	| { chapter: number; browserVoice: true };
+
+// --- Parsing the create form -----------------------------------------------------------
+
+function isFileRef(v: unknown): v is PracticeFile {
+	if (!v || typeof v !== "object") return false;
+	const f = v as PracticeFile;
+	return typeof f.id === "string" && /^[a-z0-9_-]{6,64}$/i.test(f.id) && typeof f.name === "string" && ["pdf", "image", "text", "pptx"].includes(f.kind)
+		&& typeof f.pages === "number" && typeof f.bytes === "number";
+}
+
+function parseVoice(v: unknown): VideoVoice {
+	if (typeof v !== "string") return DEFAULT_VOICE;
+	if ((VIDEO_VOICES as readonly string[]).includes(v)) return v as KokoroVoice;
+	const clone = cloneVoiceId(v);
+	return clone && /^[a-z0-9_-]{1,64}$/i.test(clone) ? `clone:${clone}` : DEFAULT_VOICE;
+}
+
+export function parseWalkthroughConfig(raw: unknown): { ok: true; config: WalkthroughConfig } | { ok: false; error: string } {
+	if (!raw || typeof raw !== "object") return { ok: false, error: "Send the walkthrough settings." };
+	const r = raw as Record<string, unknown>;
+	const topics = Array.isArray(r.topics)
+		? r.topics.flatMap((t): PracticeTopic[] => {
+			if (!t || typeof t !== "object") return [];
+			const label = typeof (t as PracticeTopic).label === "string" ? (t as PracticeTopic).label.trim().slice(0, 200) : "";
+			const ids = Array.isArray((t as PracticeTopic).claimIds) ? (t as PracticeTopic).claimIds.filter((x): x is string => typeof x === "string").slice(0, 400) : [];
+			return label ? [{ label, claimIds: ids }] : [];
+		}).slice(0, 30)
+		: [];
+	const sources = Array.isArray(r.sources) ? r.sources.filter(isFileRef).slice(0, 12) : [];
+	if (topics.length === 0 && sources.length === 0) return { ok: false, error: "Add a topic or some notes to draw from." };
+	const length = typeof r.length === "string" && r.length in WALKTHROUGH_LENGTHS ? (r.length as WalkthroughLength) : DEFAULT_WALKTHROUGH_LENGTH;
+	const voice = parseVoice(r.voice);
+	const voiceName = cloneVoiceId(voice) && typeof r.voiceName === "string" ? r.voiceName.trim().slice(0, 80) : undefined;
+	return {
+		ok: true,
+		config: {
+			topics, sources, length, voice, ...(voiceName ? { voiceName } : {}),
+			instructions: typeof r.instructions === "string" ? r.instructions.trim().slice(0, 2000) : "",
+		},
+	};
 }

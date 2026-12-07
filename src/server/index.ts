@@ -47,6 +47,7 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
 export * from "./practice.ts";
+export * from "./walkthroughs.ts";
 export * from "./onboarding.ts";
 export * from "./video-sandbox.ts";
 export * from "./video-tools.ts";
