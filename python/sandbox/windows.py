@@ -10,6 +10,7 @@ the walls from inside before it starts the program. Any step that fails ends the
 no way to turn a step off.
 """
 import ctypes
+import hashlib
 import json
 import msvcrt
 import os
@@ -121,6 +122,8 @@ CreateIoCompletionPort = declare(kernel32, "CreateIoCompletionPort", HANDLE, HAN
 GetQueuedCompletionStatus = declare(kernel32, "GetQueuedCompletionStatus", BOOL, HANDLE, POINTER(DWORD), POINTER(c_size_t), POINTER(c_size_t), DWORD)
 InitializeProcThreadAttributeList = declare(kernel32, "InitializeProcThreadAttributeList", BOOL, c_void_p, DWORD, DWORD, POINTER(c_size_t))
 UpdateProcThreadAttribute = declare(kernel32, "UpdateProcThreadAttribute", BOOL, c_void_p, DWORD, c_size_t, c_void_p, c_size_t, c_void_p, c_void_p)
+DefineDosDevice = declare(kernel32, "DefineDosDeviceW", BOOL, DWORD, c_wchar_p, c_wchar_p)
+QueryDosDevice = declare(kernel32, "QueryDosDeviceW", DWORD, c_wchar_p, LPWSTR, DWORD)
 CreateProcess = declare(kernel32, "CreateProcessW", BOOL, c_wchar_p, LPWSTR, c_void_p, c_void_p, BOOL, DWORD, c_void_p, c_wchar_p, c_void_p, POINTER(PROCESS_INFORMATION))
 OpenProcess = declare(kernel32, "OpenProcess", HANDLE, DWORD, BOOL, DWORD)
 QueryFullProcessImageName = declare(kernel32, "QueryFullProcessImageNameW", BOOL, HANDLE, DWORD, LPWSTR, POINTER(DWORD))
@@ -159,7 +162,7 @@ GetUserObjectInformation = declare(user32, "GetUserObjectInformationW", BOOL, HA
 
 FILE_OBJECT, REGISTRY_KEY, WINDOW_OBJECT = 1, 4, 7
 DACL = 0x4
-GRANT, DENY, REVOKE = 1, 3, 4
+GRANT, REVOKE = 1, 4
 READ = 0x1200A9  # read and execute
 WRITE = 0x1201BF  # READ, plus writing and adding files
 DELETE = 0x10000
@@ -223,14 +226,14 @@ class Permissions:
     def mentions(self, sid):
         return any(EqualSid(ctypes.addressof(a) + ACE.SidStart.offset, sid) for a in aces(self.dacl))
 
-    def names(self, sid, mask, flags=0, kind=0):
+    def names(self, sid, mask, flags=0):
         """Whether an entry gives `sid` all of `mask`, with at least these inheritance flags."""
         return any(
-            a.AceType == kind and a.Mask & mask == mask and a.AceFlags & flags == flags and not a.AceFlags & 0x8 and EqualSid(ctypes.addressof(a) + ACE.SidStart.offset, sid)
+            a.AceType == 0 and a.Mask & mask == mask and a.AceFlags & flags == flags and not a.AceFlags & 0x8 and EqualSid(ctypes.addressof(a) + ACE.SidStart.offset, sid)
             for a in aces(self.dacl))
 
     def change(self, *entries):
-        """entries: (sid, mask, inheritance, GRANT | DENY | REVOKE). On a folder, Windows updates everything inside too."""
+        """entries: (sid, mask, inheritance, GRANT | REVOKE). On a folder, Windows updates everything inside too."""
         if not self.dacl and any(e[3] == GRANT for e in entries):
             raise Refused(f"{self.name} has no permissions, so anyone can read it")
         new = merged(self.dacl, entries, self.name)
@@ -330,10 +333,8 @@ def container(name):
     storage = rf"CURRENT_USER\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Storage\{name.lower()}"
     if key_exists(storage):
         close_to(storage, REGISTRY_KEY, sid)
-    # `setx` keeps API keys here.
-    p = Permissions(r"CURRENT_USER\Environment", REGISTRY_KEY)
-    if not p.names(sid, 0x20019, kind=1):
-        p.change((sid, 0xF003F, 0x2, DENY))
+    # `setx` keeps API keys here, and Windows lets every AppContainer read it. Refusing ours alone has no effect.
+    close_to(r"CURRENT_USER\Environment", REGISTRY_KEY, EVERY_APP)
     return sid, folder.value
 
 
@@ -376,6 +377,28 @@ def private_desktop(sid):
     text = ctypes.create_unicode_buffer(256)
     ok(GetUserObjectInformation(station, 2, text, sizeof(text), None), "couldn't name the window station")
     return f"{text.value}\\{name}"
+
+
+def open_tex(env):
+    """TeX Live's programs look up every folder above their own when they start, from C:\\ down, which an AppContainer
+    may not. So they run from a device name of ours that stands for TeX's folder: nothing is above it. They then
+    can't tell where their files are, and are told."""
+    path = env.get("PATH", "").split(";")
+    for i, entry in enumerate(path):
+        root = os.path.dirname(os.path.dirname(entry))
+        web2c = os.path.join(root, "texmf-dist", "web2c")
+        if not os.path.isfile(os.path.join(entry, "kpsewhich.exe")) or not os.path.isfile(os.path.join(web2c, "texmf.cnf")):
+            continue
+        target = "\\??\\" + os.path.realpath(root)
+        name = "JustLearnThings-" + hashlib.sha256(target.lower().encode()).hexdigest()[:16]
+        now = ctypes.create_unicode_buffer(32768)
+        if not QueryDosDevice(name, now, 32768) or now.value != target:
+            ok(DefineDosDevice(0x1 | 0x8, name, target), "couldn't open TeX")  # As given, and tell no other program. Gone at sign-out.
+        path[i] = f"\\\\?\\{name}\\{os.path.relpath(entry, root)}"
+        env["PATH"] = ";".join(path)
+        if "TEXMFROOT" not in env:
+            env["TEXMFROOT"] = root.replace("\\", "/")
+            env["TEXMFCNF"] = f"{root};{web2c}".replace("\\", "/")
 
 
 def start(sid, capabilities, desktop, job, port, args, cwd):
@@ -474,6 +497,7 @@ def main():
     for folder in c["list"]:
         allow_list(folder, tools)
     allow_writes(c["write"], own)
+    open_tex(c["env"])
 
     os.environ.pop("__PYVENV_LAUNCHER__", None)
     # High, so nothing inside can starve the watch below.

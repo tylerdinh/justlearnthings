@@ -58,6 +58,16 @@ def lists(folder):
     return True
 
 
+def reads_key(name):
+    import winreg
+
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CURRENT_USER, name))
+    except OSError:
+        return False
+    return True
+
+
 def connects(address):
     """True if blocked isn't certain. A block answers 10013 at once; with no network at all it's 10051 or 10065."""
     with socket.socket() as s:
@@ -77,6 +87,8 @@ def main():
         refuse("the sandbox didn't hold (writing)")
     if any(lists(p) for p in c["closed"]):
         refuse("the sandbox didn't hold (files)")
+    if reads_key("Environment"):
+        refuse("the sandbox didn't hold (registry)")
     if opens(c["launcher"]) or opens(os.getppid()):
         refuse("the sandbox didn't hold (processes)")
     # An address set aside for documentation, which nothing answers.
