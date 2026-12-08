@@ -50,8 +50,8 @@ export const PINS = {
 		envBytes: forPlatform({ "mac-arm64": 325_000_000, "linux-x64": 35_344_199, "win-x64": 36_658_278 }),
 		engine: {
 			"mac-arm64": null,
-			"linux-x64": { archive: "linux-x64.tar.xz", sha256: "c758c7cec3fc2b50459e78e479fa4358461ab7813b714344c3f2f23fdc6079f2", bytes: 8_186_400 },
-			"win-x64": { archive: "win-x64.tar.xz", sha256: "958c53d7269563ca065d2ddda9e95cb8bd13a5926216a401964fb87c5b1dd66c", bytes: 7_838_984 },
+			"linux-x64": { archive: "linux-x64.tar.xz", sha256: "046ce4e9d1e741afc219945c7f631d75758efb38346e002be88693f5cd9203c9", bytes: 8_189_224 },
+			"win-x64": { archive: "win-x64.tar.xz", sha256: "0ad6d709b5633889b61effa419f2da19180370c92d8898f0c80dcf64ab85a94e", bytes: 7_840_120 },
 		},
 		model: {
 			revision: "2921b8821772b0bd10a04456863d21abf9d2f283",

@@ -330,6 +330,11 @@ int main(int argc, char ** argv) {
     // The decoder and the speaker encoder read their thread counts here.
     const std::string threads = std::to_string(cpu_threads());
     for (const char * name : {"ZAC_THREADS", "SPK_THREADS"}) set_env(name, threads);
+    // Every GPU runs the same plain shaders. ggml's faster ones for newer cards round more than this model stands:
+    // with cooperative matrices (Mesa 26.3's lavapipe) it spoke gibberish. VOICE_ENGINE_FAST=1 tries them.
+    if (!getenv("VOICE_ENGINE_FAST"))
+        for (const char * name : {"COOPMAT", "COOPMAT2", "COOPMAT2_DECODE_VECTOR", "INTEGER_DOT_PRODUCT", "BFLOAT16", "DOT2"})
+            set_env((std::string("GGML_VK_DISABLE_") + name).c_str(), "1");
     int code = 2;
     try {
         // The Vulkan library sits in its own folder and is loaded only to use a GPU, so a driver that crashes can't
