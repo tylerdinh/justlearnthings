@@ -40,7 +40,7 @@ What you are taught accumulates as propositions and reasoning chains: individual
 
 Future teaching sessions can read the graph instead of starting from scratch. Practice sets and videos can draw their material from it. It stores the ideas and their connections, not ratings of your ability.
 
-![Just Learn Things knowledge graph](docs/assets/knowledge-graph.png)
+![The knowledge graph: an idea and the chain of reasoning it follows from](docs/assets/knowledge-graph.png)
 
 ## Videos
 
