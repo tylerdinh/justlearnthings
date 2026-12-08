@@ -315,7 +315,12 @@ if (ready.tex) {
 		moveIntoPlace(home, moved);
 		process.env.LH_RUNTIME_DIR = path.join(moved, "runtime");
 		process.env.LH_DATA_DIR = path.join(moved, "data");
-		return typeset(path.join(moved, "data", "practice", "another set"));
+		const link = path.dirname(runtimePaths().texRoot);
+		try {
+			return await typeset(path.join(moved, "data", "practice", "another set"));
+		} finally {
+			if (link !== runtimePaths().root) fs.unlinkSync(link); // in ProgramData, on Windows
+		}
 	});
 }
 

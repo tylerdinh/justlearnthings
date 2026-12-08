@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { exe, featureSupported, killTree, OWN_GROUP, plainPath, removeTree } from "./runtime/platform.ts";
+import { exe, featureSupported, killTree, OWN_GROUP, plainFolder, removeTree } from "./runtime/platform.ts";
 import { toolEnv, toolPaths } from "./own-tools.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { withoutSecrets } from "./video-sandbox.ts";
@@ -53,7 +53,7 @@ export async function compileTex(dir: string, base = "set"): Promise<CompileResu
 	removeTree(pdf); // so an old PDF is never mistaken for this run's
 	await new Promise<void>((resolve) => {
 		const child = spawn(/* turbopackIgnore: true */ latexmk, ["-pdf", "-interaction=nonstopmode", "-halt-on-error", `${base}.tex`], {
-			cwd: plainPath(dir),
+			cwd: plainFolder(dir),
 			env: supported ? toolEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv) : { ...process.env, PATH: `${texbin}${path.delimiter}${process.env.PATH ?? ""}` },
 			stdio: "ignore",
 			...OWN_GROUP,

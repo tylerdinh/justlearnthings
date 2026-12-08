@@ -121,7 +121,7 @@ Chats, graph records, settings, and credentials live on your machine. Packaged d
 | Windows | `%APPDATA%\Just Learn Things\data` | `%LOCALAPPDATA%\JustLearnThings\runtime` |
 | Linux | `$XDG_CONFIG_HOME/Just Learn Things/data`, or `~/.config/Just Learn Things/data` | `runtime`, beside `data` |
 
-The tools can take several gigabytes. You can delete their folder while the app is closed; it downloads what it needs again.
+The tools can take several gigabytes. You can delete their folder while the app is closed; it downloads what it needs again. If your Windows account name has letters like ë or 学, there is also a link to that folder in `%ProgramData%`, named `JustLearnThings-` and some letters, because LaTeX can't read such names.
 
 API-key files sit beside `data`, not inside it. They are plaintext that only your account can read (file permissions on macOS and Linux, your private `%APPDATA%` folder on Windows), not an encrypted vault. Keep complete profiles private; do not share credential files or raw debug captures in bug reports.
 

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ROOT } from "../../../config.ts";
 import { FEATURE_PLATFORMS, type Feature } from "../../core/runtime-status.ts";
-import { exe, featureSupported, forPlatform, plainPath, takePath, venvPython } from "./platform.ts";
+import { exe, featureSupported, forPlatform, plainRoot, takePath, venvPython } from "./platform.ts";
 
 export function runtimeSupported(): boolean {
 	return (Object.keys(FEATURE_PLATFORMS) as Feature[]).some((f) => featureSupported(f));
@@ -23,7 +23,8 @@ export function mainCheckoutRoot(repoRoot: string): string {
 }
 
 export function runtimeRoot(): string {
-	return plainPath(process.env.LH_RUNTIME_DIR || path.join(/* turbopackIgnore: true */ mainCheckoutRoot(ROOT), "runtime"));
+	if (process.env.LH_RUNTIME_DIR) return process.env.LH_RUNTIME_DIR;
+	return path.join(/* turbopackIgnore: true */ mainCheckoutRoot(ROOT), "runtime");
 }
 
 export type RuntimePaths = {
@@ -53,7 +54,7 @@ export type RuntimePaths = {
 
 export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	const bin = path.join(root, "bin");
-	const texRoot = path.join(root, "tex");
+	const texRoot = path.join(plainRoot(root), "tex");
 	const videoEnv = path.join(root, "envs", "video");
 	const whisperEnv = path.join(root, "envs", "whisper");
 	const zonosEnv = path.join(root, "envs", "zonos");

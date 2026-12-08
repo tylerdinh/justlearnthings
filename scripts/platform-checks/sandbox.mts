@@ -41,6 +41,9 @@ const { killTree, OWN_GROUP, venvPython } = await import("../../src/server/runti
 const { runtimePaths } = await import("../../src/server/runtime/paths.ts");
 const { checkSandbox, runSandboxed, toolsRoot } = await import("../../src/server/video-sandbox.ts");
 
+// The link LaTeX needs on Windows, in ProgramData.
+const dropPlainRoot = () => { const link = path.dirname(runtimePaths().texRoot); if (link !== runtimePaths().root) fs.unlinkSync(link); };
+
 const failures: string[] = [];
 const gaps: string[] = [];
 const skipped: string[] = [];
@@ -427,7 +430,7 @@ try {
 		if (good) pass(`can ${w.name}`);
 		else failed(w.name, `${r.code}\n${r.stdout.slice(-600)}\n${r.stderr.slice(-1500)}`);
 	}
-	if (await outside(["-c", long]).then((r) => r.code !== 0) && !WINDOWS) failed("the long program runs outside");
+	if (!WINDOWS && (await outside(["-c", long])).code !== 0) failed("the long program runs outside");
 	await manim();
 	console.log("\nBreaking out");
 	const only = new RegExp(process.env.JLT_CHECK_ONLY ?? "");
@@ -449,6 +452,7 @@ try {
 	for (const c of [tcp, tcp6, local, abstract]) c.close();
 	udp.close();
 	if (WINDOWS) { reg("delete", HKCU, "/f"); reg("delete", "HKCU\\Environment", "/v", "JLT_CHECK", "/f"); }
+	dropPlainRoot();
 	for (const d of [homeDir, top]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 console.log(`\n${passed} passed, ${failures.length} failed, ${gaps.length} known gaps on the Mac, ${skipped.length} skipped`);

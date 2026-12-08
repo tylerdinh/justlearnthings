@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { InstallCtx, Piece } from "../manifest.ts";
-import { exe, isUnder } from "../platform.ts";
+import { exe, isUnder, plainRoot } from "../platform.ts";
 import { type Download, moveIntoPlace, output, SetupError, shortDigest, unpack } from "./common.ts";
 
 // TinyTeX is extracted by hand because its install scripts would write to the home folder and PATH.
@@ -95,7 +95,8 @@ export function texPiece(pin: TexPin, packages: string[]): Piece {
 		version: `${pin.version}+${shortDigest([...packages, ...(pin.perl ? [pin.perl.version] : [])].join(" "))}`,
 		bytes: pin.bytes + (pin.perl?.bytes ?? 0) + pin.packageBytes,
 		needs: [],
-		async install(ctx) {
+		async install(given) {
+			const ctx = { ...given, stage: path.join(plainRoot(given.paths.root), path.relative(given.paths.root, given.stage)) };
 			// TinyTeX brings tlmgr a downloader on Windows only.
 			if (process.platform === "linux" && !onPath("curl") && !onPath("wget")) throw new SetupError("LaTeX setup needs curl or wget. Install one, then retry.");
 			await unpack(ctx, await ctx.download(pin.url, pin.sha256, pin.bytes));
