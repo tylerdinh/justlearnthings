@@ -19,6 +19,7 @@ import { useTopicSuggestions, type TopicSuggestion } from "./topic-suggestions";
 import { FileDrop, FileRow } from "./file-drop";
 import { takePracticeSeed } from "./practice-seed";
 import { createPractice, uploadPracticeFile } from "./practice-api";
+import { Tour } from "@/components/tour";
 
 function missingNote(config: Pick<PracticeConfig, "types" | "topics" | "scope">): string | null {
 	if (config.topics.length === 0 && config.scope.length === 0) return "Add a topic or notes";
@@ -196,6 +197,7 @@ export function PracticeCreate() {
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />
+			<Tour id="practice" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
 		</div>
 	);

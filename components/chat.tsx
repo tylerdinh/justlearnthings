@@ -113,6 +113,7 @@ import {
 import { pendingQuestionOf, malformedQuestionsOf, endsInFailedTurn } from "@/src/core/questions";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { toggleAllDisclosures } from "@/components/disclosure-store";
+import { Tour } from "@/components/tour";
 
 // The dock is deliberately narrower than the prose column.
 const COLUMN = "lh-transcript-column mx-auto w-full px-6";
@@ -1787,6 +1788,7 @@ export function Chat({
 				)}
 				{planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
+				<Tour id="lesson" ready={kind !== "practice" && messages.length > 1 && !busy} />
 				{citationEdit && (
 					<CitationCommentPopover
 						key={`${citationEdit.start}:${citationEdit.link}`}

@@ -18,6 +18,7 @@ import type { RuntimeStatus } from "@/src/core";
 import { VideoSetupNote, useRuntimeStatus, videosBlocked } from "@/components/runtime-status";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { createVideo, uploadVideoFile, useVoices } from "./video-api";
+import { Tour } from "@/components/tour";
 
 const KINDS: readonly { value: VideoKind; label: string }[] = [{ value: "full", label: "Full video" }, { value: "short", label: "Short" }];
 const FILE_META: Record<VideoFile["kind"], string> = { pdf: "pdf", pptx: "slides", text: "notes" };
@@ -113,7 +114,7 @@ export function VideoCreate() {
 				<div><Segmented label="Full video or short" options={KINDS} value={s.kind} onChange={(k) => set("kind", k)} /></div>
 
 				<Field label="What it's about">
-					<ChipField<VideoSource, VideoFile> label="What it's about" placeholder="Add a lesson or claims, or type a concept"
+					<ChipField<VideoSource, VideoFile> label="What it's about" testid="video-about" placeholder="Add a lesson or claims, or type a concept"
 						chips={aboutChips(s)} onRemove={remove} suggestions={suggestions} onPick={addSource}
 						typed={{ meta: "Concept", add: (text) => set("concept", text) }} commaCommits={false}
 						files={{ accept: NOTES_ACCEPT, upload: uploadVideoFile, onAdded: (file) => addSource({ kind: "file", label: file.name, file }) }} />
@@ -125,7 +126,7 @@ export function VideoCreate() {
 					</Field>
 				)}
 
-				<OptionsRow label="Options" summary={`${voiceName} · ${s.review ? "review the script first" : "no script review"}`}>
+				<OptionsRow label="Options" testid="video-options" summary={`${voiceName} · ${s.review ? "review the script first" : "no script review"}`}>
 					<Field label="Voice">
 						<VoicePicker value={voice} onChange={(v) => set("voice", v)} voices={voices} runtime={runtime} />
 					</Field>
@@ -142,6 +143,7 @@ export function VideoCreate() {
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />
+			<Tour id="videos" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
 		</div>
 	);

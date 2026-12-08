@@ -13,6 +13,7 @@ import { DetailLabel, ListDetail, ListItem, ListSection } from "@/components/flo
 import { button } from "@/components/flow/styles";
 import { currentSentence } from "./video-view-model";
 import { fileUrl, videoActions, type VideoResponse } from "./video-api";
+import { Tour } from "@/components/tour";
 
 const more = button.list;
 const base = (p?: string) => p?.split("/").at(-1) ?? "";
@@ -92,6 +93,7 @@ export function WatchView({ data }: { data: VideoResponse }) {
 					))}
 				</div>
 			</>}
+			<Tour id="watch" />
 		</ListDetail>
 	);
 }
