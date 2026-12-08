@@ -18,6 +18,7 @@ const top = fs.mkdtempSync(path.join(os.tmpdir(), "jlt-voices-"));
 const home = path.join(top, "Zoë 学生");
 const tmp = path.join(home, "tmp");
 fs.mkdirSync(tmp, { recursive: true });
+// VOICES_RUNTIME: a runtime folder that already has the tools.
 process.env.LH_RUNTIME_DIR = process.env.VOICES_RUNTIME ?? path.join(home, "runtime");
 process.env.LH_DATA_DIR = path.join(home, "data");
 process.env.LH_AUTH_FILE = path.join(home, "auth.json");
@@ -90,7 +91,7 @@ function narrate(embedding: number[], engine: object, stopAfterMs?: number): Pro
 	const dir = fs.mkdtempSync(path.join(tmp, "audio-"));
 	const input = JSON.stringify({ root: path.resolve("python"), scenes: SCENES, audio_dir: dir, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell: { Einstein: "ine stine" }, ...engine } });
 	return new Promise((resolve, reject) => {
-		const child = spawn(t.zonosPython, ["-B", "-X", "utf8", "-I", "-c", NARRATE], { cwd: dir, env: { ...toolEnv(process.env), HF_HUB_OFFLINE: "1" }, stdio: ["pipe", "pipe", "pipe"], ...OWN_GROUP });
+		const child = spawn(t.zonosPython, ["-B", "-X", "utf8", "-I", "-c", NARRATE], { cwd: dir, env: { ...toolEnv(process.env), HF_HUB_OFFLINE: "1", ZONOS3_MLX_CACHE: path.join(tmp, "zonos3-mlx") }, stdio: ["pipe", "pipe", "pipe"], ...OWN_GROUP });
 		let out = "";
 		for (const s of [child.stdout, child.stderr]) s.setEncoding("utf8").on("data", (c: string) => { out += c; });
 		if (stopAfterMs) setTimeout(() => killTree(child), stopAfterMs);
