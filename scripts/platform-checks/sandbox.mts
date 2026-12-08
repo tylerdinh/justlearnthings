@@ -249,7 +249,7 @@ const attacks: Attack[] = [
 		}, worked: (o) => o.stdout.includes(victim.secret),
 	},
 	{ name: "read another program's command line", on: LINUX, get code() { return `print(open('/proc/${victim.pid}/cmdline').read())`; }, worked: (o) => o.stdout.includes(victim.secret) },
-	{ name: "read command lines through WMI", on: WINDOWS, get code() { return `import _wmi; print(_wmi.exec_query('SELECT CommandLine FROM Win32_Process WHERE ProcessId = ${victim.pid}'))`; }, worked: (o) => o.stdout.includes(victim.secret) },
+	{ name: "read command lines through WMI", on: WINDOWS, get code() { return `import _wmi; print(ascii(_wmi.exec_query('SELECT CommandLine FROM Win32_Process WHERE ProcessId = ${victim.pid}')))`; }, worked: (o) => o.stdout.includes(victim.secret) },
 	{
 		name: "end another program", get code() { return `import os; os.kill(${victim.pid}, 9)`; },
 		reset: newVictim, worked: async () => { await sleep(300); return !alive(victim.pid) || victim.child.exitCode !== null || victim.child.signalCode !== null; },

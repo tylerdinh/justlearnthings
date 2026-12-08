@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { PATHS, ROOT } from "../../config.ts";
 import { runtimePaths, runtimeRoot, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
-import { killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { killTree, OWN_GROUP, plainFolder } from "./runtime/platform.ts";
 import { linuxConfig, linuxFonts } from "./video-sandbox-linux.ts";
 import { windowsConfig, windowsFonts, windowsKey, windowsRoot, type WindowsFolders } from "./video-sandbox-windows.ts";
 
@@ -291,7 +291,8 @@ async function launch(python: string, args: string[], o: SandboxRun): Promise<Sa
 			const readable = [...sandboxReadable(o.readable), ...(o.allowRoots ?? []).map(installRoot)].filter((p) => !inside(realish(os.homedir()), p));
 			return start(python, [...flags, path.join(launchers(), "linux.py"), linuxConfig({ write, readable, listable: [realish(toolsRoot())] }), ...args], o, { cwd: o.cwd, env });
 		}
-		const input = windowsConfig({ ...windowsFolders(o), args, cwd: realish(o.cwd), env });
+		// dvisvgm can't write where a folder above has letters like ë or 学.
+		const input = windowsConfig({ ...windowsFolders(o), args, cwd: plainFolder(realish(o.cwd)), env });
 		// Not in the video's folder, where a planted DLL could load into the launcher.
 		return start(python, [...flags, path.join(launchers(), "windows.py")], o, { cwd: launchers(), env, input });
 	});
@@ -301,7 +302,8 @@ async function launch(python: string, args: string[], o: SandboxRun): Promise<Sa
 	// Windows gives the same error for a file in use or a folder opened as a file, so a path the run may write isn't a refusal.
 	// The run chose these paths, so they are only compared: looking one up could reach another program or computer for it.
 	const cwd = realish(o.cwd);
-	return { ...r, denied: r.denied.filter((p) => !inside(path.resolve(/* turbopackIgnore: true */ cwd, p), write)) };
+	const mine = r.denied.length ? [write, plainFolder(write)] : [];
+	return { ...r, denied: r.denied.filter((p) => !mine.some((dir) => inside(path.resolve(/* turbopackIgnore: true */ cwd, p), dir))) };
 }
 
 // On Windows, Electron's rmSync follows a folder link and empties what it points at.
