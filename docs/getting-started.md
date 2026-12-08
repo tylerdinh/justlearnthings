@@ -64,14 +64,14 @@ Don't start it with `--no-sandbox`: that removes the protection instead of allow
 
 ## Connect models
 
-Open **Settings → Providers and keys** and configure a connection:
+If [Claude Code](claude-code.md) is installed and signed in, there is nothing to set up: the app starts on it. For anything else, open **Settings → Providers and keys** and configure a connection:
 
 - **Provider API keys:** use your own account and pay that provider's rates.
 - **Subscription connections:** ChatGPT, GitHub Copilot, and Grok use their respective sign-in flows and account limits. They do not silently fall back to API-key billing.
 - **[Claude Code](claude-code.md):** use a separately installed and authenticated CLI. Its own configuration controls routing and billing; this is not a subscription-only guarantee.
 - **[Custom endpoint](custom-providers.md):** connect one OpenAI-compatible server, including a local model server. Just Learn Things does not install or download models.
 
-Choose **Strong**, **Cheap**, and **Vision** models in Settings. There are no factory model selections. New sessions start with Strong; background roles use their assigned slots or role overrides. A model selected inside an existing session belongs to that session and does not change background-role choices.
+Choose **Strong**, **Cheap**, and **Vision** models in Settings. Apart from Claude Code's, there are no factory model selections. New sessions start with Strong; background roles use their assigned slots or role overrides. A model selected inside an existing session belongs to that session and does not change background-role choices.
 
 Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key.
 
