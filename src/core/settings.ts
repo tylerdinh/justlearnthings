@@ -243,7 +243,7 @@ export type ToolView = {
 export type ToolsSettings = Partial<Record<ToolItem, string>>;
 
 export const isToolItem = (value: unknown): value is ToolItem => typeof value === "string" && (TOOL_ITEMS as readonly string[]).includes(value);
-export const isAbsoluteToolPath = (value: unknown): value is string => typeof value === "string" && value.startsWith("/") && !value.includes("\0");
+export const isAbsoluteToolPath = (value: unknown): value is string => typeof value === "string" && /^(\/|[A-Za-z]:[\\/])/.test(value) && !value.includes("\0");
 
 function sanitizeTools(raw: Record<string, unknown>): ToolsSettings {
 	const out: ToolsSettings = {};
