@@ -102,8 +102,8 @@ jobs:
         run: |
           mkdir -p ~/Applications
           cp dist/*.AppImage ~/Applications/
-          # It shows a message until someone closes it, so the time limit ends it.
-          xvfb-run -a timeout 20 ~/Applications/Just.Learn.Things-*.AppImage 2> blocked.log || true
+          # It shows a message until someone closes it, so the time limit ends it. xvfb-run moves stderr to stdout.
+          xvfb-run -a timeout 20 ~/Applications/Just.Learn.Things-*.AppImage > blocked.log 2>&1 || true
           cat blocked.log
           grep "this system blocks the sandbox" blocked.log
       - name: Start the AppImage, allowed the way docs/getting-started.md says
