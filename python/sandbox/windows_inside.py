@@ -94,8 +94,11 @@ def main():
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(args[2])
         args = [args[0], "-c", f"exec(compile(open({path!r}, encoding='utf-8').read(), '<string>', 'exec'))", *args[3:]]
+    # An input with nothing in it. NUL, the usual one, is closed to an AppContainer.
+    stdin, end = os.pipe()
+    os.close(end)
     try:
-        child = subprocess.Popen(args, cwd=c["cwd"], env=env, stdin=subprocess.DEVNULL, stdout=1, stderr=2)
+        child = subprocess.Popen(args, cwd=c["cwd"], env=env, stdin=stdin, stdout=1, stderr=2)
     except OSError as e:
         refuse(f"couldn't start {args[0]}: {e}")
     os._exit(ctypes.c_int(child.wait()).value)

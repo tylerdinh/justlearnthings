@@ -124,6 +124,7 @@ UpdateProcThreadAttribute = declare(kernel32, "UpdateProcThreadAttribute", BOOL,
 CreateProcess = declare(kernel32, "CreateProcessW", BOOL, c_wchar_p, LPWSTR, c_void_p, c_void_p, BOOL, DWORD, c_void_p, c_wchar_p, c_void_p, POINTER(PROCESS_INFORMATION))
 OpenProcess = declare(kernel32, "OpenProcess", HANDLE, DWORD, BOOL, DWORD)
 QueryFullProcessImageName = declare(kernel32, "QueryFullProcessImageNameW", BOOL, HANDLE, DWORD, LPWSTR, POINTER(DWORD))
+GetLongPathName = declare(kernel32, "GetLongPathNameW", DWORD, c_wchar_p, LPWSTR, DWORD)
 GetExitCodeProcess = declare(kernel32, "GetExitCodeProcess", BOOL, HANDLE, POINTER(DWORD))
 WaitForSingleObject = declare(kernel32, "WaitForSingleObject", DWORD, HANDLE, DWORD)
 SetHandleInformation = declare(kernel32, "SetHandleInformation", BOOL, HANDLE, DWORD, DWORD)
@@ -416,15 +417,15 @@ def start(sid, capabilities, desktop, job, port, args, cwd):
 
 
 def image(pid):
-    """The program a process runs; None if it has already ended."""
+    """The program a process runs, without 8.3 names; None if it has already ended."""
     h = OpenProcess(0x1000, False, pid)
     if not h:
         return None if ctypes.get_last_error() == 87 else "a hidden program"
     try:
-        code, text = DWORD(), ctypes.create_unicode_buffer(32768)
+        code, text, long = DWORD(), ctypes.create_unicode_buffer(32768), ctypes.create_unicode_buffer(32768)
         for _ in range(50):  # A process can be announced a moment before it has a name.
             if QueryFullProcessImageName(h, 0, text, byref(DWORD(32768))):
-                return text.value
+                return long.value if 0 < GetLongPathName(text.value, long, 32768) < 32768 else text.value
             if GetExitCodeProcess(h, byref(code)) and code.value != 259:
                 return None
             time.sleep(0.005)

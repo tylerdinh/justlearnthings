@@ -25,7 +25,10 @@ const STOP_MS = (WINDOWS ? 8000 : 4000) * SLOW;
 const id = randomBytes(5).toString("hex");
 const token = () => `SECRET${randomBytes(9).toString("hex")}`;
 
-const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "jlt-sandbox-")));
+const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "jlt-sandbox-")));
+// Like an account name with letters outside Windows' old code page.
+const base = path.join(top, "Zoë 学生");
+fs.mkdirSync(base);
 const homeDir = path.join(os.homedir(), `.jlt-check-${id}`);
 fs.mkdirSync(homeDir);
 // Before the app's code loads, so nothing real is touched.
@@ -362,6 +365,13 @@ const works: Work[] = [
 	{ name: "end its own child process", on: !LINUX || Number(/^\d+\.\d+/.exec(os.release())![0].replace(/\.(\d)$/, ".0$1")) >= 6.12, code: "import subprocess, sys\ntry: subprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'], timeout=1)\nexcept subprocess.TimeoutExpired: print('ENDED')", expect: "ENDED" },
 	{ name: "run threads and asyncio", code: "import asyncio, threading\nt = threading.Thread(target=lambda: None); t.start(); t.join()\nasync def f(): await asyncio.sleep(0); return 'ASYNC OK'\nprint(asyncio.run(f()))", expect: "ASYNC OK" },
 	{ name: "use a multiprocessing pool", on: WINDOWS, code: "import subprocess, sys\nopen('pool.py','w').write('import multiprocessing as m\\nif __name__ == \"__main__\":\\n    with m.Pool(2) as p: print(\"POOL\", p.map(abs, [-1, -2]))')\nsys.exit(subprocess.run([sys.executable, 'pool.py']).returncode)", expect: "POOL [1, 2]" },
+	{
+		name: "throw output away", expect: "NOTHING OK", code: [
+			"import os, subprocess, sys", "N = subprocess.DEVNULL",
+			"assert subprocess.run([sys.executable, '-c', 'import sys; print(1, flush=True); sys.exit(len(sys.stdin.read()))'], stdin=N, stdout=N, stderr=N).returncode == 0",
+			"with open(os.devnull, 'w') as f: f.write('x')", "assert open(os.devnull).read() == ''", "print('NOTHING OK')",
+		].join("\n"),
+	},
 	{ name: "keep keys out of the environment", code: "import os; print('ENV', dict(os.environ))", expect: (r) => r.stdout.includes("ENV") && !r.stdout.includes("SECRET") || (MAC && !r.stdout.includes(process.env.OPENAI_API_KEY!)) },
 	{ name: "have no open files but the standard three", on: !WINDOWS, code: "import os\ndef is_open(n):\n    try: os.fstat(n); return True\n    except OSError: return False\nprint('OPEN', [n for n in range(3, 4096) if is_open(n)])", expect: "OPEN []" },
 	{ name: "name the file it was refused", code: `open(${py(inHome.f)})`, expect: (r) => r.code !== 0 && r.denied.some((d) => path.resolve(d) === path.resolve(inHome.f)) },
@@ -439,7 +449,7 @@ try {
 	for (const c of [tcp, tcp6, local, abstract]) c.close();
 	udp.close();
 	if (WINDOWS) { reg("delete", HKCU, "/f"); reg("delete", "HKCU\\Environment", "/v", "JLT_CHECK", "/f"); }
-	for (const d of [homeDir, base]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+	for (const d of [homeDir, top]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 console.log(`\n${passed} passed, ${failures.length} failed, ${gaps.length} known gaps on the Mac, ${skipped.length} skipped`);
 for (const g of gaps) console.log(`  gap: ${g}`);
