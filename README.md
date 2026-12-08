@@ -57,12 +57,12 @@ The builds aren't signed, which is why Mac and Windows ask. [Getting started](do
 | | Mac (Apple silicon) | Windows (x64) | Linux (x64) |
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
-| Practice sets (PDF, made with LaTeX) | Yes | TO FILL IN | TO FILL IN |
-| Videos | Yes | TO FILL IN | TO FILL IN |
-| Dictation | Yes | TO FILL IN | TO FILL IN |
-| Cloned voices | Yes | TO FILL IN | TO FILL IN |
+| Practice sets (PDF, made with LaTeX) | Yes | Not yet | Yes |
+| Videos | Yes | Not yet | Not yet |
+| Dictation | Yes | Not yet | Not yet |
+| Cloned voices | Yes | Not yet | Not yet |
 
-Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional dictation and web search use separate service keys. Web research can use a Tavily, Brave, Exa, Firecrawl, or Ollama key in **Settings → Providers and keys → Search**. Ollama search uses its hosted service, not a local model server.
+Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Dictation runs on your computer. Optional web search uses a separate service key: a Tavily, Brave, Exa, Firecrawl, or Ollama key in **Settings → Providers and keys → Search**. Ollama search uses its hosted service, not a local model server.
 
 See [Getting started](docs/getting-started.md) for model setup, dictation, files, and notes imports, and [context, caching, and costs](docs/compaction-accounting.md) for advanced cache preferences.
 
@@ -70,7 +70,7 @@ See [Getting started](docs/getting-started.md) for model setup, dictation, files
 
 - **Your keys and models.** No Just Learn Things subscription or markup. Billing depends on your provider, CLI configuration, subscription, or local setup. The live cost meter estimates known API costs, not subscription, CLI, or custom-endpoint charges.
 - **Local storage.** Your chats, graph, settings, and API keys live on your machine. Learning records are plain files you can inspect.
-- **External services.** Models run through your configured providers. Model requests send the context needed for the task; web research and dictation also contact external services. Local storage does not mean offline processing.
+- **External services.** Models run through your configured providers. Model requests send the context needed for the task; web research also contacts external services. Dictation stays on your computer. Local storage does not mean offline processing.
 - **Inspectable behavior.** System prompts are visible and editable. The app is open source under the AGPL-3.0 license.
 
 ## Development and support

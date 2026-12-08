@@ -11,10 +11,10 @@ The app downloads the tools it needs (LaTeX first, video and dictation tools whe
 | | Mac (Apple silicon) | Windows (x64) | Linux (x64) |
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
-| Practice sets (PDF, made with LaTeX) | Yes | TO FILL IN | TO FILL IN |
-| Videos | Yes | TO FILL IN | TO FILL IN |
-| Dictation | Yes | TO FILL IN | TO FILL IN |
-| Cloned voices | Yes | TO FILL IN | TO FILL IN |
+| Practice sets (PDF, made with LaTeX) | Yes | Not yet | Yes |
+| Videos | Yes | Not yet | Not yet |
+| Dictation | Yes | Not yet | Not yet |
+| Cloned voices | Yes | Not yet | Not yet |
 
 ### Mac
 
@@ -71,7 +71,7 @@ Open **Settings → Providers and keys** and configure a connection:
 
 Choose **Strong**, **Cheap**, and **Vision** models in Settings. There are no factory model selections. New sessions start with Strong; background roles use their assigned slots or role overrides. A model selected inside an existing session belongs to that session and does not change background-role choices.
 
-Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key. Dictation has its own service key below.
+Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key.
 
 ## Start a session
 
@@ -125,7 +125,7 @@ The tools can take several gigabytes. You can delete their folder while the app 
 
 API-key files sit beside `data`, not inside it. They are plaintext that only your account can read (file permissions on macOS and Linux, your private `%APPDATA%` folder on Windows), not an encrypted vault. Keep complete profiles private; do not share credential files or raw debug captures in bug reports.
 
-**Local storage does not mean local-only processing.** Configured models, subscription/CLI services, web research, and dictation can receive content. A local custom model is a separate setup choice, not an offline guarantee for other enabled services.
+**Local storage does not mean local-only processing.** Configured models, subscription/CLI services, and web research can receive content. A local custom model is a separate setup choice, not an offline guarantee for other enabled services.
 
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
