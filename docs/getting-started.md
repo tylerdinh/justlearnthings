@@ -12,9 +12,9 @@ The app downloads the tools it needs (LaTeX first, video and dictation tools whe
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
 | Practice sets (PDF, made with LaTeX) | Yes | Not yet | Yes |
-| Videos | Yes | Not yet | Not yet |
-| Dictation | Yes | Not yet | Not yet |
-| Cloned voices | Yes | Not yet | Not yet |
+| Videos | Yes | Not yet | Yes |
+| Dictation | Yes | Yes | Yes |
+| Cloned voices | Yes | Not yet | Yes |
 
 ### Mac
 
@@ -28,7 +28,7 @@ To remove it, use **Settings → Apps → Installed apps**. Your [data](#data-pr
 
 ### Linux
 
-You need a 64-bit (x86_64) desktop system.
+You need a 64-bit (x86_64) desktop system. Videos also need Linux 6.2 or later, which Ubuntu 24.04 has (`uname -r` shows yours): the app runs the code that draws them in a sandbox older kernels can't make.
 
 **Ubuntu, Debian and distributions based on them:** open the `.deb`, or install it from its folder:
 
