@@ -71,7 +71,7 @@ The AppImage uses electron-builder's newer runtime (`toolsets.appimage`), which 
 
 | Workflow | Runs | Does |
 | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | Pull requests, pushes to `main` | Typecheck and lint; the Mac server build and its smoke tests (no packaging: `macos-15` can't compile the icon); `package.yml` |
+| [`ci.yml`](../.github/workflows/ci.yml) | Pull requests, pushes to `main` | Typecheck and lint; the server build and its smoke tests on all three systems, which `main` requires by job name; `package.yml` (no Mac package: `macos-15` can't compile the icon) |
 | [`package.yml`](../.github/workflows/package.yml) | From CI and releases | Packages Windows and Linux, installs the result, starts it, runs a demo in it, and removes it. On Linux it also checks the AppImage, both blocked and allowed. Keeps a screenshot of each window |
 | [`platform-checks.yml`](../.github/workflows/platform-checks.yml) | By hand, and on pull requests that touch the tools | Installs and runs the real tools (LaTeX, video, sandbox, speech, cloned voices) on all three systems, one job each |
 

@@ -31,12 +31,25 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
 
-  # Windows and Linux run the same steps in package.yml, then package, install and start the app.
+  # main's branch protection requires these three by name, so a renamed or removed one blocks every merge.
   standalone:
-    name: Standalone (mac-arm64)
-    # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
-    runs-on: macos-15
+    name: Standalone (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
+          - os: macos-15
+            platform: mac-arm64
+          - os: windows-2025
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -51,6 +64,7 @@ jobs:
       - run: node scripts/smoke-server.mjs --electron
       - run: node scripts/smoke-quit.mjs
 
+  # Windows and Linux: packages, installs and starts the app.
   package:
     name: Package
     uses: ./.github/workflows/package.yml
