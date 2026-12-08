@@ -16,6 +16,8 @@ import { ownPieces, refreshOwnChecks } from "../own-tools.ts";
 
 
 
+const ENGINE = PIECES.some((p) => p.id === "voice-engine");
+
 // Videos also need TeX, which practice brings.
 const FEATURES: Record<Feature, PieceId[]> = {
 	practice: ["tex"],
@@ -23,14 +25,15 @@ const FEATURES: Record<Feature, PieceId[]> = {
 	dictation: ["uv", "python", "whisper-env", "whisper-model"],
 	// ffmpeg converts the uploaded clip; the Whisper model (dictation's) times the words, and
 	// downloads with the Dictation Python, so a Mac without dictation gets that too.
-	voice: ["uv", "python", "ffmpeg", "whisper-env", "zonos-env", "zonos-model", "whisper-model"],
+	// Windows and Linux narrate in the Dictation Python, with zonos-env added, through the voice engine.
+	voice: ["uv", "python", "ffmpeg", "whisper-env", "zonos-env", "zonos-model", "whisper-model", ...(ENGINE ? ["voice-engine" as const] : [])],
 };
 // Excludes shared pieces (uv, Python, ffmpeg, the Whisper model), which other features install too.
 const IMPLIED_BY: Record<Feature, PieceId[]> = {
 	practice: [],
 	videos: ["video-env", "kokoro"],
 	dictation: ["whisper-env"],
-	voice: ["zonos-env", "zonos-model"],
+	voice: ["zonos-env", "zonos-model", "voice-engine"],
 };
 const REQUESTABLE = ["videos", "dictation", "voice"] as const;
 export type RequestableFeature = (typeof REQUESTABLE)[number];

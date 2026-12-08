@@ -7,7 +7,7 @@ import { TOOL_ITEMS, type ToolItem, type ToolsSettings } from "../core/settings.
 import { readSettings, writeSettings } from "../store/settings.ts";
 import type { PieceId } from "./runtime/manifest.ts";
 import { runtimeEnv, runtimePaths, runtimeSupported, type RuntimePaths } from "./runtime/paths.ts";
-import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
+import { exe, forPlatform, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { PINS } from "./runtime/pins.ts";
 import { hfSnapshot, installerEnv } from "./runtime/pieces/common.ts";
 import type { Feature } from "./runtime/setup.ts";
@@ -66,8 +66,9 @@ export const noLongerWorks = (item: ToolItem, problem: string) => `Your ${TOOL_L
 // en_core_web_sm: misaki pip-installs it on first use when missing, which must never happen to the user's env.
 const VIDEO_MODULES = ["manim", "kokoro", "pydub", "soundfile", "fitz", "pptx", "en_core_web_sm"];
 const DICTATION_MODULES = ["mlx_whisper"];
-// mlx-whisper times the words the voice speaks.
-const CLONE_MODULES = ["zonos3_mlx", "mlx_whisper"];
+// Whisper times the words the voice speaks. Off the Mac the voice is the app's own engine.
+const CLONE_ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
+const CLONE_MODULES = CLONE_ON_MAC ? ["zonos3_mlx", "mlx_whisper"] : ["faster_whisper", "scipy"];
 const TEX_PROGRAMS = ["latex", "dvisvgm", "kpsewhich", "latexmk"];
 const SANDBOXED_TEX = ["latex", "dvisvgm", "kpsewhich"];
 const MAX_OUTPUT = 16 * 1024 * 1024;
@@ -417,7 +418,8 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 		voiceModel: saved.voiceModel ?? hfSnapshot(p, PINS.kokoro),
 		dictationPython: saved.dictationPython ?? p.whisperPython,
 		dictationModel: saved.dictationModel ?? hfSnapshot(p, PINS.whisper.model),
-		zonosPython: saved.clonePython ?? p.zonosPython,
+		// Windows and Linux narrate in the dictation env (pieces/zonos.ts).
+		zonosPython: saved.clonePython ?? (CLONE_ON_MAC ? p.zonosPython : (saved.dictationPython ?? p.whisperPython)),
 		zonosModel: saved.cloneModel ?? p.zonosModel,
 		own: Object.fromEntries(TOOL_ITEMS.map((i) => [i, saved[i] !== undefined])) as Record<ToolItem, boolean>,
 	};

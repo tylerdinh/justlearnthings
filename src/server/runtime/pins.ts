@@ -1,3 +1,5 @@
+import { forPlatform } from "./platform.ts";
+
 // Its own module so own-tools.ts can name pinned model folders without loading the pieces.
 
 // Re-pin by changing a version together with its URL, SHA-256 and size.
@@ -41,9 +43,16 @@ export const PINS = {
 	// Voice cloning: the env from python/zonos-requirements.lock (ZONOS3-Mini's packages at commit
 	// a50e14117d99181ba7f28047b451ba03ba1a09a9, built into python/wheels) and the three GGUFs
 	// embedding mode needs, from Zyphra/ZONOS3-Mini at a pinned commit (SHA-256: the files' LFS ids).
+	// Windows and Linux use the same GGUFs with our own build of its C++ engine, committed in voice-engine/
+	// (scripts/build-voice-engine.sh prints the numbers), and only SciPy beside the dictation env.
 	zonos: {
 		python: "3.12.12",
-		envBytes: 325_000_000,
+		envBytes: forPlatform({ "mac-arm64": 325_000_000, "linux-x64": 35_344_199, "win-x64": 36_658_278 }),
+		engine: {
+			"mac-arm64": null,
+			"linux-x64": { archive: "linux-x64.tar.xz", sha256: "c758c7cec3fc2b50459e78e479fa4358461ab7813b714344c3f2f23fdc6079f2", bytes: 8_186_400 },
+			"win-x64": { archive: "win-x64.tar.xz", sha256: "958c53d7269563ca065d2ddda9e95cb8bd13a5926216a401964fb87c5b1dd66c", bytes: 7_838_984 },
+		},
 		model: {
 			revision: "2921b8821772b0bd10a04456863d21abf9d2f283",
 			files: [

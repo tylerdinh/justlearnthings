@@ -1,0 +1,5 @@
+# What narrating in a cloned voice needs on Linux and Windows x64 beyond the dictation env (faster-whisper, NumPy), which
+# it runs in: the voice itself comes from voice-engine/. Installed into its own folder, without dependencies. One lock
+# serves both systems. Re-lock, from this folder:
+#   uv pip compile --no-deps --generate-hashes --only-binary :all: --python-version 3.12 --python-platform x86_64-manylinux_2_28 zonos-requirements-x64.in -o zonos-requirements-x64.lock
+scipy==1.18.1
