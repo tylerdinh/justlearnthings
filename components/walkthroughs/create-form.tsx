@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { StatsBar } from "@/components/stats-bar";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup } from "@/components/setup-cta";
-import { useRuntimeStatus } from "@/components/runtime-status";
+import { WalkthroughSetupNote, useRuntimeStatus } from "@/components/runtime-status";
 import { PageBar } from "@/components/flow/page-bar";
 import { ChipField, NOTES_ACCEPT } from "@/components/flow/chip-field";
 import { Field, FormPage, OptionsRow, Segmented, StartAction } from "@/components/flow/form-parts";
@@ -86,7 +86,6 @@ export function WalkthroughCreate() {
 	const cloneName = voices?.find((v) => `clone:${v.id}` === voice)?.name;
 	const voiceName = voiceLabel({ voice, voiceName: cloneName }) ?? "Your voice";
 	const missing = config.topics.length === 0 && config.sources.length === 0 ? "Add a topic or notes" : null;
-	const narratorReady = runtime?.stage.videos === "ready";
 
 	const go = async () => {
 		if (missing || busy) return;
@@ -135,9 +134,6 @@ export function WalkthroughCreate() {
 				<OptionsRow label="Options" summary={`${voiceName} · ${config.instructions.trim() ? "instructions" : "no instructions"}`} testid="walkthrough-options">
 					<Field label="Voice">
 						<VoicePicker value={voice} onChange={(v) => set("voice", v)} voices={voices} runtime={runtime} />
-						{runtime && !narratorReady && (
-							<p className="mt-2 font-ui text-[12px] text-jlt-mute">Until the video tools are set up (New video), your browser&apos;s voice reads it.</p>
-						)}
 					</Field>
 					<Field label="Instructions" id="walkthrough-instructions">
 						<textarea id="walkthrough-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
@@ -147,6 +143,7 @@ export function WalkthroughCreate() {
 				</OptionsRow>
 
 				<div className="flex flex-col gap-4">
+					<WalkthroughSetupNote status={runtime} />
 					{error && <p role="alert" className="font-ui text-sm text-error">{error}</p>}
 					<StartAction label="Make the walkthrough" testid="walkthrough-go" disabled={missing !== null} busy={busy} missing={missing} />
 				</div>

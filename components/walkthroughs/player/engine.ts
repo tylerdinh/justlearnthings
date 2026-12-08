@@ -24,6 +24,8 @@ export interface Engine {
 	player: Player;
 	/** Whether a chapter's narration has come back as "use the browser's voice". */
 	browserVoice(chapter: number): boolean;
+	/** Forgets "use the browser's voice" for the chapters after `chapter`, so they ask again (the tools just got installed). */
+	retryNarration(chapter: number): void;
 	destroy(): void;
 }
 
@@ -98,6 +100,14 @@ export function createEngine(id: string, walkthrough: Walkthrough, els: EngineEl
 	return {
 		player,
 		browserVoice: (chapter) => browser.has(chapter),
+		retryNarration(chapter) {
+			for (const ch of [...browser]) {
+				if (ch <= chapter) continue;
+				browser.delete(ch);
+				audio.delete(ch);
+			}
+			void fetchChapter(chapter + 1);
+		},
 		destroy() {
 			destroyed = true;
 			player.pause();

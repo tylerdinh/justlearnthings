@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
-import { choiceLetter, pauseKey, type Walkthrough } from "@/src/core";
+import { choiceLetter, pauseKey, type RuntimeStatus, type Walkthrough } from "@/src/core";
 import { MathInline } from "@/components/practice/math-text";
 import { button } from "@/components/flow/styles";
+import { setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
+import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import type { Engine } from "./player/engine";
 import "./player/walkthrough.css";
 
@@ -76,6 +78,13 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 
 	const player = engine?.player ?? null;
 
+	// Once the video tools are in, the chapters still to come ask for their narration again.
+	const runtime = useRuntimeStatus();
+	const narratorReady = runtime?.ready.videos ?? false;
+	useEffect(() => {
+		if (narratorReady && engine) engine.retryNarration(engine.player.chapter);
+	}, [narratorReady, engine]);
+
 	const start = () => {
 		if (!player) return;
 		unlockRef.current?.();
@@ -124,7 +133,10 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 
 	return (
 		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-testid="walkthrough-player" className="wt-player flex flex-col gap-3 outline-none">
-			<p className="font-ui text-[13px] text-jlt-mute">{`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} · narrated by ${voice}`}</p>
+			<p className="font-ui text-[13px] text-jlt-mute">
+				{`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} · narrated by ${voice}`}
+				{browserVoice && <NarrationSetup status={runtime} />}
+			</p>
 
 			<div className={`wt-main ${pause ? "is-predicting" : ""}`}>
 				<div ref={stageRef} className="wt-stage" data-layout={chapters[0]?.layout ?? "split"}>
@@ -209,4 +221,21 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 			</nav>
 		</div>
 	);
+}
+
+/** After "narrated by your browser's voice": the video tools' download, its progress, or its failure. */
+function NarrationSetup({ status }: { status: RuntimeStatus | null }) {
+	const { pending, request } = useRequestFeature("videos");
+	const { open } = useSettingsDialog();
+	if (!setupShown(status) || !status.supported) return null;
+	switch (status.stage.videos) {
+		case "needs-choice":
+			return <>{" · "}<button type="button" data-testid="walkthrough-narration-setup" onClick={request} disabled={pending} className="text-foreground underline-offset-2 hover:underline disabled:opacity-50">Set up natural narration</button></>;
+		case "setting-up":
+			return <span data-testid="walkthrough-narration-progress">{` · Setting up narration (${status.percent.videos}%)`}</span>;
+		case "failed":
+			return <>{" · "}<button type="button" onClick={() => open("tools")} className="text-foreground underline-offset-2 hover:underline">Narration setup failed</button></>;
+		default:
+			return null;
+	}
 }

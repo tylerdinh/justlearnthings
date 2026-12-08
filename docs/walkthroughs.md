@@ -23,8 +23,10 @@ Writing uses your Main model. One writer call submits the whole walkthrough, and
 
 Each chapter is narrated the first time you reach it, and the next one starts in the background. Clips are saved with the walkthrough, so replays are instant.
 
-- With the video tools installed (open **New video** to set them up), narration uses Kokoro or your cloned voice, with words timed to the animation.
+- With the video tools installed, narration uses Kokoro or your cloned voice, with words timed to the animation.
 - Without them, or if a chapter's narration fails, your browser's voice reads it and the animation timing is estimated.
+- To install the tools (about 2.1 GB), click **Download tools** on the New walkthrough form, or **Set up natural narration** next to "narrated by your browser's voice" in the player. New video offers the same download.
+- If the install finishes while you watch, Kokoro takes over from the next chapter. The chapter playing keeps the browser's voice until you replay it.
 
 ## Storage
 

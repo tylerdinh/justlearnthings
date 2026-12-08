@@ -19,7 +19,7 @@ import {
 } from "../store/walkthroughs.ts";
 import { extractPptx } from "./video-sources.ts";
 import { narrateScenes } from "./video-media.ts";
-import { runtimeStatus } from "./runtime/setup.ts";
+import { refreshRuntimeStatus, runtimeStatus } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
 import { stores } from "./stores.ts";
 
@@ -229,7 +229,9 @@ async function narrateChapter(id: string, chapter: number): Promise<WtChapterAud
 	const r = read(id);
 	const ch = r?.walkthrough?.chapters[chapter];
 	if (!r || !ch) throw new WalkthroughInputError("There's no such chapter.");
-	if (!runtimeStatus().ready.videos) return { chapter, browserVoice: true };
+	// Right after a server start every tool reads as missing until the first check ends.
+	const tools = runtimeStatus().checked ? runtimeStatus() : await refreshRuntimeStatus();
+	if (!tools.ready.videos) return { chapter, browserVoice: true };
 	if (r.audio[String(chapter)] === "ready") {
 		const lines = linesFromDurations(id, chapter, ch.lines.length);
 		if (lines) return { chapter, browserVoice: false, lines };
