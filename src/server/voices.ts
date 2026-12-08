@@ -12,6 +12,7 @@ import { killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { toolsRoot } from "./video-sandbox.ts";
 import { mediaSeconds, runFfmpeg, serverEnv } from "./video-media.ts";
+import { askVoiceEngine, usesVoiceEngine } from "./voice-device.ts";
 
 // Only the speaker fingerprint is kept; the uploaded clip and its WAV are deleted whatever happens.
 
@@ -33,6 +34,7 @@ const MAX_SECONDS = 60;
 const EMBEDDING_LENGTH = 192;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const CONVERT_SECONDS = MAX_SECONDS + 1;
+const EMBED_MS = 10 * 60_000;
 const ID = /^[a-z0-9-]{1,64}$/;
 const AUDIO_EXT = new Set([".mp3", ".wav", ".m4a"]);
 
@@ -158,7 +160,7 @@ export async function addVoice(o: { name: string; bytes: Uint8Array; filename: s
 		const tenths = Math.round(seconds * 10) / 10;
 		if (tenths < MIN_SECONDS || tenths > MAX_SECONDS) throw new VoiceInputError(`Use a clip between ${MIN_SECONDS} and ${MAX_SECONDS} seconds.`);
 		try {
-			embedding = await embedWithZonos(wav, tmp);
+			embedding = await embedClip(wav, tmp);
 		} catch (error) {
 			throw new VoiceEmbedError(error);
 		}
@@ -175,8 +177,11 @@ export async function addVoice(o: { name: string; bytes: Uint8Array; filename: s
 	return summary(voice);
 }
 
-function embedWithZonos(wav: string, tmpDir: string): Promise<number[]> {
+// The clip as convertUpload makes it.
+export function embedClip(wav: string, tmpDir: string): Promise<number[]> {
 	const tools = toolPaths();
+	// On the processor, which gives the same numbers as a Mac: a voice works on either.
+	if (usesVoiceEngine()) return askVoiceEngine<number[]>(["embed", path.join(tools.zonosModel, "spk-encoder.gguf"), wav], { timeoutMs: EMBED_MS });
 	const script = path.join(toolsRoot(), "video_utils", "zonos_embed.py");
 	const env: NodeJS.ProcessEnv = {
 		...serverEnv(),

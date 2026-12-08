@@ -243,7 +243,7 @@ def _whisper(model_dir):
 
 
 def load(model_dir, embedding, whisper_model, conditions: dict | None, engine: dict):
-    """tts_zonos._load's (synth, hear, close), plus synth.doubt."""
+    """tts_zonos._load's (synth, hear, close), plus synth.doubt and synth.at_once."""
     print(f"  Loading ZONOS3-Mini on {engine['device']}...")
     voice = _Voice(engine["program"], model_dir, embedding, conditions, engine["device"], engine.get("failed"))
     try:
@@ -256,6 +256,7 @@ def load(model_dir, embedding, whisper_model, conditions: dict | None, engine: d
         return ears.made(voice(text, seed))
 
     synth.doubt = voice.doubt
+    synth.at_once = 1 if engine["device"] == "cpu" else 2  # 1.5 times faster on a GPU (M4), hardly on a processor
     return synth, ears, voice.close
 
 

@@ -270,13 +270,13 @@ def _seed(text: str) -> int:
     return zlib.crc32(text.encode()) & 0x7FFFFFFF
 
 
-def _ahead(synth, takes: list[tuple[str, int]]):
+def _ahead(synth, takes: list[tuple[str, int]], at_once: int = 1):
     """`synth` with every sentence's first take (text, seed) started in order on another thread, so ZONOS3 speaks the
     next sentence while Whisper reads this one. A take comes out the same alone or beside another (its own seed and
-    state). Returns (synth, stop())."""
+    state; on a GPU off the Mac, nearly). `at_once`: how many sentences are spoken together. Returns (synth, stop())."""
     from concurrent.futures import ThreadPoolExecutor
 
-    pool, started = ThreadPoolExecutor(1), {}
+    pool, started = ThreadPoolExecutor(at_once), {}
     for take in takes:
         if take not in started:
             started[take] = pool.submit(synth, *take)
@@ -430,9 +430,9 @@ def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir
         synth, hear, close = zonos_engine.load(model_dir, embedding, whisper_model, conditions, engine)
     else:
         synth, hear, close = _load(model_dir, embedding, whisper_model, conditions)
-    doubt = getattr(synth, "doubt", None)
+    doubt, at_once = getattr(synth, "doubt", None), getattr(synth, "at_once", 1)
     sentences = [s for sc in scenes.values() for t in sc["segments"].values() for s in _split_at_pauses(*_extract_cues(t))[0]]
-    synth, stop = _ahead(synth, [(_respell(s, respell), _seed(s)) for s in sentences])
+    synth, stop = _ahead(synth, [(_respell(s, respell), _seed(s)) for s in sentences], at_once)
     all_timing, flat_seg = {}, {}
     try:
         for scene_name, scene_data in scenes.items():

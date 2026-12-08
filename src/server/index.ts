@@ -58,3 +58,4 @@ export * from "./video-read.ts";
 export { startRuntimeSetup, retryRuntimeSetup, requestFeature, runtimeStatus, type RuntimeStatus } from "./runtime/setup.ts";
 export { TOOL_FEATURES, TOOL_LABELS, TOOL_PIECES, ownCopiesActive, ownCopyResults, forgetOwnCopy, saveOwnCopy, type CheckResult } from "./own-tools.ts";
 export * from "./voices.ts";
+export { usesVoiceEngine, voiceDevice, type VoiceDevice } from "./voice-device.ts";
