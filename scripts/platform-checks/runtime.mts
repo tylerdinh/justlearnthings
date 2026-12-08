@@ -179,7 +179,11 @@ async function typeset(dir: string): Promise<string> {
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(path.join(dir, "set.tex"), set);
 	const r = await compileTex(dir, "set");
-	assert(r.ok, r.ok ? "" : `${r.error} | ${r.log.trim().split("\n").slice(-5).join(" | ")}`);
+	if (!r.ok) {
+		// compileTex keeps no output, so ask again for the reason.
+		const again = spawnSync(path.join(toolPaths().latexBin, process.platform === "win32" ? "latexmk.exe" : "latexmk"), ["-pdf", "-interaction=nonstopmode", "set.tex"], { cwd: dir, env: runtimeEnv(process.env), encoding: "utf8", windowsHide: true, timeout: 60_000 });
+		throw new Error(`${r.error} | ${r.log.trim().split("\n").slice(-5).join(" | ")} | latexmk ${again.status ?? again.error?.message}: ${`${again.stdout}${again.stderr}`.trim().split("\n").slice(-8).join(" | ")}`);
+	}
 	const pdf = fs.readFileSync(r.pdf);
 	assert(pdf.subarray(0, 5).toString() === "%PDF-", "not a PDF");
 	return `${pdf.length} bytes`;
@@ -307,7 +311,7 @@ if (process.env.GITHUB_ACTIONS && ready.tex && ready.ffmpeg) {
 
 if (ready.tex) {
 	await check("typesets from a folder with accents, after a move", async () => {
-		const moved = path.join(top, "Zoë Müller");
+		const moved = path.join(top, "Zoë 学生");
 		moveIntoPlace(home, moved);
 		process.env.LH_RUNTIME_DIR = path.join(moved, "runtime");
 		process.env.LH_DATA_DIR = path.join(moved, "data");

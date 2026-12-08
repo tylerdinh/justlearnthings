@@ -50,6 +50,29 @@ export function isUnder(file: string, dir: string): boolean {
 	}
 }
 
+const plain = new Map<string, string>();
+const ASCII = /^[ -~]*$/;
+
+// On Windows, LaTeX's Perl scripts can't open folders whose names have letters like ë or 学, and the account's
+// name is in every path. So such a path is given by its 8.3 name, up to the last of those folders (the rest may
+// not exist yet). A drive can have 8.3 names turned off; the path then stays as it is.
+export function plainPath(p: string): string {
+	if (!WINDOWS || ASCII.test(p)) return p;
+	const known = plain.get(p);
+	if (known) return known;
+	const parts = path.resolve(/* turbopackIgnore: true */ p).split(path.sep);
+	const end = parts.findLastIndex((x) => !ASCII.test(x)) + 1;
+	const long = parts.slice(0, end).join(path.sep);
+	if (!fs.existsSync(/* turbopackIgnore: true */ long)) return p;
+	const { stdout } = spawnSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/c", 'for %I in ("%JLT_LONG%") do @echo %~sI'], {
+		env: { ...process.env, JLT_LONG: long }, encoding: "latin1", windowsHide: true, windowsVerbatimArguments: true,
+	});
+	const short = stdout?.trim() ?? "";
+	const out = /^[A-Za-z]:\\[ -~]+$/.test(short) && fs.existsSync(/* turbopackIgnore: true */ short) ? [short, ...parts.slice(end)].join(path.sep) : p;
+	plain.set(p, out);
+	return out;
+}
+
 const HELD_FOR_MS = 10_000;
 
 // Windows refuses to rename or replace what antivirus or another process holds open, which is usual
