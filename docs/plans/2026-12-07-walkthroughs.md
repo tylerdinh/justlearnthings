@@ -1,6 +1,6 @@
 # Walkthroughs (interactive lessons): plan
 
-Status: **approved** (2026-12-07). Branch: `interactive-lesson`.
+Status: **approved and implemented** (2026-12-07). Branch: `interactive-lesson`.
 
 A **walkthrough** is a narrated, animated explainer in chapters that plays in the app: math writes
 itself on, equations transform 3Blue1Brown-style, graphs and shapes animate on cue with the voice,

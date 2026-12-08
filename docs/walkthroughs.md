@@ -1,0 +1,46 @@
+# Walkthroughs
+
+A walkthrough is a narrated, animated explainer in chapters that plays in the app. A voice reads each line with captions underneath. Text and LaTeX write themselves onto a board as they're said, and equations transform term by term, 3Blue1Brown style. Graphs, points and diagrams animate on an art pane. At multiple-choice predict pauses, the walkthrough stops until you answer. The player is a port of the math tutor's narrated lessons (`create_lesson`), made subject-general.
+
+## Making one
+
+Open **Walkthroughs** in the sidebar, **New walkthrough** in the command palette (⌘K), **Make a walkthrough** on a claim or field in the knowledge graph, or the walkthrough button in a lesson's header.
+
+- **Topics and notes**: type a topic, pick a field, a lesson or a claim from your graph, or add notes (PDF, slides or text). A walkthrough started from a lesson covers the claims the graph has from that lesson.
+- **Length**: Short (2–3 chapters, about 3 minutes), Standard (4–6, about 8) or Long (7–10, about 15).
+- **Options**: the voice (Kokoro's voices or one of your cloned voices) and optional instructions.
+
+Writing uses your Main model. One writer call submits the whole walkthrough, and the app checks it and sends problems back for another try (up to 6 turns). A Short walkthrough usually takes under a minute and a few cents.
+
+## Watching
+
+- **Play**: Play starts it. Space or `k` plays and pauses, ← and → step back and forward by line, and the chapter list jumps anywhere.
+- **Speed and sound**: change the speed, or turn narration off to read the captions at your own pace.
+- **Pauses**: pick an answer to see right or not quite and a one-line explanation, then Continue. Your first pick counts and is saved. Next skips a pause without answering.
+- **At the end**: your predictions right, **Practice this** (a practice set on the same topics), **Discuss in a lesson**, and Replay.
+
+## Narration
+
+Each chapter is narrated the first time you reach it, and the next one starts in the background. Clips are saved with the walkthrough, so replays are instant.
+
+- With the video tools installed (open **New video** to set them up), narration uses Kokoro or your cloned voice, with words timed to the animation.
+- Without them, or if a chapter's narration fails, your browser's voice reads it and the animation timing is estimated.
+
+## Storage
+
+Each walkthrough lives in `<data>/walkthroughs/<id>/`:
+
+- `walkthrough.json`: the settings, chapters, your answers and usage;
+- `files/`: the notes it was written from;
+- `audio/ch<N>/`: one mp3 per line plus `durations.json` with cue times.
+
+Delete a walkthrough from its row's context menu in the sidebar.
+
+## For developers
+
+- **Data model and validator**: `src/core/walkthroughs.ts`. It covers chapters, lines (`say` or `pause`), the board and art actions, and every rule the writer must meet.
+- **Writer**: `src/agent/walkthrough/writer.ts`, with the tool schema, the system prompt and an example.
+- **Server**: `src/server/walkthroughs.ts` (writing, answers, narration through `narrateScenes` in `src/server/video-media.ts`) and the routes under `app/api/walkthroughs/`.
+- **Player**: `components/walkthroughs/player/` (the engine, ported from the math tutor) and `components/walkthroughs/walkthrough-player.tsx`.
+- **Pages**: `app/walkthroughs/` and `components/walkthroughs/`.
+- **Plan**: [docs/plans/2026-12-07-walkthroughs.md](plans/2026-12-07-walkthroughs.md).
