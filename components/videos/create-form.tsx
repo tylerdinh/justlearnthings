@@ -47,7 +47,7 @@ function aboutChips(s: VideoSettings): Chip[] {
 /** Kokoro's two voices, then each saved voice by name (usable once the voice tools are ready; until then `Set up…`
  *  opens Settings → Voice), or a muted `Your voice` that opens it when there are none. Cloned voices only show where
  *  they can run. */
-function VoicePicker({ value, onChange, voices, runtime }: { value: VideoVoice; onChange: (v: VideoVoice) => void; voices: VoiceSummary[] | null; runtime: RuntimeStatus | null }) {
+export function VoicePicker({ value, onChange, voices, runtime }: { value: VideoVoice; onChange: (v: VideoVoice) => void; voices: VoiceSummary[] | null; runtime: RuntimeStatus | null }) {
 	const { open } = useSettingsDialog();
 	const clones = runtime && runtime.stage.voice !== "unavailable" ? voices : null;
 	const ready = runtime?.stage.voice === "ready";

@@ -1,0 +1,295 @@
+/* The walkthrough player. Ported from the math tutor's lesson.css
+   (math-tutor-plugin web/src/lesson/lesson.css). Everything is scoped under .wt-player because the
+   engine draws with generic class names (.board, .curve, .point, …).
+
+   COLORS: every player color is one of the --l-* variables below, built from the app's tokens
+   (app/globals.css; the app is dark only). Series colors are the math tutor's dark-mode palette;
+   red is the accent, kept for the one thing to look at. */
+
+.wt-player {
+	--l-bg: var(--jlt-sunk);
+	--l-ink: var(--foreground);
+	--l-muted: var(--jlt-mute);
+	--l-faint: var(--border);
+	--l-accent: #e8696b;
+	--l-mark: rgb(232 105 107 / 0.2);
+	--l-aside: #e8696b;
+	--l-red: #e8696b;
+	--l-blue: #9fb4cb;
+	--l-green: #9fbca5;
+	--l-gold: #cdb48c;
+	--l-purple: #bba6c4;
+	--l-teal: #93bdba;
+}
+
+.wt-player .c-blue { --c: var(--l-blue); color: var(--l-blue); }
+.wt-player .c-red { --c: var(--l-red); color: var(--l-red); }
+.wt-player .c-green { --c: var(--l-green); color: var(--l-green); }
+.wt-player .c-gold { --c: var(--l-gold); color: var(--l-gold); }
+.wt-player .c-purple { --c: var(--l-purple); color: var(--l-purple); }
+.wt-player .c-teal { --c: var(--l-teal); color: var(--l-teal); }
+.wt-player .c-ink { --c: var(--l-ink); color: var(--l-ink); }
+.wt-player .c-muted { --c: var(--l-muted); color: var(--l-muted); }
+
+/* --- Stage, and the pause card beside it ----------------------------------------- */
+
+.wt-player .wt-main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 0fr;
+	gap: 0;
+	transition: grid-template-columns 0.35s var(--jlt-ease), gap 0.35s var(--jlt-ease);
+}
+.wt-player .wt-main.is-predicting {
+	grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+	gap: 12px;
+}
+
+.wt-player .wt-stage {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1.15fr 1fr;
+	height: clamp(320px, 46vw, 460px);
+	border-radius: 6px;
+	background: var(--l-bg);
+	color: var(--l-ink);
+	overflow: hidden;
+	border: 1px solid var(--border);
+}
+.wt-player .wt-stage[data-layout="board"] { grid-template-columns: 0 1fr; }
+.wt-player .wt-stage[data-layout="art"] { grid-template-columns: 1fr 0; }
+.wt-player .wt-stage[data-layout="board"] .art-pane,
+.wt-player .wt-stage[data-layout="art"] .board { display: none; }
+
+.wt-player .wt-overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 8px;
+	background: color-mix(in srgb, var(--l-bg) 72%, transparent);
+	backdrop-filter: blur(2px);
+}
+
+.wt-player .art-pane {
+	position: relative;
+	min-width: 0;
+	display: grid;
+	place-items: center;
+	padding: 8px;
+}
+.wt-player .art {
+	width: 100%;
+	height: 100%;
+	max-height: 100%;
+	overflow: visible;
+}
+.wt-player .wt-stage[data-layout="art"] .art-pane { padding: 12px 48px; }
+
+/* --- Board ----------------------------------------------------------------------- */
+
+.wt-player .board {
+	min-width: 0;
+	overflow-y: auto;
+	padding: 22px 26px 40px 10px;
+	font-size: 17px;
+	line-height: 1.55;
+	scrollbar-width: thin;
+}
+.wt-player .wt-stage[data-layout="board"] .board {
+	padding: 26px 15% 40px;
+	font-size: 19px;
+}
+.wt-player .board > * { margin: 0 0 0.7em; }
+.wt-player .board-heading {
+	font-size: 1.35em;
+	font-weight: 400;
+	margin-bottom: 0.55em;
+	color: var(--l-accent);
+}
+.wt-player .board-text--key { font-size: 1.08em; }
+.wt-player .board-text--aside {
+	color: var(--l-aside);
+	font-size: 0.92em;
+	padding-left: 0.8em;
+	border-left: 2px solid currentColor;
+}
+.wt-player .board > .board-eq {
+	width: fit-content;
+	max-width: 100%;
+	margin-inline: auto;
+}
+.wt-player .board-eq {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 0 0.28em;
+	padding: 0.25em 0;
+	font-size: 1.12em;
+}
+.wt-player .eq-part {
+	position: relative;
+	display: inline-block;
+	white-space: nowrap;
+}
+.wt-player .board-eq > .eq-ghost {
+	position: absolute;
+	pointer-events: none;
+}
+.wt-player .board-list {
+	list-style: decimal;
+	padding-left: 1.6em;
+}
+.wt-player .board-list li { margin: 0.25em 0; }
+.wt-player .board-list li::marker { color: var(--l-muted); }
+.wt-player .board > .board-table { margin-inline: auto; }
+.wt-player .board-table {
+	border-collapse: collapse;
+	min-width: 50%;
+}
+.wt-player .board-table th,
+.wt-player .board-table td {
+	padding: 4px 18px;
+	text-align: center;
+	border-bottom: 1px solid var(--l-faint);
+}
+.wt-player .board-table th { color: var(--l-muted); }
+.wt-player .board-table tr.marked {
+	background-image: linear-gradient(var(--l-mark), var(--l-mark));
+	background-repeat: no-repeat;
+	background-size: 100% 100%;
+}
+
+/* TeX words: inline SVGs that wrap like text. */
+.wt-player .tex-word { display: inline-block; }
+.wt-player svg.tex { display: inline; overflow: visible; }
+.wt-player svg.tex path { stroke-linecap: round; stroke-linejoin: round; }
+
+/* Highlighter sweep behind text or an equation part. */
+.wt-player .has-mark { position: relative; }
+.wt-player .mark-sweep {
+	position: absolute;
+	inset: -0.08em -0.22em;
+	z-index: -1;
+	border-radius: 0.25em;
+	background: var(--l-mark);
+	transform-origin: left center;
+	pointer-events: none;
+}
+.wt-player .board,
+.wt-player .board-eq,
+.wt-player .board-text,
+.wt-player .eq-part { isolation: isolate; }
+
+/* --- Art ------------------------------------------------------------------------- */
+
+.wt-player .axis,
+.wt-player .tick {
+	stroke: var(--l-muted);
+	stroke-width: 1.6;
+	fill: none;
+}
+.wt-player .axes { color: var(--l-muted); }
+.wt-player .curve {
+	fill: none;
+	stroke: var(--c);
+	stroke-width: 3.2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.wt-player .point .dot {
+	fill: var(--c);
+	stroke: var(--l-bg);
+	stroke-width: 2;
+}
+.wt-player .tangent-line {
+	stroke: var(--c);
+	stroke-width: 2.4;
+	stroke-linecap: round;
+}
+.wt-player .shade {
+	fill: color-mix(in srgb, var(--c) 24%, transparent);
+	stroke: none;
+}
+.wt-player .guide-line {
+	stroke: var(--l-muted);
+	stroke-width: 1.4;
+	stroke-dasharray: 5 5;
+}
+.wt-player .shape { stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+.wt-player .shape--outline { fill: none; }
+.wt-player .shape--dashed { fill: none; stroke-dasharray: 6 5; }
+.wt-player .shape--soft { fill: color-mix(in srgb, var(--c) 16%, var(--l-bg)); stroke: color-mix(in srgb, var(--c) 65%, var(--l-bg)); }
+.wt-player .shape--solid { fill: color-mix(in srgb, var(--c) 48%, var(--l-bg)); }
+.wt-player g.shape { stroke: none; fill: none; }
+.wt-player .arrow-head { fill: var(--c); stroke: none; }
+
+/* --- Custom scenes ---------------------------------------------------------------- */
+
+.wt-player .custom-scene {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+}
+.wt-player .custom-scene iframe {
+	width: 100%;
+	max-height: 100%;
+	border: 0;
+	background: transparent;
+	color-scheme: normal;
+}
+.wt-player .custom-fallback {
+	position: absolute;
+	margin: 0;
+	color: var(--l-muted);
+	font-size: 13px;
+}
+
+/* --- Controls ------------------------------------------------------------------------ */
+
+.wt-player .wt-icon-btn {
+	display: inline-grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 9999px;
+	border: 1px solid var(--border);
+	color: var(--foreground);
+	transition: background-color 0.15s;
+}
+.wt-player .wt-icon-btn:hover { background: var(--jlt-hover); }
+.wt-player .wt-icon-btn--main {
+	width: 42px;
+	height: 42px;
+	background: var(--foreground);
+	border-color: var(--foreground);
+	color: var(--background);
+}
+.wt-player .wt-icon-btn--main:hover { background: var(--foreground); opacity: 0.9; }
+.wt-player .wt-icon-btn:disabled { opacity: 0.4; }
+
+/* --- Narrow windows: stack the panes ------------------------------------------------ */
+
+@media (max-width: 720px) {
+	.wt-player .wt-main,
+	.wt-player .wt-main.is-predicting {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+	.wt-player .wt-stage,
+	.wt-player .wt-stage[data-layout="board"],
+	.wt-player .wt-stage[data-layout="art"] {
+		grid-template-columns: 1fr;
+		grid-template-rows: auto 1fr;
+		height: auto;
+		min-height: 420px;
+	}
+	.wt-player .wt-stage[data-layout="split"] .art-pane { height: 230px; }
+	.wt-player .wt-stage[data-layout="art"] .art-pane { height: 300px; padding: 8px; }
+	.wt-player .board { max-height: 260px; padding: 14px 18px 30px; font-size: 16px; }
+	.wt-player .wt-stage[data-layout="board"] .board { max-height: 420px; padding: 18px; }
+}

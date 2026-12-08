@@ -15,6 +15,7 @@ import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { fieldBranches, fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
 import { usePracticeLaunch } from "@/components/practice/use-practice-launch";
 import { seedVideo } from "@/components/videos/video-seed";
+import { seedWalkthrough } from "@/components/walkthroughs/walkthrough-seed";
 import { kbdEventForAction } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
 import { SearchField } from "@/components/ui/search-field";
@@ -39,6 +40,10 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 	const makeVideo = (ids: string[], label: string) => {
 		seedVideo({ sources: [{ kind: "claims", label, claimIds: ids }] });
 		router.push("/videos/new");
+	};
+	const makeWalkthrough = (ids: string[], label: string) => {
+		seedWalkthrough({ topics: [{ label, claimIds: ids }] });
+		router.push("/walkthroughs/new");
 	};
 
 	const [panelOpen, setPanelOpen] = useState(true);
@@ -126,7 +131,8 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 						<GroupPanel model={model} group={group} title={fields.view ? "Fields" : "Sources"} branches={branches} onSelectGroup={selectGroup} onOpenClaim={(id) => openClaim(id, true)}
 							onPractice={(ids) => launch.openForm(topicFor(ids, group?.name ?? "These claims"))}
 							onQuickSet={(ids) => void launch.quickPracticeSet(topicFor(ids, group?.name ?? "These claims"))}
-							onVideo={(ids) => makeVideo(ids, group?.name ?? "These claims")} />
+							onVideo={(ids) => makeVideo(ids, group?.name ?? "These claims")}
+							onWalkthrough={(ids) => makeWalkthrough(ids, group?.name ?? "These claims")} />
 					</div>
 				)}
 				<main data-testid="graph-main" className="relative min-w-0 flex-1">
@@ -157,6 +163,10 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							onVideo={(ids) => {
 								const name = texPlain(model.byId.get(ids[0]!)?.name ?? "This claim");
 								makeVideo(ids, name);
+							}}
+							onWalkthrough={(ids) => {
+								const name = texPlain(model.byId.get(ids[0]!)?.name ?? "This claim");
+								makeWalkthrough(ids, name);
 							}} />
 					</div>
 				)}

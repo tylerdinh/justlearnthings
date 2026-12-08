@@ -36,11 +36,16 @@ const hasWord = (text: string, word: string) => new RegExp(`(?<![\\p{L}\\p{N}])$
 
 // Built-in sounds win over the writer's respellings.
 export function pronunciationsFor(script: Pick<VideoScript, "scenes" | "pronunciations">): { phonemes: Record<string, string>; respell: Record<string, string> } {
-	const text = script.scenes.flatMap((s) => s.segments.map((g) => g.text.replace(CUE, " "))).join(" ");
+	return pronunciationsForText(script.scenes.flatMap((s) => s.segments.map((g) => g.text)), script.pronunciations);
+}
+
+/** The built-in sounds and the given respellings for words that occur in `texts` (narration with {CUE} markers). */
+export function pronunciationsForText(texts: readonly string[], pronunciations?: VideoScript["pronunciations"]): { phonemes: Record<string, string>; respell: Record<string, string> } {
+	const text = texts.map((t) => t.replace(CUE, " ")).join(" ");
 	const phonemes: Record<string, string> = {};
 	for (const [word, sound] of Object.entries(BUILTIN_PHONEMES)) if (hasWord(text, word)) phonemes[word] = sound;
 	const respell: Record<string, string> = {};
-	for (const p of script.pronunciations ?? []) {
+	for (const p of pronunciations ?? []) {
 		const word = p.word.trim();
 		if (word && !phonemes[word] && p.sayLike.trim() && hasWord(text, word)) respell[word] = p.sayLike.trim();
 	}

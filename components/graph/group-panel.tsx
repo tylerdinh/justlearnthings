@@ -13,6 +13,7 @@ export function GroupPanel({
 	onPractice,
 	onQuickSet,
 	onVideo,
+	onWalkthrough,
 	branches,
 }: {
 	model: GraphModel;
@@ -23,6 +24,7 @@ export function GroupPanel({
 	/** Generate a default practice set on these claims at once. */
 	onQuickSet: (ids: string[]) => void;
 	onVideo?: (ids: string[]) => void;
+	onWalkthrough?: (ids: string[]) => void;
 	/** What the groups are called ("Fields" once claims carry fields). */
 	title?: string;
 	/** Headings over the top-level groups, in order (Wikipedia's branches). */
@@ -30,7 +32,7 @@ export function GroupPanel({
 }) {
 	return (
 		<aside data-testid="group-panel" aria-label={title} className="jlt-slide-in-left flex h-full w-[280px] shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3.5 pb-6">
-			{group ? <GroupView model={model} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} /> : <GroupTree model={model} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
+			{group ? <GroupView model={model} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} onWalkthrough={onWalkthrough} /> : <GroupTree model={model} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
 		</aside>
 	);
 }
@@ -83,7 +85,7 @@ function GroupTree({ model, title, branches, onSelectGroup }: {
 	);
 }
 
-function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo }: {
+function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo, onWalkthrough }: {
 	model: GraphModel;
 	title: string;
 	group: GroupNode;
@@ -93,6 +95,7 @@ function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice
 	/** Generate a default practice set on these claims at once. */
 	onQuickSet: (ids: string[]) => void;
 	onVideo?: (ids: string[]) => void;
+	onWalkthrough?: (ids: string[]) => void;
 }) {
 	const claims = group.members.map((id) => model.byId.get(id)!).filter(Boolean);
 	const lessons = [...new Set(claims.flatMap((c) => c.sessions))].filter((s) => model.sessions[s] !== undefined);
@@ -119,6 +122,8 @@ function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Quick practice set</button>
 				{onVideo && <button type="button" data-testid="group-make-video" onClick={() => onVideo(group.members)}
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a video</button>}
+				{onWalkthrough && <button type="button" data-testid="group-make-walkthrough" onClick={() => onWalkthrough(group.members)}
+					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a walkthrough</button>}
 			</div>
 			<p className={section}>Claims</p>
 			<div className="flex flex-col gap-1.5 px-0.5">

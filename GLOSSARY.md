@@ -43,3 +43,9 @@ A keyword whose questions scored 75% or more.
 
 **Growth area**:
 A keyword whose questions scored below 75%.
+
+### Walkthroughs
+
+**Walkthrough**:
+A narrated, animated explainer in chapters that plays in the app: math writes itself on, equations transform, graphs and shapes move with the voice, and multiple-choice predict pauses stop it until the learner answers. The Walkthroughs pages are about walkthroughs.
+_Avoid_: Interactive lesson, lesson (for this), video

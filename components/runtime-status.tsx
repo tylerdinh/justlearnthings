@@ -129,12 +129,12 @@ function SetupNote({ status, feature }: { status: RuntimeStatus; feature: Featur
 	return null;
 }
 
-function VideoSetupCard() {
+function VideoSetupCard({ testid = "video-setup-card", className = "mt-5", children }: { testid?: string; className?: string; children: React.ReactNode }) {
 	const { pending, request } = useRequestFeature("videos");
 	const { open } = useSettingsDialog();
 	return (
-		<div data-testid="video-setup-card" className="mt-5 rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-ui text-[13px] text-jlt-strong">
-			<p>Videos need about 2.1 GB of tools<br />(Python, Manim, ffmpeg, a voice model).</p>
+		<div data-testid={testid} className={`${className} rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-ui text-[13px] text-jlt-strong`}>
+			<p>{children}</p>
 			<Button type="button" size="xs" variant="outline" className="mt-2.5 cursor-pointer" disabled={pending} onClick={request}>Download tools</Button>
 			<button type="button" onClick={() => open("tools")} className="mt-2.5 block text-jlt-mute underline underline-offset-2 hover:text-foreground">Use my own tools…</button>
 		</div>
@@ -144,7 +144,20 @@ function VideoSetupCard() {
 export function VideoSetupNote({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status)) return null;
 	if (!status.supported) return <p role="alert" className={NOTE}>Videos need a Mac with Apple silicon.</p>;
-	if (status.stage.videos === "needs-choice") return <VideoSetupCard />;
+	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need about 2.1 GB of tools<br />(Python, Manim, ffmpeg, a voice model).</VideoSetupCard>;
+	return <SetupNote status={status} feature="videos" />;
+}
+
+/** Walkthrough narration's setup (the video tools): nothing while unchecked, ready, or where it can't run, since the browser's voice reads it there. */
+export function WalkthroughSetupNote({ status }: { status: RuntimeStatus | null }) {
+	if (!setupShown(status) || !status.supported) return null;
+	if (status.stage.videos === "needs-choice") {
+		return (
+			<VideoSetupCard testid="walkthrough-setup-card" className="">
+				Narration in a natural voice needs the video tools, about 2.1 GB (Python, ffmpeg, the Kokoro voice model). Until they&apos;re in, your browser&apos;s voice reads it.
+			</VideoSetupCard>
+		);
+	}
 	return <SetupNote status={status} feature="videos" />;
 }
 

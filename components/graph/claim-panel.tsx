@@ -23,6 +23,7 @@ export function ClaimPanel({
 	onDeleted,
 	onPractice,
 	onVideo,
+	onWalkthrough,
 }: {
 	model: GraphModel;
 	id: string;
@@ -31,6 +32,7 @@ export function ClaimPanel({
 	onDeleted: (ids: string[], graphRevision: number) => void;
 	onPractice: (claimIds: string[]) => void;
 	onVideo?: (claimIds: string[]) => void;
+	onWalkthrough?: (claimIds: string[]) => void;
 }) {
 	const claim = model.byId.get(id);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -120,6 +122,8 @@ export function ClaimPanel({
 				)}
 				{onVideo && <button type="button" data-testid="claim-make-video" onClick={() => onVideo([id])}
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a video</button>}
+				{onWalkthrough && <button type="button" data-testid="claim-make-walkthrough" onClick={() => onWalkthrough([id])}
+					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a walkthrough</button>}
 			</div>
 			<DeleteNodeDialog
 				nodes={confirm ? [{ id, name: claim.name }] : null}

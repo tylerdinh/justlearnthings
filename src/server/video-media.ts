@@ -190,7 +190,7 @@ const CLONE_TTS_PROGRAM = [
 	"generate_and_save(cfg['scenes'], cfg['audio_dir'], short=cfg['short'], zonos=cfg['zonos'])",
 ];
 
-function cloneVoice(id: string, settings: VideoSettings): number[] {
+function cloneVoice(id: string, settings: Pick<VideoSettings, "voiceName">): number[] {
 	const voice = getVoice(id);
 	if (!voice) throw new Error(deletedVoiceMessage(settings.voiceName));
 	const tools = voiceTools();
@@ -200,26 +200,42 @@ function cloneVoice(id: string, settings: VideoSettings): number[] {
 }
 
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
-	const clone = cloneVoiceId(settings.voice);
-	const embedding = clone ? cloneVoice(clone, settings) : null;
-	fs.rmSync(paths.audio, { recursive: true, force: true });
-	fs.mkdirSync(paths.audio, { recursive: true });
-	const base = { root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short" };
+	return narrateScenes({
+		scenes: ttsScenes(script), audioDir: paths.audio, cwd: paths.root, voice: settings.voice, voiceName: settings.voiceName,
+		short: settings.kind === "short", pronunciations: pronunciationsFor(script), timeoutMs: 3 * 60 * 60_000,
+	}, o);
+}
+
+/**
+ * Speaks `scenes` (segment key → narration with {CUE} markers) into `audioDir`, which it empties first:
+ * one `<segment key>.mp3` per segment and a durations.json with each segment's duration and cue times.
+ * Kokoro, or ZONOS3 for a cloned voice. Videos and walkthroughs both narrate through this.
+ */
+export async function narrateScenes(n: {
+	scenes: Record<string, { segments: Record<string, string> }>; audioDir: string; cwd: string;
+	voice: VideoSettings["voice"]; voiceName?: string; short?: boolean;
+	pronunciations?: { phonemes: Record<string, string>; respell: Record<string, string> }; timeoutMs: number;
+}, o: StepOpts = {}): Promise<unknown> {
+	const clone = cloneVoiceId(n.voice);
+	const embedding = clone ? cloneVoice(clone, { voiceName: n.voiceName }) : null;
+	fs.rmSync(n.audioDir, { recursive: true, force: true });
+	fs.mkdirSync(n.audioDir, { recursive: true });
+	const base = { root: toolsRoot(), scenes: n.scenes, audio_dir: n.audioDir, short: n.short ?? false };
+	const { phonemes, respell } = n.pronunciations ?? { phonemes: {}, respell: {} };
 	let r: RunResult;
 	if (embedding) {
 		const t = toolPaths();
-		const input = JSON.stringify({ ...base, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell: pronunciationsFor(script).respell } });
-		r = await runZonosPython(py(CLONE_TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000 });
+		const input = JSON.stringify({ ...base, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell } });
+		r = await runZonosPython(py(CLONE_TTS_PROGRAM), { ...o, input, cwd: n.cwd, timeoutMs: n.timeoutMs });
 	} else {
-		const { phonemes, respell } = pronunciationsFor(script);
 		const voice = ownVoiceHome();
 		r = await withShortEspeakData((espeak_data) => {
-			const input = JSON.stringify({ ...base, voice: settings.voice, phonemes, respell, espeak_data });
-			return runAppPython(py(TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000, ...(voice ? { env: { HF_HOME: voice.home } } : {}) });
+			const input = JSON.stringify({ ...base, voice: n.voice, phonemes, respell, espeak_data });
+			return runAppPython(py(TTS_PROGRAM), { ...o, input, cwd: n.cwd, timeoutMs: n.timeoutMs, ...(voice ? { env: { HF_HOME: voice.home } } : {}) });
 		}).finally(() => voice?.cleanup());
 	}
 	check(r, "Narration");
-	return JSON.parse(fs.readFileSync(paths.durations, "utf8")) as unknown;
+	return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ n.audioDir, "durations.json"), "utf8")) as unknown;
 }
 
 const slugOf = (paths: ProjectPaths) => path.basename(paths.sceneFile).replace(/^video_|\.py$/g, "");
