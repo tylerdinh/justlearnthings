@@ -1,5 +1,7 @@
 // Saved choices always win over these defaults. Claude Code (your plan) wins over the Anthropic API when both exist.
-import { CLAUDE_CODE_PROVIDER, type ModelCatalogEntry, type ModelSlotName } from "@/src/core";
+import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
+import type { ModelCatalogEntry } from "./contracts/models.ts";
+import type { ModelSlotName } from "./settings.ts";
 
 export const CLAUDE_PROVIDERS: readonly string[] = [CLAUDE_CODE_PROVIDER, "anthropic"];
 

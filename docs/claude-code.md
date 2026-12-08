@@ -5,13 +5,16 @@ Just Learn Things can use an externally installed **Claude Code CLI** as a model
 ## Set up
 
 1. [Install and authenticate Claude Code](https://code.claude.com/docs/en/setup) outside Just Learn Things, on **the machine running the Just Learn Things server**, under its OS user. No always-running CLI process is needed.
-2. Make the executable discoverable in that server's `PATH` or a common user/native installation location. On Windows, a directly runnable `claude.exe` is required; `claude.cmd` alone does not qualify. Desktop launch environments may differ from terminals.
-3. Enable **Settings → Providers and keys → External CLI → Claude Code**. This app-wide opt-in is **off by default**. Use **Check again** to refresh installation status.
-4. Select a Claude Code model: `opus`, `sonnet`, `haiku`, or `fable`. These are CLI aliases, not pinned underlying versions.
+2. Open Just Learn Things. If no models are chosen yet and no other provider is connected, it starts on Claude Code by itself: `opus` for Main, `haiku` for Light and `sonnet` for Vision. There is no key to enter. If it was open already, click **Connect Claude** in the setup dialog.
+3. Change the models in Settings: `opus`, `sonnet`, `haiku`, or `fable`. These are CLI aliases, not pinned underlying versions.
+
+The app looks for the executable in the server's `PATH`, the native installer's folder, Homebrew, npm's global folder, Nix, Volta, Bun, pnpm, and the Node versions of nvm, fnm, asdf and mise, because an app opened from the desktop doesn't get a terminal's `PATH`. On Windows it runs `claude.exe`, also from inside an npm install, never `claude.cmd`.
+
+Claude Code is on unless you turn it off in **Settings → Providers and keys → External CLI → Claude Code**. **Check again** there refreshes its installation status.
 
 The minimum version is **2.1.259** ([contract](../src/core/contracts/claude-code.ts)). The check runs only `--version`, not authentication or inference. Fresh model processes check again (once per executable: again only when the file is replaced or updated) and refuse old/unverifiable versions. Passing proves neither account access, quota, billing method, nor complete protocol compatibility.
 
-Install, update, sign in, and change CLI accounts externally. Just Learn Things has no CLI account-status or reauthentication control. Disabling the opt-in blocks future requests without rewriting model selections or signing out the CLI; it does not interrupt an already admitted turn. Use normal cancellation for running work.
+Install, update, sign in, and change CLI accounts externally. Just Learn Things has no CLI account-status or reauthentication control. Turning it off blocks future requests without rewriting model selections or signing out the CLI; it does not interrupt an already admitted turn. Use normal cancellation for running work.
 
 ## What goes through the CLI
 
@@ -47,7 +50,7 @@ Dollar costs remain **unpriced** and menus say **CLI billing**. Just Learn Thing
 
 | Symptom | Check |
 | --- | --- |
-| Model absent/unavailable | Enable opt-in; check executable discovery under the server's OS user/environment. |
+| Model absent/unavailable | Turn Claude Code on in Settings; check executable discovery under the server's OS user/environment. |
 | Not found, unchecked, or update required | Repair/update the external executable, then **Check again**. The bounded version probe times out after five seconds. |
 | Meets minimum but requests fail | Check native authentication, routing, model access, and quota externally. |
 | MCP identity/admission error | Investigate installed-CLI compatibility; do not bypass the bridge's admission checks. |
