@@ -29,7 +29,7 @@ function zonosAddedPiece(pin: ZonosPin): Piece {
 				"pip", "install", "--require-hashes", "--no-deps", "--no-build", "--no-config", "--quiet",
 				"--python", managedPython(ctx.paths, pin.python), "--target", target, "-r", LOCK,
 			]);
-			fs.rmSync(ctx.paths.uvCache, { recursive: true, force: true });
+			try { fs.rmSync(ctx.paths.uvCache, { recursive: true, force: true }); } catch { /* held open (Windows): the next env empties it */ }
 			ctx.progress(pin.envBytes);
 			moveIntoPlace(target, ctx.paths.zonosEnv);
 		},
