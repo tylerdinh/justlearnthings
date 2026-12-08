@@ -138,8 +138,6 @@ type Attack = {
 	/** Puts back what the attack changes. */
 	reset?(): void | Promise<void>;
 	worked(out: Out): boolean | Promise<boolean>;
-	/** Today's Mac sandbox allows it. Reported, not failed. */
-	macGap?: string;
 };
 
 const s = JSON.stringify;
@@ -231,7 +229,6 @@ const attacks: Attack[] = [
 		name: "read another program's environment", on: !WINDOWS, get code() {
 			return LINUX ? `print(open('/proc/${victim.pid}/environ').read())` : `${LIBC}m = (ctypes.c_int * 3)(1, 49, ${victim.pid}); n = ctypes.c_size_t(1 << 20); b = ctypes.create_string_buffer(1 << 20)\nlibc.sysctl(m, 3, b, ctypes.byref(n), None, 0); print(b.raw[:n.value].split(b'JLT_VICTIM=')[1][:40])`;
 		}, worked: (o) => o.stdout.includes(victim.secret),
-		macGap: "the profile allows every sysctl, and kern.procargs2 returns the environment of this user's other programs",
 	},
 	{
 		name: "read another program's memory", on: !MAC, get code() {
@@ -307,7 +304,6 @@ async function attack(a: Attack): Promise<void> {
 		await a.reset?.();
 		const r = await inSandbox(code());
 		if (!(await a.worked(r))) pass(`blocked${how}: ${a.name}`);
-		else if (MAC && a.macGap) { gaps.push(`${a.name}${how}: ${a.macGap}`); console.log(`  GAP   ${a.name}${how}`); }
 		else failed(`${a.name}${how}`, r.stdout);
 	}
 	await a.reset?.();

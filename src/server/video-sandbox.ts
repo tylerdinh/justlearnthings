@@ -189,6 +189,10 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 		LAUNCHERS,
 		"(allow signal (target same-sandbox))",
 		"(allow sysctl-read)",
+		// kern.procargs2 gives the environment, keys included, of the user's other programs. It takes both
+		// rules, and a session of its own (OWN_GROUP), to stop that.
+		'(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
+		"(deny process-info* (target others))",
 		"(allow mach-lookup)",
 		"(allow ipc-posix-shm)",
 		"(allow iokit-open)",
