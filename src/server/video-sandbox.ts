@@ -299,7 +299,9 @@ async function launch(python: string, args: string[], o: SandboxRun): Promise<Sa
 	if (refusal) throw new SandboxError(refusal);
 	if (args.length === 0 && r.code !== 0) throw new SandboxError(r.timedOut ? "Setting up the video sandbox took too long." : `The video sandbox didn't start: ${r.stderr.trim().split("\n").at(-1) || `exit ${r.code}`}`);
 	// Windows gives the same error for a file in use or a folder opened as a file, so a path the run may write isn't a refusal.
-	return { ...r, denied: r.denied.filter((p) => !inside(realish(path.resolve(/* turbopackIgnore: true */ o.cwd, p)), write)) };
+	// The run chose these paths, so they are only compared: looking one up could reach another program or computer for it.
+	const cwd = realish(o.cwd);
+	return { ...r, denied: r.denied.filter((p) => !inside(path.resolve(/* turbopackIgnore: true */ cwd, p), write)) };
 }
 
 // On Windows, Electron's rmSync follows a folder link and empties what it points at.
