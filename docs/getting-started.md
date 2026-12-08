@@ -12,9 +12,9 @@ The app downloads the tools it needs (LaTeX first, video and dictation tools whe
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
 | Practice sets (PDF, made with LaTeX) | Yes | Yes | Yes |
-| Videos | Yes | Not yet | Yes |
+| Videos | Yes | Yes | Yes |
 | Dictation | Yes | Yes | Yes |
-| Cloned voices | Yes | Not yet | Yes |
+| Cloned voices | Yes | Yes | Yes |
 
 ### Mac
 
@@ -23,6 +23,8 @@ You need Apple silicon and macOS 14 or later. Open the `.dmg` and drag the app t
 ### Windows
 
 You need 64-bit (x64) Windows 10 or 11. Open the `-setup.exe`. The installer isn't signed, so SmartScreen may say "Windows protected your PC": click **More info**, then **Run anyway**. The app installs for your account only, needs no administrator, and opens when it's done.
+
+Videos run their drawing code in a sandbox, which needs the Windows Firewall service and a drive with file permissions (NTFS). Windows lets every sandboxed app read the environment variables saved for your account, where API keys often are, so before the first video the app takes that permission away. Variables saved for the whole computer stay readable.
 
 To remove it, use **Settings → Apps → Installed apps**. Your [data](#data-privacy-and-usage) stays until you delete its folder.
 

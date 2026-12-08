@@ -60,9 +60,9 @@ The builds aren't signed, which is why Mac and Windows ask. [Getting started](do
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
 | Practice sets (PDF, made with LaTeX) | Yes | Yes | Yes |
-| Videos | Yes | Not yet | Yes |
+| Videos | Yes | Yes | Yes |
 | Dictation | Yes | Yes | Yes |
-| Cloned voices | Yes | Not yet | Yes |
+| Cloned voices | Yes | Yes | Yes |
 
 Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional web search needs a key for one of the supported search engines; dictation runs on your machine with Whisper. See [Getting started](docs/getting-started.md) for models, search, dictation, files, and notes imports.
 
