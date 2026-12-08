@@ -186,6 +186,9 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 		"(version 1)",
 		"(deny default)",
 		"(allow process-exec process-fork)",
+		// Stop ends the process group, so nothing may leave it: setpgid, setsid and posix_spawn, which can do either.
+		// Without posix_spawn, os.system fails; subprocess works.
+		"(deny syscall-unix (syscall-number 82 147 244))",
 		LAUNCHERS,
 		"(allow signal (target same-sandbox))",
 		"(allow sysctl-read)",
@@ -344,7 +347,7 @@ function start(cmd: string, args: string[], o: SandboxRun, s: { cwd: string; env
 		child.stdin?.on("error", () => { /* it ended first, and says why */ }).end(s.input);
 		const kill = () => killTree(child);
 		// What the program left running. On Windows the launcher does this.
-		if (LINUX) child.on("exit", kill);
+		if (!WINDOWS) child.on("exit", kill);
 		const timer = setTimeout(() => { timedOut = true; kill(); }, o.timeoutMs);
 		const onAbort = () => kill();
 		o.signal?.addEventListener("abort", onAbort, { once: true });

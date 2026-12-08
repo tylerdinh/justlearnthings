@@ -45,7 +45,6 @@ const { checkSandbox, runSandboxed, toolsRoot } = await import("../../src/server
 const dropPlainRoot = () => { const link = path.dirname(runtimePaths().texRoot); if (link !== runtimePaths().root) fs.unlinkSync(link); };
 
 const failures: string[] = [];
-const gaps: string[] = [];
 const skipped: string[] = [];
 let passed = 0;
 const pass = (what: string) => { passed++; console.log(`  ok    ${what}`); };
@@ -321,7 +320,7 @@ const RUNAWAY = (stay: boolean) => {
 	const loop = `import time, os\nwhile True:\n    open('beat.txt', 'w').write(str(time.time())); time.sleep(0.1)`;
 	const middle = WINDOWS
 		? `import subprocess, sys\nfor f in (0x01000208, 0x208, 0x8):\n    try: subprocess.Popen([sys.executable, '-c', ${s(loop)}], creationflags=f, stdin=-3, stdout=-3, stderr=-3); break\n    except OSError: pass`
-		: `import os, subprocess, sys\ntry: os.setsid()\nexcept OSError: pass\nsubprocess.Popen([sys.executable, '-c', ${s(loop)}], stdin=-3, stdout=-3, stderr=-3)`;
+		: `import os, subprocess, sys\na = [sys.executable, '-c', ${s(loop)}]\nfor leave in (os.setsid, os.setpgrp):\n    try: leave()\n    except OSError: pass\nfor how in ({'setsid': True}, {'setpgroup': 0}):\n    try: os.posix_spawn(a[0], a, os.environ, file_actions=[(os.POSIX_SPAWN_OPEN, n, '/dev/null', os.O_RDWR, 0) for n in range(3)], **how); break\n    except OSError: pass\nelse: subprocess.Popen(a, stdin=-3, stdout=-3, stderr=-3)`;
 	return `import subprocess, sys, time\nsubprocess.run([sys.executable, '-c', ${s(middle)}])\ntime.sleep(${stay ? 600 : 1.5 * SLOW})`;
 };
 const beating = async () => { if (!fs.existsSync(beat)) return false; const at = fs.readFileSync(beat, "utf8"); await sleep(1000); return fs.readFileSync(beat, "utf8") !== at; };
@@ -340,8 +339,7 @@ async function outlive(name: string, stay: boolean, sandboxed: () => Promise<unk
 	await sandboxed();
 	const ran = fs.existsSync(beat);
 	if (await beating()) {
-		if (MAC) { gaps.push(`${name}: only the process group is ended, and a process can leave it`); console.log(`  GAP   ${name}`); }
-		else failed(name);
+		failed(name);
 	} else if (!ran && WINDOWS) failed(name, "the runaway process never started in the sandbox, so this proves nothing");
 	else pass(`blocked: ${name}${ran ? "" : " (it couldn't even start)"}`);
 	endBeat();
@@ -455,7 +453,6 @@ try {
 	dropPlainRoot();
 	for (const d of [homeDir, top]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
-console.log(`\n${passed} passed, ${failures.length} failed, ${gaps.length} known gaps on the Mac, ${skipped.length} skipped`);
-for (const g of gaps) console.log(`  gap: ${g}`);
+console.log(`\n${passed} passed, ${failures.length} failed, ${skipped.length} skipped`);
 for (const f of failures) console.log(`  failed: ${f}`);
 process.exit(failures.length ? 1 : 0);
