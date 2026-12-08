@@ -1,0 +1,34 @@
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 436bfe3..bd77393 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -16252,11 +16252,28 @@ static ggml_backend_dev_t ggml_backend_vk_reg_get_device(ggml_backend_reg_t reg,
+     return devices[device];
+ }
+ 
++// The device's driver, as "name version": a check of the device stands until this changes.
++static const char * voice_engine_driver(ggml_backend_dev_t dev) {
++    static std::string text;
++    const size_t idx = ((ggml_backend_vk_device_context *) dev->context)->device;
++    vk::PhysicalDeviceDriverProperties driver;
++    vk::PhysicalDeviceProperties2 props;
++    props.pNext = &driver;
++    vk_instance.instance.enumeratePhysicalDevices()[vk_instance.device_indices[idx]].getProperties2(&props);
++    text = std::string(driver.driverName.data()) + " " + std::string(driver.driverInfo.data()) + " " + std::to_string(props.properties.driverVersion);
++    return text.c_str();
++}
++
++static void * ggml_backend_vk_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
++    UNUSED(reg);
++    return strcmp(name, "voice_engine_driver") == 0 ? (void *) voice_engine_driver : nullptr;
++}
++
+ static const struct ggml_backend_reg_i ggml_backend_vk_reg_i = {
+     /* .get_name         = */ ggml_backend_vk_reg_get_name,
+     /* .get_device_count = */ ggml_backend_vk_reg_get_device_count,
+     /* .get_device       = */ ggml_backend_vk_reg_get_device,
+-    /* .get_proc_address = */ NULL,
++    /* .get_proc_address = */ ggml_backend_vk_reg_get_proc_address,
+ };
+ 
+ ggml_backend_reg_t ggml_backend_vk_reg() {
