@@ -105,7 +105,6 @@ export function ToolsPage() {
 	return (
 		<div data-testid="group-tools">
 			{items?.map((tool) => <ToolRow key={tool.item} tool={tool} runtime={runtime} onItems={setItems} />)}
-			<p className="mt-3 text-[12.5px] text-jlt-mute">(uv and Python are only fetched when a Python env has to be built for you.)</p>
 		</div>
 	);
 }

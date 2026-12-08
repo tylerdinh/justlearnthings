@@ -5,19 +5,16 @@ import { cn } from "@/lib/utils";
 
 export function SettingsSection({
 	title,
-	hint,
 	children,
 	testid,
 }: {
 	title: string;
-	hint?: string;
 	children: React.ReactNode;
 	testid?: string;
 }) {
 	return (
 		<section data-testid={testid} className="px-8 py-6"><div className="max-w-[640px]">
 			<h2 className="font-ui text-[22px] font-normal tracking-[-0.4px] text-foreground">{title}</h2>
-			{hint && <p className="mt-1 text-[13px] text-jlt-mute">{hint}</p>}
 			<div className="mt-5 flex flex-col gap-3">{children}</div></div>
 		</section>
 	);

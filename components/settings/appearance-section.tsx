@@ -12,7 +12,7 @@ export function GraphSection({
 }) {
 	return (
 		<>
-			<SettingsRow label="Build the graph from lessons" hint="When off, lessons stop adding claims" testid="graph-row-enabled">
+			<SettingsRow label="Build the graph from lessons" testid="graph-row-enabled">
 				<Toggle
 					checked={graph?.enabled ?? true}
 					label="extraction enabled"

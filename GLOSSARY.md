@@ -27,6 +27,14 @@ _Avoid_: Practice (on its own), quiz
 **Summary**:
 The first page of a graded practice set's results: the score by question, then its Strengths and Growth areas.
 
+**Question type**:
+The form a problem takes: Multiple choice, Select all that apply, Short answer or Free response. A practice set asks for one or more.
+_Avoid_: Long answer (for Free response), question format
+
+**Question mix**:
+How many problems of each question type a practice set asks for, when the learner sets one. The set's problems then total its sum, grouped by type.
+_Avoid_: Split, breakdown, type counts
+
 **Keyword**:
 One of 1 to 3 short topic labels on a problem, naming the skill it tests. Results group by keyword. A problem without keywords uses its title.
 

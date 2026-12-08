@@ -346,14 +346,14 @@ export function SettingsDialogBody({
 										onDeletePromptOverride={deletePromptOverride}
 										onCompactionChange={(next: CompactionSettings) => write("compaction", next)} />
 									<SettingsGroup label="Videos" testid="group-videos">
-										<SettingsRow label="Write scenes in parallel" hint="New. A full video's scenes get their animation code at the same time, which is faster." testid="videos-row-parallel">
+										<SettingsRow label="Write scenes in parallel" testid="videos-row-parallel">
 											<Toggle checked={record.videos?.parallelScenes ?? true} label="Write scenes in parallel" onChange={(on) => void write("videos", { ...record.videos, parallelScenes: on })} />
 										</SettingsRow>
 									</SettingsGroup>
 								</SettingsSection>
 							)}
 							{active === "keys" && (
-								<SettingsSection title="Providers and keys" hint="Stored on this computer only" testid="section-keys">
+								<SettingsSection title="Providers and keys" testid="section-keys">
 									<KeysSection part="providers" initialRow={initialRow ?? undefined} />
 								</SettingsSection>
 							)}
@@ -387,7 +387,7 @@ export function SettingsDialogBody({
 								</SettingsSection>
 							)}
 							{active === "prompts" && (
-								<SettingsSection title="Prompts and tools" hint="Prompt edits apply to new turns" testid="section-prompts">
+								<SettingsSection title="Prompts and tools" testid="section-prompts">
 									<AgentSection part="prompts" agent={record.agent} fileAccessError={fileAccessError} models={record.models} graph={record.graph} compaction={record.compaction}
 										onModelsChange={(next: ModelsSettings) => void write("models", next)}
 										onSectionChange={(next, confirms) => write("agent", next, confirms && (stored => confirms(stored.agent ?? {})))}
@@ -396,7 +396,7 @@ export function SettingsDialogBody({
 								</SettingsSection>
 							)}
 							{active === "keyboard" && (
-								<SettingsSection title="Shortcuts" hint="Stored on this device" testid="section-keyboard">
+								<SettingsSection title="Shortcuts" testid="section-keyboard">
 									<KeyboardSection />
 								</SettingsSection>
 							)}
