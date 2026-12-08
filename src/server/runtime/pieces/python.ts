@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Piece } from "../manifest.ts";
-import { moveIntoPlace, output } from "./common.ts";
+import { isUnder } from "../platform.ts";
+import { managedPython, moveIntoPlace, output } from "./common.ts";
 
 export type PythonPin = { version: string; bytes: number };
 
@@ -14,26 +15,29 @@ export function pythonPiece(pin: PythonPin): Piece {
 		needs: ["uv"],
 		async install(ctx) {
 			const dir = path.join(ctx.stage, "python");
-			// --no-bin: no python3.12 links in ~/.local/bin.
-			await ctx.run(ctx.paths.uv, ["python", "install", pin.version, "--install-dir", dir, "--no-bin", "--no-config", "--quiet"]);
+			// --no-bin: no python3.12 links in ~/.local/bin. --no-registry: no entry among the user's own Pythons on Windows.
+			await ctx.run(ctx.paths.uv, ["python", "install", pin.version, "--install-dir", dir, "--no-bin", "--no-registry", "--no-config", "--quiet"]);
 			relativeLinks(dir);
 			ctx.progress(pin.bytes);
 			moveIntoPlace(dir, ctx.paths.pythonInstalls);
 		},
 		async verify(p) {
 			const found = await output(p.uv, ["python", "find", pin.version, "--managed-python", "--no-python-downloads", "--no-config"], p);
-			return !!found && found.trim().startsWith(p.pythonInstalls + path.sep);
+			return !!found && isUnder(found.trim(), p.pythonInstalls) && fs.existsSync(managedPython(p, pin.version));
 		},
 	};
 }
 
 // uv links `cpython-3.12-…` by absolute path; relative links keep the folder working after a move.
+// On Windows the link is a junction, which can only be absolute, so it goes: nothing uses that name.
 function relativeLinks(dir: string, root = dir): void {
 	for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
 		const p = path.join(dir, e.name);
 		if (e.isSymbolicLink()) {
 			const target = fs.readlinkSync(p);
-			if (path.isAbsolute(target) && target.startsWith(root + path.sep)) {
+			if (process.platform === "win32") {
+				fs.unlinkSync(p);
+			} else if (path.isAbsolute(target) && target.startsWith(root + path.sep)) {
 				fs.rmSync(p);
 				fs.symlinkSync(path.relative(dir, target), p);
 			}

@@ -1,0 +1,26 @@
+name: Voice engine
+
+# Builds the engine that speaks in cloned voices on Windows and Linux (voice-engine/). By hand: download the
+# artifact, put both archives in voice-engine/, and the sizes and SHA-256s from the log into pins.ts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux x64 and Windows x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash scripts/build-voice-engine.sh "$RUNNER_TEMP/voice-engine"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice-engine
+          path: ${{ runner.temp }}/voice-engine/*.tar.xz
+          if-no-files-found: error
+          compression-level: 0

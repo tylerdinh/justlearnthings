@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
 			".env*",
 			".git/**",
 			"**/.git/**",
+			"**/__pycache__/**",
 		],
 	},
 	// The tracer can't see runtime-resolved paths, dynamic requires of
@@ -56,11 +57,11 @@ const nextConfig: NextConfig = {
 			"node_modules/@earendil-works/pi-ai/dist/auth/oauth/{load,github-copilot,xai,device-code,trusted-url}.js",
 			"node_modules/@earendil-works/pi-ai/dist/utils/sleep.js",
 			"node_modules/@earendil-works/pi-agent-core/dist/**/*.json",
-			// Python files and wheels are read from disk at run time, never imported.
-			"python/video_utils/**/*.py",
-			"python/*.lock",
-			"python/wheels/*.whl",
-			"python/wheels/LICENSES/**/*",
+			// Python files, locks and wheels are read from disk at run time, never imported. Whole
+			// folders, because names differ by platform; build-server.mjs drops what only others need.
+			"python/**/*",
+			"src/server/whisper/**/*",
+			"voice-engine/**/*",
 			// Turbopack applies the **/data/**/* exclude while traversing, which prunes
 			// GoogleAuth's dependency chain; includes apply after traversal.
 			"node_modules/gcp-metadata/**/*",

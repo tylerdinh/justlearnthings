@@ -31,6 +31,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
 
+  # main's branch protection requires these three by name, so a renamed or removed one blocks every merge.
   standalone:
     name: Standalone (${{ matrix.platform }})
     strategy:
@@ -61,3 +62,9 @@ jobs:
       - run: node scripts/smoke-provider-runtime.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
+      - run: node scripts/smoke-quit.mjs
+
+  # Windows and Linux: packages, installs and starts the app.
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml

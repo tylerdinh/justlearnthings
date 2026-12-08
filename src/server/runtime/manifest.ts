@@ -2,14 +2,19 @@ import type { PieceId } from "../../core/runtime-status.ts";
 export type { PieceId, PieceStatus } from "../../core/runtime-status.ts";
 import type { RuntimePaths } from "./paths.ts";
 import { PINS, TEX_PACKAGES } from "./pins.ts";
+import { runtimePlatform } from "./platform.ts";
 import { ffmpegPiece } from "./pieces/ffmpeg.ts";
 import { kokoroPiece } from "./pieces/kokoro.ts";
 import { pythonPiece } from "./pieces/python.ts";
 import { texPiece } from "./pieces/tex.ts";
 import { uvPiece } from "./pieces/uv.ts";
 import { videoEnvPiece } from "./pieces/video-env.ts";
+import { voiceEnginePiece } from "./pieces/voice-engine.ts";
 import { whisperEnvPiece, whisperModelPiece } from "./pieces/whisper.ts";
 import { zonosEnvPiece, zonosModelPiece } from "./pieces/zonos.ts";
+
+// `path`: folders to look in before PATH.
+export type RunIn = { cwd?: string; path?: string[]; env?: Record<string, string> };
 
 export type InstallCtx = {
 	paths: RuntimePaths;
@@ -17,7 +22,7 @@ export type InstallCtx = {
 	stage: string;
 	signal: AbortSignal;
 	download(url: string, sha256: string, bytes: number): Promise<string>;
-	run(cmd: string, args: string[], o?: { cwd?: string }): Promise<void>;
+	run(cmd: string, args: string[], o?: RunIn): Promise<void>;
 	progress(doneBytes: number): void;
 };
 
@@ -43,9 +48,12 @@ export const REASON_LABELS: Record<PieceId, string> = {
 	"whisper-model": "Dictation model",
 	"zonos-env": "Voice clone Python",
 	"zonos-model": "Voice clone model",
+	"voice-engine": "Voice clone engine",
 };
 
 export { PINS, TEX_PACKAGES } from "./pins.ts";
+
+const engine = PINS.zonos.engine[runtimePlatform() ?? "mac-arm64"];
 
 // TeX first, so practice PDFs work soonest.
 export const PIECES: Piece[] = [
@@ -59,4 +67,6 @@ export const PIECES: Piece[] = [
 	whisperModelPiece(PINS.whisper),
 	zonosEnvPiece(PINS.zonos),
 	zonosModelPiece(PINS.zonos.model),
+	// A Mac speaks through MLX, in zonos-env.
+	...(engine ? [voiceEnginePiece(engine)] : []),
 ];

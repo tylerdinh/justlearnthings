@@ -1,15 +1,46 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { toolPaths } from "../../own-tools.ts";
 import type { Piece } from "../manifest.ts";
+import { forPlatform, removeTree } from "../platform.ts";
 import { buildEnv, type Download, managedPython, moveIntoPlace, output, PYTHON_DIR, shortDigest } from "./common.ts";
 
 export type ZonosModelPin = { revision: string; files: readonly Download[] };
 export type ZonosPin = { python: string; envBytes: number; model: ZonosModelPin };
 
-const LOCK = path.join(PYTHON_DIR, "zonos-requirements.lock");
+const ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
+const LOCK = path.join(PYTHON_DIR, ON_MAC ? "zonos-requirements.lock" : "zonos-requirements-x64.lock");
 const WHEELS = path.join(PYTHON_DIR, "wheels");
 
+// What narration imports beyond the dictation env. Run in that env, with this folder added.
+const ADDED_PY = "import sys; sys.path.append(sys.argv[1]); import faster_whisper, scipy.ndimage, scipy.signal";
+
+// Windows and Linux: a folder of packages for the dictation env's Python, not an env of its own.
+function zonosAddedPiece(pin: ZonosPin): Piece {
+	return {
+		id: "zonos-env",
+		label: "Voice clone Python",
+		version: `${pin.python}+${shortDigest(fs.readFileSync(LOCK))}`,
+		bytes: pin.envBytes,
+		needs: ["uv", "python", "whisper-env"],
+		async install(ctx) {
+			const target = path.join(ctx.stage, "zonos");
+			await ctx.run(ctx.paths.uv, [
+				"pip", "install", "--require-hashes", "--no-deps", "--no-build", "--no-config", "--quiet",
+				"--python", managedPython(ctx.paths, pin.python), "--target", target, "-r", LOCK,
+			]);
+			try { removeTree(ctx.paths.uvCache); } catch { /* held open (Windows): the next env empties it */ }
+			ctx.progress(pin.envBytes);
+			moveIntoPlace(target, ctx.paths.zonosEnv);
+		},
+		async verify(p) {
+			return (await output(toolPaths(p).dictationPython, ["-I", "-c", ADDED_PY, p.zonosEnv], p)) !== null;
+		},
+	};
+}
+
 export function zonosEnvPiece(pin: ZonosPin): Piece {
+	if (!ON_MAC) return zonosAddedPiece(pin);
 	return {
 		id: "zonos-env",
 		label: "Voice clone Python",

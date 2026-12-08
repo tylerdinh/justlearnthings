@@ -1,4 +1,4 @@
-export type PieceId = "tex" | "uv" | "python" | "video-env" | "kokoro" | "ffmpeg" | "whisper-env" | "whisper-model" | "zonos-env" | "zonos-model";
+export type PieceId = "tex" | "uv" | "python" | "video-env" | "kokoro" | "ffmpeg" | "whisper-env" | "whisper-model" | "zonos-env" | "zonos-model" | "voice-engine";
 
 export type PieceStatus = {
 	id: PieceId;
@@ -15,10 +15,35 @@ export type PieceStatus = {
 
 export type Feature = "practice" | "videos" | "dictation" | "voice";
 
+export type RuntimePlatform = "mac-arm64" | "linux-x64" | "win-x64";
+
+/** Where each feature's tools can be installed. Add a platform only once the feature works there. */
+export const FEATURE_PLATFORMS: Record<Feature, readonly RuntimePlatform[]> = {
+	practice: ["mac-arm64", "win-x64", "linux-x64"],
+	videos: ["mac-arm64", "win-x64", "linux-x64"],
+	dictation: ["mac-arm64", "win-x64", "linux-x64"],
+	voice: ["mac-arm64", "win-x64", "linux-x64"],
+};
+
+const PLATFORM_NAMES: Record<RuntimePlatform, string> = {
+	"mac-arm64": "a Mac with Apple silicon",
+	"win-x64": "a Windows PC (x64)",
+	"linux-x64": "a Linux PC (x64)",
+};
+
+/** `what` is plural: "Videos need a Mac with Apple silicon." */
+export function platformNeeds(what: string, feature: Feature): string {
+	const names = (Object.keys(PLATFORM_NAMES) as RuntimePlatform[]).filter((p) => FEATURE_PLATFORMS[feature].includes(p)).map((p) => PLATFORM_NAMES[p]);
+	return `${what} need ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}.`;
+}
+
 export type FeatureStage = "ready" | "setting-up" | "needs-choice" | "failed" | "unavailable";
 
 export type RuntimeStatus = {
+	/** Setup runs on this computer, for at least one feature. */
 	supported: boolean;
+	/** Which features this computer can have at all. */
+	supports: Record<Feature, boolean>;
 	/** Setup never runs here (CI): the UI shows nothing. */
 	skipped: boolean;
 	/** False until every wanted piece's state is known; the UI shows nothing before then. */

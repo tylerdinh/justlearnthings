@@ -5,7 +5,7 @@ import { useNotifyHub } from "@/components/server-events";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { Button } from "@/components/ui/button";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
-import type { Feature, RuntimeStatus } from "@/src/core";
+import { platformNeeds, type Feature, type RuntimeStatus } from "@/src/core";
 
 /** The status, refetched when the server says it changed and after a reconnect. */
 export function useRuntimeStatus(): RuntimeStatus | null {
@@ -143,7 +143,7 @@ function VideoSetupCard() {
 
 export function VideoSetupNote({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status)) return null;
-	if (!status.supported) return <p role="alert" className={NOTE}>Videos need a Mac with Apple silicon.</p>;
+	if (!status.supports.videos) return <p role="alert" className={NOTE}>{platformNeeds("Videos", "videos")}</p>;
 	if (status.stage.videos === "needs-choice") return <VideoSetupCard />;
 	return <SetupNote status={status} feature="videos" />;
 }

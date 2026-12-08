@@ -13,10 +13,10 @@ type Status = { model: string; state: string; message?: string; percent?: number
 export function dictationStatusLine(status: Status | null): string {
 	if (!status) return "Checking";
 	switch (status.state) {
-		case "ready": return "Ready, running on this Mac";
+		case "ready": return "Ready, running on this computer";
 		case "setting-up": return `Setting up… (${status.percent ?? 0}%)`;
 		case "starting": return "Loading the model";
-		case "idle": return "Runs on this Mac; loads when you first dictate";
+		case "idle": return "Runs on this computer; loads when you first dictate";
 		default: return status.message ?? "Unavailable";
 	}
 }

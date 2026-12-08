@@ -1,6 +1,66 @@
 # Getting started
 
+## Install
+
 Download Just Learn Things from [GitHub Releases](https://github.com/tylerdinh/justlearnthings/releases). For running from source, see [Development](development.md).
+
+The app downloads the tools it needs (LaTeX first, video and dictation tools when you use them) into its own folder. It installs nothing else on your computer.
+
+<!-- WHAT WORKS WHERE: the only claims in this file about features by system. Change them together with FEATURE_PLATFORMS in src/core/runtime-status.ts. -->
+
+| | Mac (Apple silicon) | Windows (x64) | Linux (x64) |
+| --- | --- | --- | --- |
+| Lessons and the knowledge graph | Yes | Yes | Yes |
+| Practice sets (PDF, made with LaTeX) | Yes | Yes | Yes |
+| Videos | Yes | Yes | Yes |
+| Dictation | Yes | Yes | Yes |
+| Cloned voices | Yes | Yes | Yes |
+
+### Mac
+
+You need Apple silicon and macOS 14 or later. Open the `.dmg` and drag the app to Applications. The app isn't signed, so macOS blocks it the first time: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
+### Windows
+
+You need 64-bit (x64) Windows 10 or 11. Open the `-setup.exe`. The installer isn't signed, so SmartScreen may say "Windows protected your PC": click **More info**, then **Run anyway**. The app installs for your account only, needs no administrator, and opens when it's done.
+
+Videos run their drawing code in a sandbox, which needs the Windows Firewall service and a drive with file permissions (NTFS). Windows lets every sandboxed app read the environment variables saved for your account, where API keys often are, so before the first video the app takes that permission away. Variables saved for the whole computer stay readable.
+
+To remove it, use **Settings → Apps → Installed apps**. Your [data](#data-privacy-and-usage) stays until you delete its folder.
+
+### Linux
+
+You need a 64-bit (x86_64) desktop system. Videos also need Linux 6.2 or later, which Ubuntu 24.04 has (`uname -r` shows yours): the app runs the code that draws them in a sandbox older kernels can't make.
+
+**Ubuntu, Debian and distributions based on them:** open the `.deb`, or install it from its folder:
+
+```sh
+sudo apt install ./Just.Learn.Things-*-amd64.deb
+```
+
+`sudo apt remove justlearnthings` removes it. Your [data](#data-privacy-and-usage) stays until you delete its folder.
+
+**Other distributions:** the `.AppImage` is the whole app in one file. Allow it to run and open it:
+
+```sh
+chmod +x Just.Learn.Things-*.AppImage
+./Just.Learn.Things-*.AppImage
+```
+
+**If the AppImage says it can't start:** the app shows web content in a sandbox, so that a page can't reach your files. Ubuntu 23.10 and later let only programs with an AppArmor profile make one. The `.deb` installs that profile; an AppImage can't. Use the `.deb`, or move the AppImage to `~/Applications` and add a profile for it once:
+
+```sh
+sudo tee /etc/apparmor.d/justlearnthings-appimage > /dev/null <<EOF
+abi <abi/4.0>,
+include <tunables/global>
+profile justlearnthings-appimage "$HOME/Applications/Just.Learn.Things-*.AppImage" flags=(unconfined) {
+  userns,
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/justlearnthings-appimage
+```
+
+Don't start it with `--no-sandbox`: that removes the protection instead of allowing it.
 
 ## Connect models
 
@@ -57,15 +117,17 @@ The graph stores propositions and reasoning chains with source provenance, **not
 
 Chats, graph records, settings, and credentials live on your machine. Packaged desktop data normally lives under:
 
-| OS | Learning-data folder |
-| --- | --- |
-| macOS | `~/Library/Application Support/Just Learn Things/data` |
-| Windows | `%APPDATA%\Just Learn Things\data` |
-| Linux | `$XDG_CONFIG_HOME/Just Learn Things/data`, or `~/.config/Just Learn Things/data` |
+| OS | Learning-data folder | Downloaded tools |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/Just Learn Things/data` | `runtime`, beside `data` |
+| Windows | `%APPDATA%\Just Learn Things\data` | `%LOCALAPPDATA%\JustLearnThings\runtime` |
+| Linux | `$XDG_CONFIG_HOME/Just Learn Things/data`, or `~/.config/Just Learn Things/data` | `runtime`, beside `data` |
 
-API-key files sit beside `data`, not inside it. They are plaintext with restrictive file permissions, not an encrypted vault. Keep complete profiles private; do not share credential files or raw debug captures in bug reports.
+The tools can take several gigabytes. You can delete their folder while the app is closed; it downloads what it needs again. If your Windows account name has letters like ë or 学, there is also a link to that folder in `%ProgramData%`, named `JustLearnThings-` and some letters, because LaTeX can't read such names.
 
-**Local storage does not mean local-only processing.** Configured models, subscription/CLI services, web research, and dictation can receive content. A local custom model is a separate setup choice, not an offline guarantee for other enabled services.
+API-key files sit beside `data`, not inside it. They are plaintext that only your account can read (file permissions on macOS and Linux, your private `%APPDATA%` folder on Windows), not an encrypted vault. Keep complete profiles private; do not share credential files or raw debug captures in bug reports.
+
+**Local storage does not mean local-only processing.** Configured models, subscription/CLI services, and web research can receive content. A local custom model is a separate setup choice, not an offline guarantee for other enabled services.
 
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 

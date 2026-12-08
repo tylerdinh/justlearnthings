@@ -1,11 +1,16 @@
-# Video env (Python 3.12, aarch64-apple-darwin). Re-lock: see README.md.
-# pycairo (manim), docopt (num2words) and srt (manim) have no macOS wheels on
-# PyPI; they come from wheels/, built by scripts/build-python-wheels.sh.
+# Video env (Python 3.12), one lock per platform. Re-lock: see README.md.
+# docopt (num2words), srt (manim), pycairo (manim; Mac and Linux) and manimpango
+# (manim; Linux) have no wheels on PyPI; they come from wheels/, built by
+# scripts/build-python-wheels.sh and scripts/build-python-wheels-linux.sh.
 --find-links wheels
 manim==0.22.1
 kokoro==0.9.4
 misaki==0.9.4
-torch==2.15.0
+torch==2.15.0 ; sys_platform != 'linux'
+# PyPI's Linux torch brings gigabytes of CUDA; this is PyTorch's own CPU build.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == 'linux'
+# The C++ runtime torch and others need and Windows doesn't come with (see video-env.ts).
+msvc-runtime==14.51.36231 ; sys_platform == 'win32'
 pymupdf==2.2
 python-pptx==1.0.2
 pydub==0.25.1

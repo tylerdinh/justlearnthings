@@ -8,7 +8,7 @@ import { type DictationLanguage } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
 import { dictationSetup, useRequestFeature, useRetry, useRuntimeStatus } from "@/components/runtime-status";
-import { Segmenter } from "@/components/dictation-segmenter";
+import { DEFAULT_SEGMENTER, Segmenter } from "@/components/dictation-segmenter";
 export { isDictationActive } from "@/components/dictation-state";
 
 // -50..-10 dB shows conversational speech as mid-height bars without pegging.
@@ -61,15 +61,32 @@ async function transcribeSegment(pcm: Int16Array, language: DictationLanguage): 
 	return data.text ?? "";
 }
 
-async function warmDictation(language: DictationLanguage): Promise<string | null> {
+async function warmDictation(language: DictationLanguage): Promise<{ blocker: string | null; join: boolean }> {
 	try {
 		const res = await fetch(`/api/dictation/status?language=${encodeURIComponent(language)}`, { method: "POST" });
-		const data = (await res.json()) as { state?: string; message?: string; percent?: number };
-		if (data.state === "setting-up") return `Setting up… (${data.percent ?? 0}%)`;
-		return data.state === "unsupported" ? data.message ?? "On-device dictation is unavailable." : null;
+		const data = (await res.json()) as { state?: string; message?: string; percent?: number; joinSegments?: boolean };
+		const blocker = data.state === "setting-up" ? `Setting up… (${data.percent ?? 0}%)`
+			: data.state === "unsupported" ? data.message ?? "On-device dictation is unavailable." : null;
+		return { blocker, join: data.joinSegments === true };
 	} catch {
-		return null; // the first segment reports a real failure
+		return { blocker: null, join: false }; // the first segment reports a real failure
 	}
+}
+
+// The next segment to transcribe, with the ones waiting behind it up to a full segment when joining.
+function takeWaiting(waiting: Int16Array[], join: boolean): Int16Array | undefined {
+	const parts = waiting.splice(0, 1);
+	const max = (DEFAULT_SEGMENTER.maxMs / 1000) * DEFAULT_SEGMENTER.sampleRate;
+	let samples = parts[0]?.length ?? 0;
+	while (join && waiting[0] && samples + waiting[0].length <= max) {
+		samples += waiting[0].length;
+		parts.push(waiting.shift()!);
+	}
+	if (parts.length < 2) return parts[0];
+	const out = new Int16Array(samples);
+	let at = 0;
+	for (const p of parts) { out.set(p, at); at += p.length; }
+	return out;
 }
 
 // One app-lifetime AudioContext, created under the click gesture (autoplay
@@ -192,6 +209,8 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	// Segments are transcribed in order while recording continues, so stopping only waits for the tail.
 	const segmenterRef = useRef<Segmenter | null>(null);
 	const chainRef = useRef<Promise<void>>(Promise.resolve());
+	const waitingRef = useRef<Int16Array[]>([]);
+	const joinRef = useRef(false);
 	const languageRef = useRef<DictationLanguage>("multi");
 	const genRef = useRef(0); // bumped on every start/stop; stale async handlers no-op
 	const safetyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -263,10 +282,14 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 
 	const enqueue = useCallback((gen: number, pcm: Int16Array) => {
 		const language = languageRef.current;
+		const waiting = waitingRef.current;
+		waiting.push(pcm);
 		chainRef.current = chainRef.current.then(async () => {
 			if (gen !== genRef.current) return;
+			const next = takeWaiting(waiting, joinRef.current);
+			if (!next) return; // went with an earlier one
 			try {
-				const text = (await transcribeSegment(pcm, language)).trim();
+				const text = (await transcribeSegment(next, language)).trim();
 				if (gen === genRef.current && text) bufferRef.current.push(text);
 			} catch (e) {
 				if (gen === genRef.current) setError(e instanceof Error ? e.message : "Dictation failed");
@@ -291,6 +314,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		bufferRef.current = [];
 		segmenterRef.current = new Segmenter();
 		chainRef.current = Promise.resolve();
+		waitingRef.current = [];
 		const gen = ++genRef.current;
 		let language: DictationLanguage;
 		try {
@@ -306,8 +330,9 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 
 		// The worker warms (model load) while the mic opens; a machine that
 		// cannot run on-device dictation says so before anything records.
-		const blocker = await warmDictation(language);
+		const { blocker, join } = await warmDictation(language);
 		if (gen !== genRef.current) return;
+		joinRef.current = join;
 		if (blocker) {
 			setError(blocker);
 			cleanup();

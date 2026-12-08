@@ -3,7 +3,8 @@
 # Builds the wheels in python/wheels/ that PyPI does not have for Apple
 # silicon, so the runtime's video env installs with no compiler and no
 # Homebrew: pycairo (with cairo, pixman, freetype and libpng built from
-# pinned sources and bundled into the wheel), docopt and srt.
+# pinned sources and bundled into the wheel), docopt and srt (which every
+# platform's env uses). Linux's: build-python-wheels-linux.sh.
 #
 #   bash scripts/build-python-wheels.sh
 #
@@ -18,8 +19,8 @@
 # Dev-time only (Apple silicon Mac with the Xcode command line tools, uv and
 # pkg-config). Every source is checked by SHA-256 (ZONOS3-Mini by its git
 # commit); everything is built for macOS 14 into a temp folder that is removed
-# afterwards. After rebuilding pycairo, docopt and srt, re-lock
-# python/video-requirements.lock (see python/README.md).
+# afterwards. After rebuilding pycairo, docopt and srt, re-lock the video
+# locks in python/ (see python/README.md).
 
 set -euo pipefail
 
@@ -174,8 +175,8 @@ EOF
 echo "• wheels"
 log "$PY" -m pip wheel --no-deps --no-binary :all: --no-build-isolation --require-hashes \
 	-r "$WORK/sdists.txt" -w "$WORK/dist" --no-cache-dir --isolated
-# Only this build's wheels and licenses: the ZONOS3 wheels stay.
-rm -rf "$OUT"/pycairo-*.whl "$OUT"/docopt-*.whl "$OUT"/srt-*.whl "$OUT"/LICENSES/{cairo,pixman,freetype,libpng}
+# Only this build's wheels and licenses: the ZONOS3 and Linux wheels stay.
+rm -rf "$OUT"/pycairo-*-macosx_*.whl "$OUT"/docopt-*.whl "$OUT"/srt-*.whl "$OUT"/LICENSES/{cairo,pixman,freetype,libpng}
 mkdir -p "$OUT"
 # Bundles cairo and its libraries into the wheel (cairo/.dylibs).
 log delocate-wheel -w "$OUT" --require-archs arm64 --require-target-macos-version 14.0 "$WORK/dist"/pycairo-*.whl
@@ -184,7 +185,7 @@ cp "$WORK/dist"/docopt-*.whl "$WORK/dist"/srt-*.whl "$OUT"/
 echo "• check"
 CHECK="$WORK/check"
 mkdir -p "$CHECK"
-(cd "$CHECK" && unzip -q "$OUT"/pycairo-*.whl)
+(cd "$CHECK" && unzip -q "$OUT"/pycairo-*-macosx_*.whl)
 ls "$OUT"/pycairo-1.29.2-cp312-cp312-macosx_14_0_arm64.whl >/dev/null || die "unexpected pycairo wheel tag: $(ls "$OUT")"
 # Every library each binary loads (its own install name aside) is macOS's or inside the wheel.
 while IFS= read -r -d '' bin; do
