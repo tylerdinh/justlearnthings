@@ -72,8 +72,8 @@ for e in os.environ['PATH'].split(';'):
     n = e.split('\\\\')[3] if e.startswith('\\\\\\\\?') else None
     if n:
         b = ctypes.create_unicode_buffer(1000); k = ctypes.WinDLL('kernel32', use_last_error=True); print('device', k.QueryDosDeviceW(n, b, 1000), ctypes.get_last_error(), b.value)
-        for a in (e + '\\\\latex.exe', e.replace('?', '.', 1) + '\\\\latex.exe'):
-            try: r = subprocess.run([a, '--version'], capture_output=True, text=True); print(a, r.returncode, (r.stdout + r.stderr)[:200])
+        for a in [x + '\\\\' + y + '.exe' for x in (e, e.replace('?', '.', 1)) for y in ('latex', 'pdflatex', 'kpsewhich', 'dvisvgm', 'mktexlsr', 'pdftex')]:
+            try: r = subprocess.run([a, '--version'], capture_output=True, text=True); print(a, r.returncode, (r.stdout + r.stderr)[:60])
             except OSError as x: print(a, repr(x))
 print('which', shutil.which('latex'), {k: v for k, v in os.environ.items() if 'TEXMF' in k})
 `;
