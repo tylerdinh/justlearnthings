@@ -16,7 +16,7 @@ const { PIECES } = await import("../../src/server/runtime/manifest.ts");
 const { runPieces } = await import("../../src/server/runtime/engine.ts");
 const { runtimePaths } = await import("../../src/server/runtime/paths.ts");
 const { managedPython } = await import("../../src/server/runtime/pieces/common.ts");
-const { runSandboxed, scrubbedEnv, toolsRoot } = await import("../../src/server/video-sandbox.ts");
+const { runSandboxed, scrubbedEnv } = await import("../../src/server/video-sandbox.ts");
 
 const p = runtimePaths();
 for (const s of await runPieces(PIECES.filter((x) => ["tex", "uv", "python", "ffmpeg"].includes(x.id)), { paths: p, signal: new AbortController().signal, onStatus: () => {} })) console.log(s.id, s.state, s.error ?? "");
@@ -29,7 +29,7 @@ async function inside(label: string, code: string, work = plainWork): Promise<vo
 }
 const outside = (label: string, code: string, work = plainWork, env: NodeJS.ProcessEnv = process.env) => show(label, spawnSync(python, ["-X", "utf8", "-c", code], { cwd: work, env, encoding: "utf8", timeout: 120_000 }));
 const ps = (label: string, command: string) => show(label, spawnSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8" }));
-const acl = (when: string) => ps(`permissions ${when}`, "foreach ($k in 'HKCU:\\', 'HKCU:\\Environment', 'HKCU:\\Software') { \"$k  $((Get-Acl $k).Sddl)\" }");
+const acl = (when: string) => ps(`permissions ${when}`, "foreach ($k in 'Environment', 'Volatile Environment', 'Software') { $k + '  ' + [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($k).GetAccessControl().Sddl }; 'machine  ' + [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment').GetAccessControl().Sddl");
 
 const LATEX = `
 import subprocess, os
@@ -50,9 +50,32 @@ for f in ('t.log', 't.dvi'):
 go('latex', '-interaction=batchmode', '-output-format=dvi', '-halt-on-error', '-output-directory=' + d, d + '/t.tex')
 print(sorted(os.listdir('.')))
 go('dvisvgm', d + '/t.dvi', '-n', '-v', '3', '-o', d + '/t.svg')
-e = {k: v for k, v in os.environ.items() if not k.startswith('TEXMF')}
-go('latex', '-interaction=nonstopmode', 't.tex', env=e)
+os.makedirs('media/Tex', exist_ok=True)
+open('media/Tex/u.tex', 'w').write(open('t.tex').read())
+go('latex', '-interaction=batchmode', '-output-format=dvi', '-halt-on-error', '-output-directory=media/Tex', 'media/Tex/u.tex')
+go('dvisvgm', '--page=1', '--no-fonts', '--verbosity=3', '--output=media/Tex/u.svg', 'media/Tex/u.dvi')
+print(sorted(os.listdir('media/Tex')))
 print(sorted(os.listdir('.')))
+`;
+const PLACES = `
+import winreg as r
+for where, key in ((r.HKEY_CURRENT_USER, 'Environment'), (r.HKEY_CURRENT_USER, 'Volatile Environment'), (r.HKEY_LOCAL_MACHINE, r'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment')):
+    try:
+        k = r.OpenKey(where, key); print(key, [r.EnumValue(k, i)[0] for i in range(r.QueryInfoKey(k)[1])])
+    except OSError as e: print(key, repr(e))
+`;
+const WHERE = `
+import os, shutil, subprocess, ctypes
+for e in os.environ['PATH'].split(';'):
+    try: print(e, len(os.listdir(e)), os.path.exists(e + '\\\\latex.exe'))
+    except OSError as x: print(e, repr(x))
+    n = e.split('\\\\')[3] if e.startswith('\\\\\\\\?') else None
+    if n:
+        b = ctypes.create_unicode_buffer(1000); k = ctypes.WinDLL('kernel32', use_last_error=True); print('device', k.QueryDosDeviceW(n, b, 1000), ctypes.get_last_error(), b.value)
+        for a in (e + '\\\\latex.exe', e.replace('?', '.', 1) + '\\\\latex.exe'):
+            try: r = subprocess.run([a, '--version'], capture_output=True, text=True); print(a, r.returncode, (r.stdout + r.stderr)[:200])
+            except OSError as x: print(a, repr(x))
+print('which', shutil.which('latex'), {k: v for k, v in os.environ.items() if 'TEXMF' in k})
 `;
 const ENV = "import winreg as r; print(r.QueryValueEx(r.OpenKey(r.HKEY_CURRENT_USER, 'Environment'), 'JLT_DEBUG')[0])";
 const pipe = `\\\\.\\pipe\\jlt-debug-${process.pid}`;
@@ -83,9 +106,13 @@ acl("before");
 async function all(round: string): Promise<void> {
 	await inside(`${round}: imports`, "import socket, ssl, ctypes, multiprocessing, asyncio, sqlite3, subprocess, sys; print(subprocess.run([sys.executable, '-c', 'print(5)'], capture_output=True, text=True)); s = socket.socket(); print('ok')");
 	await inside(`${round}: environment`, ENV);
+	await inside(`${round}: registry`, PLACES);
+	await inside(`${round}: where`, WHERE);
 	await hear("before the pipe");
 	await inside(`${round}: pipe`, PIPE);
 	await hear(`${round}: pipe`);
+	await inside(`${round}: pipe in an error`, `open(${JSON.stringify(pipe)}, 'r+b')`);
+	await hear(`${round}: pipe in an error`);
 	await inside(`${round}: latex, plain folder`, LATEX);
 	await inside(`${round}: latex, accented folder`, LATEX, accentWork);
 }
@@ -95,34 +122,6 @@ await all("as it is");
 acl("after a run");
 for (const [name, work] of [["plain", plainWork], ["accented", accentWork]] as const) outside(`latex outside, ${name} folder, the sandbox's environment`, LATEX, work, scrubbedEnv(process.env, work) as NodeJS.ProcessEnv);
 
-const launcher = path.join(toolsRoot(), "sandbox", "windows.py");
-const original = fs.readFileSync(launcher, "utf8");
-outside("take every app's entry off HKCU\\Environment", `
-import importlib.util
-s = importlib.util.spec_from_file_location('w', ${JSON.stringify(launcher)}); w = importlib.util.module_from_spec(s); s.loader.exec_module(w)
-K = r'CURRENT_USER\\Environment'
-for sid in ('S-1-15-2-1', 'S-1-15-2-2'):
-    x = w.sid_from(sid); p = w.Permissions(K, w.REGISTRY_KEY); print(sid, 'there:', p.mentions(x))
-    if p.mentions(x): p.change((x, 0, 0, w.REVOKE)); print('now:', w.Permissions(K, w.REGISTRY_KEY).mentions(x))
-`);
-acl("without every app");
-await inside("without every app: environment", ENV);
-
-const edit = (...pairs: [string, string][]) => {
-	let s = original;
-	for (const [a, b] of pairs) { if (s.split(a).length < 2) throw new Error(`not found: ${a}`); s = s.replaceAll(a, b); }
-	fs.writeFileSync(launcher, s);
-};
-const LESS: [string, string][] = [
-	["InitializeProcThreadAttributeList(None, 3,", "InitializeProcThreadAttributeList(None, 4,"],
-	["InitializeProcThreadAttributeList(attributes, 3,", "InitializeProcThreadAttributeList(attributes, 4,"],
-	["(0x2000D, jobs))", "(0x2000D, jobs), (0x2000F, DWORD(1)))"],
-];
-edit(...LESS);
-await all("less privileged");
-edit(...LESS, ["start(sid, [tools, own],", "start(sid, [tools, own, capability('registryRead'), capability('lpacCom')],"]);
-await all("less privileged, with registryRead and lpacCom");
-fs.writeFileSync(launcher, original);
 spawnSync("reg", ["delete", "HKCU\\Environment", "/v", "JLT_DEBUG", "/f"]);
 server.close();
 process.exit(0);
