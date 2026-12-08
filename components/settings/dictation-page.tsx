@@ -50,7 +50,7 @@ export function DictationPage() {
 				<span className="shrink-0 font-ui text-sm text-jlt-body">{status?.model ?? "Whisper Large v3 Turbo"}</span>
 			</SettingsRow>
 			<DictationLanguageSetting />
-			<SettingsRow label="Shortcut" hint="Starts and stops dictation anywhere; Esc cancels" testid="row-dictation-shortcut">
+			<SettingsRow label="Shortcut" testid="row-dictation-shortcut">
 				<kbd className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs text-jlt-strong">{binding ? formatBinding(binding) : "Unbound"}</kbd>
 			</SettingsRow>
 		</SettingsGroup>

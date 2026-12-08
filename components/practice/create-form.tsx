@@ -13,7 +13,7 @@ import { Field, FormPage, OptionsRow, StartAction, Stepper, Tile } from "@/compo
 import { inputBox } from "@/components/flow/styles";
 import {
 	PRACTICE_LIMITS, QUESTION_TYPES, QUESTION_TYPE_LABEL, defaultPracticeConfig,
-	type PracticeConfig, type PracticeFile, type PracticeTopic, type QuestionType,
+	type PracticeConfig, type PracticeFile, type PracticeTopic, type QuestionMix, type QuestionType,
 } from "@/src/core";
 import { useTopicSuggestions, type TopicSuggestion } from "./topic-suggestions";
 import { FileDrop, FileRow } from "./file-drop";
@@ -24,6 +24,23 @@ function missingNote(config: Pick<PracticeConfig, "types" | "topics" | "scope">)
 	if (config.topics.length === 0 && config.scope.length === 0) return "Add a topic or notes";
 	if (config.types.length === 0) return "Pick a question type";
 	return null;
+}
+
+const MAX_PROBLEMS = PRACTICE_LIMITS.problems[1];
+
+const mixTotal = (mix: QuestionMix) => Object.values(mix).reduce((sum, n) => sum + n, 0);
+
+/** The total spread as evenly as it goes; earlier types take the remainder, and each gets at least one. */
+function spreadMix(total: number, types: readonly QuestionType[]): QuestionMix {
+	if (types.length === 0) return {};
+	const each = Math.floor(total / types.length);
+	const extra = total % types.length;
+	return Object.fromEntries(types.map((t, i) => [t, Math.max(1, each + (i < extra ? 1 : 0))]));
+}
+
+/** Keeps `types` and `problems` in step with the mix, as the server derives them. */
+function withMix(c: PracticeConfig, mix: QuestionMix): PracticeConfig {
+	return { ...c, mix, types: QUESTION_TYPES.filter((t) => mix[t] !== undefined), problems: mixTotal(mix) || c.problems };
 }
 
 const fileMeta = (f: PracticeFile) => (f.kind === "pptx" ? "slides" : f.kind === "text" ? "notes" : "pdf");
@@ -70,7 +87,21 @@ export function PracticeCreate() {
 		topics: c.topics.filter((t) => `topic:${t.label}` !== key),
 		scope: c.scope.filter((f) => `file:${f.id}` !== key),
 	}));
-	const toggleType = (t: QuestionType) => set("types", config.types.includes(t) ? config.types.filter((x) => x !== t) : QUESTION_TYPES.filter((x) => x === t || config.types.includes(x)));
+	const mix = config.mix;
+	const total = mix ? mixTotal(mix) : config.problems;
+	const toggleType = (t: QuestionType) => {
+		if (mix) {
+			const { [t]: dropped, ...rest } = mix;
+			setConfig((c) => withMix(c, dropped === undefined ? { ...mix, [t]: 1 } : rest));
+			return;
+		}
+		set("types", config.types.includes(t) ? config.types.filter((x) => x !== t) : QUESTION_TYPES.filter((x) => x === t || config.types.includes(x)));
+	};
+	const toggleMix = (on: boolean) => setConfig((c) => {
+		if (on) return withMix(c, spreadMix(c.problems, c.types));
+		const { mix: _dropped, ...rest } = c;
+		return rest;
+	});
 	const missing = missingNote(config);
 
 	const generate = async () => {
@@ -109,16 +140,32 @@ export function PracticeCreate() {
 				</Field>
 
 				<Field label="Question types">
-					<div className="flex flex-wrap gap-2 [&>button]:whitespace-nowrap">
-						{QUESTION_TYPES.map((t) => (
-							<Tile key={t} mode="checkbox" on={config.types.includes(t)} onClick={() => toggleType(t)} testid={`practice-type-${t}`}>{QUESTION_TYPE_LABEL[t]}</Tile>
-						))}
+					<div className="flex flex-wrap gap-2 [&_button[role=checkbox]]:whitespace-nowrap">
+						{QUESTION_TYPES.map((t) => {
+							const count = mix?.[t];
+							const tile = <Tile key={t} mode="checkbox" on={config.types.includes(t)} onClick={() => toggleType(t)} testid={`practice-type-${t}`}
+								disabled={mix !== undefined && count === undefined && total >= MAX_PROBLEMS}>{QUESTION_TYPE_LABEL[t]}</Tile>;
+							if (count === undefined) return tile;
+							return (
+								<div key={t} className="flex items-center gap-2">
+									{tile}
+									<Stepper label={`${QUESTION_TYPE_LABEL[t]} problems`} testid={`practice-mix-${t}`} value={count} min={1} max={count + MAX_PROBLEMS - total}
+										onChange={(v) => setConfig((c) => withMix(c, { ...mix, [t]: v ?? count }))} />
+								</div>
+							);
+						})}
 					</div>
+					<label className="mt-3 flex cursor-pointer items-center gap-2.5 font-ui text-[13px] text-jlt-strong">
+						<Toggle label="Set how many of each" checked={mix !== undefined} onChange={toggleMix} />
+						Set how many of each
+					</label>
 				</Field>
 
 				<Field label="Problems">
-					<Stepper label="Problems" testid="practice-problems" value={config.problems} min={PRACTICE_LIMITS.problems[0]} max={PRACTICE_LIMITS.problems[1]}
-						onChange={(v) => set("problems", v ?? config.problems)} />
+					{mix
+						? <p data-testid="practice-problems-total" className="font-ui text-[13px] text-jlt-strong">{total} {total === 1 ? "problem" : "problems"}</p>
+						: <Stepper label="Problems" testid="practice-problems" value={config.problems} min={PRACTICE_LIMITS.problems[0]} max={MAX_PROBLEMS}
+							onChange={(v) => set("problems", v ?? config.problems)} />}
 				</Field>
 
 				<OptionsRow label="More options" summary={optionsSummary(config)} testid="practice-options">

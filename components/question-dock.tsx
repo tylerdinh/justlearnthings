@@ -269,9 +269,6 @@ export function QuestionDockBar({
 					</span>
 					<span className="text-base font-medium">Check your understanding</span>
 				</span>
-				<span className="text-sm text-muted-foreground">
-					Read back over the lesson, then open the question when you&apos;re ready.
-				</span>
 				{/* The whole card is the button; this is its visible call to action. */}
 				<span className="flex h-9 items-center gap-1.5 self-end rounded-sm bg-foreground px-4 font-ui text-sm font-medium text-background transition-colors duration-100 group-hover:bg-foreground/90">
 					Open question <ArrowRightIcon className="size-4" />

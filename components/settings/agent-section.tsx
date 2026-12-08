@@ -74,7 +74,7 @@ function ModelCatalogRefreshRow() {
 	}
 	return <SettingsRow label="Model catalog" testid="model-catalog-refresh-row" hint={
 		<span role="status" className={state === "failed" ? "text-destructive" : undefined}>
-			{state ? CATALOG_REFRESH_MESSAGES[state] : "Check Pi for new models"}
+			{state && CATALOG_REFRESH_MESSAGES[state]}
 		</span>
 	}>
 		<Button type="button" variant="outline" size="icon-sm" aria-label="Refresh model catalog" title="Refresh model catalog" aria-busy={pending}
@@ -567,11 +567,7 @@ export function AgentSection({
 												onModelsChange(composeSlotModel(models, slot, entry.provider, entry.id, next));
 												setOpenMenu(null);
 											}}
-											footer={
-												catalog && catalog.length === 0
-													? "No models — add a provider key in Keys"
-													: "Runs every agent of this tier"
-											}
+											footer={catalog && catalog.length === 0 ? "No models — add a provider key in Keys" : undefined}
 										/>
 									</MenuShell>
 								)}
@@ -600,7 +596,6 @@ export function AgentSection({
 				<ModelCatalogRefreshRow />
 				<SettingsRow
 					label="Concurrent worker requests"
-					hint="Maximum simultaneous background-worker model requests. Direct conversations are not limited."
 					testid="worker-request-concurrency-row"
 				>
 					<div
@@ -687,7 +682,6 @@ export function AgentSection({
 												void onSectionChange({ ...agent, models: { ...agent?.models, [role]: { ...agent?.models?.[role], model: { provider: entry.provider, id: entry.id } } } });
 												setOpenMenu(null);
 											}}
-											footer={`Only ${ROLE_LABEL[role].toLowerCase()} uses this`}
 										/>
 									</MenuShell>
 								)}
@@ -703,7 +697,7 @@ export function AgentSection({
 					return (
 						<SettingsRow
 							label="Graph tools"
-							hint={graphOn ? "Lets the tutor consult your knowledge map between sessions" : "Graph is disabled"}
+							hint={graphOn ? undefined : "Graph is disabled"}
 							testid="graph-tools-row"
 							dimmed={!graphOn}
 						>
@@ -721,7 +715,6 @@ export function AgentSection({
 					return (
 						<SettingsRow
 							label="Quizzing"
-							hint="How both tutors check your understanding"
 							testid="quiz-mechanics-row"
 						>
 							<SettingsSegmentedControl label="Quizzing mechanics" testidPrefix="quiz-mechanics"
@@ -756,10 +749,7 @@ export function AgentSection({
 					};
 					return (
 						<div data-testid="file-access-row" className="flex flex-col gap-2">
-							<SettingsRow label="File access" hint={!restricted
-								? "Broad local source access, except protected locations"
-								: folders.length ? "Only listed folders and subfolders."
-									: "Restricted: no folders allowed. Add a folder to enable access."}>
+							<SettingsRow label="File access" hint={restricted && !folders.length ? "Restricted: no folders allowed. Add a folder to enable access." : undefined}>
 								<div className="flex items-center gap-2 text-xs">
 									<span>Restrict to listed folders</span>
 									<Toggle checked={restricted} label="Restrict to listed folders" onChange={(on) => onSectionChange(composeFileRestriction(effectiveAgent, on))} />
@@ -862,7 +852,6 @@ export function AgentSection({
 				</SettingsRow>
 				<SettingsRow
 					label="Include reasoning in token estimates (OpenAI Responses only)"
-					hint="Use saved output-token usage to account for replayed reasoning on matching OpenAI Responses models. Off uses the original text-based estimate."
 					testid="compaction-row-reasoning"
 				>
 					<Toggle
@@ -874,7 +863,6 @@ export function AgentSection({
 			</SettingsGroup>}
 
 			{showPrompts && <SettingsGroup label="System prompts" testid="group-prompts">
-				<p className="text-xs text-muted-foreground">Use the switch to choose between the default and your saved override.</p>
 				{promptListStatus !== "ready" && <div className="flex items-center gap-2">
 					{promptListStatus === "failed" ? <p role="alert" className="text-xs text-error">Couldn't load prompt segments.</p> :
 						<p role="status" className="text-xs text-muted-foreground">{prompts ? "Refreshing prompt segments…" : "Loading prompt segments…"}</p>}

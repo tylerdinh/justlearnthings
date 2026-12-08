@@ -127,9 +127,7 @@ export function PracticeDock({ problemCallId, input, expanded, onExpand, onSubmi
 				/>
 				{/* Radii are concentric: shell 16 − m-1.5 (6) = field 10 − p-1 (4) = button 6. */}
 				<div className="flex items-center justify-between gap-2 p-1">
-					<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
-						{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
-					</span>
+					{compactionRunning && <span aria-hidden className="pl-1.5 text-xs text-muted-foreground">compacting session…</span>}
 					<Button
 						type="button"
 						data-testid="practice-send"

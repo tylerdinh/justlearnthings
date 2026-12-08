@@ -8,7 +8,6 @@ export const TRACES_COPY = {
 	testid: "delete-traces",
 	checkbox: "delete-traces-checkbox",
 	title: "Also remove its graph traces",
-	body: "This session’s topics, links, and events leave the graph too. Topics other sessions or imported notes also cover survive; topics only this session created are removed entirely.",
 };
 
 export interface DeleteDialogCopy {
@@ -16,14 +15,14 @@ export interface DeleteDialogCopy {
 	testid: string;
 	heading: string;
 	body: string;
-	traces: { title: string; body: string };
+	traces: { title: string };
 }
 
 export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 	label: "Delete session",
 	testid: "delete-session-dialog",
 	heading: "Delete session?",
-	body: "This permanently removes the session — its messages, background jobs, and extraction records. Everything it added to the graph stays unless you check below. This cannot be undone.",
+	body: "This cannot be undone.",
 	traces: TRACES_COPY,
 };
 
@@ -145,7 +144,6 @@ export function DeleteSessionBody({
 				/>
 				<span className="min-w-0">
 					<span className="block text-sm text-foreground">{copy.traces.title}</span>
-					<span className="mt-1 block text-xs text-muted-foreground">{copy.traces.body}</span>
 				</span>
 			</label>
 			{failure && (
