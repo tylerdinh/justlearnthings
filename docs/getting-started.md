@@ -11,7 +11,7 @@ The app downloads the tools it needs (LaTeX first, video and dictation tools whe
 | | Mac (Apple silicon) | Windows (x64) | Linux (x64) |
 | --- | --- | --- | --- |
 | Lessons and the knowledge graph | Yes | Yes | Yes |
-| Practice sets (PDF, made with LaTeX) | Yes | Not yet | Yes |
+| Practice sets (PDF, made with LaTeX) | Yes | Yes | Yes |
 | Videos | Yes | Not yet | Yes |
 | Dictation | Yes | Yes | Yes |
 | Cloned voices | Yes | Not yet | Yes |

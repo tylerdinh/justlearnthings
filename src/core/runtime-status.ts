@@ -19,7 +19,7 @@ export type RuntimePlatform = "mac-arm64" | "linux-x64" | "win-x64";
 
 /** Where each feature's tools can be installed. Add a platform only once the feature works there. */
 export const FEATURE_PLATFORMS: Record<Feature, readonly RuntimePlatform[]> = {
-	practice: ["mac-arm64", "linux-x64"],
+	practice: ["mac-arm64", "win-x64", "linux-x64"],
 	videos: ["mac-arm64", "linux-x64"],
 	dictation: ["mac-arm64", "win-x64", "linux-x64"],
 	voice: ["mac-arm64", "linux-x64"],
