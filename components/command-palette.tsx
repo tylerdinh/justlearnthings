@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
+import { SHOW_TOUR, TOUR_QUERY } from "@/components/tour";
 import { useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import { shortAgo } from "@/components/session-time";
 import { filterPalette, paletteItems, PALETTE_GROUPS, type PaletteItem } from "@/components/palette-items";
@@ -61,6 +62,10 @@ export function CommandPalette() {
 		if (e.kind === "navigate") router.push(e.href);
 		else if (e.kind === "event") window.dispatchEvent(new CustomEvent(e.name));
 		else if (e.kind === "settings") openSettings(e.section);
+		else if (e.kind === "tour") {
+			// This page's tour; home's where there is none.
+			if (window.dispatchEvent(new CustomEvent(SHOW_TOUR, { cancelable: true }))) router.push(`/?${TOUR_QUERY}=1`);
+		}
 		else {
 			const a = document.createElement("a");
 			a.href = e.href;

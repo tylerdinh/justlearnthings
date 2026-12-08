@@ -18,6 +18,7 @@ import { seedVideo } from "@/components/videos/video-seed";
 import { kbdEventForAction } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
 import { SearchField } from "@/components/ui/search-field";
+import { Tour } from "@/components/tour";
 
 const PANEL_KEY = "jlt:graph-fields-open";
 /** Below this width the graph shows one side panel at a time. */
@@ -168,6 +169,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 				</>}
 			</footer>
 			{launch.dialog}
+			<Tour id="graph" ready={model !== null && !empty} />
 		</div>
 	);
 }

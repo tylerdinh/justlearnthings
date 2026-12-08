@@ -19,7 +19,7 @@ import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
 import type { TurnUsage } from "@/src/core";
 import { seedPractice } from "@/components/practice/practice-seed";
-import { FirstRunTour } from "@/components/first-run-tour";
+import { Tour } from "@/components/tour";
 
 export function Home({
 	initialConfigured,
@@ -206,7 +206,7 @@ export function Home({
 				</main>
 			</div>
 			<StatsBar turns={[] as TurnUsage[]} />
-			<FirstRunTour ready={configured && !zeroKeys && !setupOpen} />
+			<Tour id="home" ready={configured && !zeroKeys && !setupOpen} />
 			<SetupDialog
 				open={setupOpen}
 				onClose={() => setSetupOpen(false)}
