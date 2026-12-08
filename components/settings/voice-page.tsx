@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SetupFailed, setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
 import { MAX_VOICE_UPLOAD_BYTES, addVoice, deleteVoice, useVoices } from "@/components/videos/video-api";
@@ -108,6 +108,20 @@ function AddVoice({ full }: { full: boolean }) {
 	);
 }
 
+/** What voices run on (off the Mac). The first look checks the graphics card, which takes a minute or so. */
+function VoiceDevice() {
+	const [text, setText] = useState<string | null>("Checking your graphics card…");
+	useEffect(() => {
+		const abort = new AbortController();
+		fetch("/api/voices/device", { cache: "no-store", signal: abort.signal })
+			.then(async (r) => (r.ok ? ((await r.json()) as { name: string | null; slower?: string }) : Promise.reject(new Error(String(r.status)))))
+			.then(({ name, slower }) => setText(name ? `Runs on ${name}.` : slower ? `Runs on the processor, which is faster here than ${slower}.` : "No usable graphics card was found, so narration will be slow."))
+			.catch(() => { if (!abort.signal.aborted) setText(null); });
+		return () => abort.abort();
+	}, []);
+	return text && <p role="status" data-testid="voice-device" className={`${NOTE} mt-3`}>{text}</p>;
+}
+
 export function VoicePage() {
 	const status = useRuntimeStatus();
 	const voices = useVoices();
@@ -118,6 +132,7 @@ export function VoicePage() {
 		<div data-testid="group-voice">
 			{voices && voices.length > 0 && <VoiceList voices={voices} ready={ready} />}
 			{ready ? <AddVoice full={(voices?.length ?? 0) >= MAX_VOICES} /> : <VoiceSetup status={status} />}
+			{ready && status.pieces.some((p) => p.id === "voice-engine") && <VoiceDevice />}
 		</div>
 	);
 }

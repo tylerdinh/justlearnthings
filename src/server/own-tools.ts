@@ -72,8 +72,8 @@ const DICTATION_MODULES = ON_MAC ? ["mlx_whisper"] : ["faster_whisper", "onnxrun
 const DICTATION_FILES = ON_MAC
 	? [{ name: "config.json" }, { name: "weights.safetensors", any: ["weights.safetensors", "weights.npz"] }]
 	: [{ name: "config.json" }, { name: "model.bin" }, { name: "tokenizer.json" }, { name: "vocabulary.json", any: ["vocabulary.json", "vocabulary.txt"] }];
-// mlx-whisper times the words the voice speaks.
-const CLONE_MODULES = ["zonos3_mlx", "mlx_whisper"];
+// Whisper times the words the voice speaks. Off the Mac the voice is the app's own engine.
+const CLONE_MODULES = ON_MAC ? ["zonos3_mlx", "mlx_whisper"] : ["faster_whisper", "scipy"];
 const TEX_PROGRAMS = ["latex", "dvisvgm", "kpsewhich", "latexmk"];
 const SANDBOXED_TEX = ["latex", "dvisvgm", "kpsewhich"];
 const MAX_OUTPUT = 16 * 1024 * 1024;
@@ -453,7 +453,8 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 		voiceModel: saved.voiceModel ?? hfSnapshot(p, PINS.kokoro),
 		dictationPython: saved.dictationPython ?? p.whisperPython,
 		dictationModel: saved.dictationModel ?? hfSnapshot(p, PINS.whisper.model),
-		zonosPython: saved.clonePython ?? p.zonosPython,
+		// Windows and Linux narrate in the dictation env (pieces/zonos.ts).
+		zonosPython: saved.clonePython ?? (ON_MAC ? p.zonosPython : (saved.dictationPython ?? p.whisperPython)),
 		zonosModel: saved.cloneModel ?? p.zonosModel,
 		own: Object.fromEntries(TOOL_ITEMS.map((i) => [i, saved[i] !== undefined])) as Record<ToolItem, boolean>,
 	};

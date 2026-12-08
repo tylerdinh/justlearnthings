@@ -12,6 +12,7 @@ import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
 import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
+import { narrationEngine } from "./voice-device.ts";
 import { getVoice, voiceTools } from "./voices.ts";
 
 // Old projects' headers point at a tools folder the app doesn't use. Only that exact block is
@@ -214,7 +215,7 @@ export async function generateNarration(script: Pick<VideoScript, "scenes" | "pr
 	let r: RunResult;
 	if (embedding) {
 		const t = toolPaths();
-		const input = JSON.stringify({ ...base, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell: pronunciationsFor(script).respell } });
+		const input = JSON.stringify({ ...base, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell: pronunciationsFor(script).respell, ...(await narrationEngine(o.signal)) } });
 		r = await runZonosPython(py(CLONE_TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000 });
 	} else {
 		const { phonemes, respell } = pronunciationsFor(script);
