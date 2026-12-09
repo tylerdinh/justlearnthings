@@ -16,7 +16,8 @@ import { fileUrl, videoActions, type VideoResponse } from "./video-api";
 import { Tour } from "@/components/tour";
 
 const more = button.list;
-const base = (p?: string) => p?.split("/").at(-1) ?? "";
+// Outputs are full paths, and on Windows those are separated by "\".
+const base = (p?: string) => p?.split(/[\\/]/).at(-1) ?? "";
 
 export function WatchView({ data }: { data: VideoResponse }) {
 	const v = data.video;
