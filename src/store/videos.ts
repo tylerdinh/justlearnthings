@@ -139,12 +139,27 @@ export function assertPlainTree(dir: string): void {
 		try { names = fs.readdirSync(d); } catch { return; }
 		for (const n of names) {
 			const p = path.join(d, n);
-			const st = fs.lstatSync(p);
+			// A render still running deletes its temp files as it goes; one gone since readdir can't be a link.
+			const st = fs.lstatSync(p, { throwIfNoEntry: false });
+			if (!st) continue;
 			if (st.isDirectory()) walk(p);
 			else if (!st.isFile()) throw new Error(`${path.relative(dir, p)} is a link or special file; the app won't follow it. Try again rewrites the scene code.`);
 		}
 	};
 	walk(dir);
+}
+
+/** Each folder from `base` down to `p` that exists is a plain folder: nothing on the way there is a link. */
+export function assertPlainFolders(base: string, p: string): void {
+	const rel = path.relative(base, p);
+	if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error(`${p} is outside ${base}.`);
+	let at = base;
+	for (const part of rel.split(path.sep).filter(Boolean)) {
+		at = path.join(at, part);
+		const st = fs.lstatSync(at, { throwIfNoEntry: false });
+		if (!st) return;
+		if (!st.isDirectory()) throw new Error(`${path.relative(base, at)} is a link or special file; the app won't follow it. Try again rewrites the scene code.`);
+	}
 }
 
 export function plainFileInside(file: string, dir: string): string | null {

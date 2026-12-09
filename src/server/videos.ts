@@ -16,7 +16,7 @@ import { FatalToolError, LayoutCapError, codeScenes, codeScenesInParallel, scene
 import { reviewScreenshots } from "../agent/video/reviewer.ts";
 import { getHeadless } from "../agent/subagents/headless.ts";
 import { withStallRetry } from "../agent/video/stall-retry.ts";
-import { assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
+import { assertPlainFolders, assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
 import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
 import { checkSandbox, removeWritten, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
@@ -528,12 +528,15 @@ function seedRenderCaches(paths: ProjectPaths, scenes: string[]): void {
 }
 
 function seedTexCache(paths: ProjectPaths, mediaDir: string): void {
-	assertPlainTree(paths.intermediate);
 	const media = path.join(paths.intermediate, "media");
 	for (const cache of ["Tex", "texts"]) {
 		const from = path.join(media, cache);
 		const to = path.join(mediaDir, cache);
 		if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+		// Only what is copied and the way to it: scenes still rendering keep changing the rest of intermediate/.
+		assertPlainFolders(paths.intermediate, from);
+		assertPlainTree(from);
+		assertPlainFolders(paths.intermediate, to);
 		fs.cpSync(from, to, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
 	}
 }

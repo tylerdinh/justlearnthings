@@ -4,6 +4,22 @@ import sys
 
 if sys.platform == "win32":
     import _winapi
+    import ctypes
+    from ctypes import wintypes
+
+    # A program with no window runs in the background as far as Windows knows, so it may be power-throttled: on a CPU
+    # with efficiency cores, a render then takes up to about twice as long. Opting out is only a hint, so a failure is ignored.
+    class _PowerThrottling(ctypes.Structure):
+        _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+
+    try:
+        _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        _kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        _kernel32.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        _speed = _PowerThrottling(1, 0x1, 0x0)  # Version 1; execution speed: never throttled.
+        _kernel32.SetProcessInformation(_kernel32.GetCurrentProcess(), 4, ctypes.byref(_speed), ctypes.sizeof(_speed))  # ProcessPowerThrottling
+    except (AttributeError, OSError):
+        pass
     import builtins
     import io
     import os
