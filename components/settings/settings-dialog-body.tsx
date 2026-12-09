@@ -176,7 +176,7 @@ export function SettingsDialogBody({
 	/** PUTs the whole section and keeps the record mirror in sync; route errors show inline. */
 	const write = useCallback(
 		async (
-			section: "agent" | "models" | "appearance" | "graph" | "compaction" | "videos",
+			section: "agent" | "models" | "appearance" | "graph" | "compaction" | "videos" | "referenceMaterial",
 			body: object,
 			confirms?: (stored: UserSettings) => boolean,
 		): Promise<boolean> => {
@@ -393,6 +393,11 @@ export function SettingsDialogBody({
 										onSectionChange={(next, confirms) => write("agent", next, confirms && (stored => confirms(stored.agent ?? {})))}
 										onDeletePromptOverride={deletePromptOverride}
 										onCompactionChange={(next: CompactionSettings) => write("compaction", next)} />
+									<SettingsGroup label="Reference material" testid="group-reference-material">
+										<SettingsRow label="Ask before starting without reference material" testid="reference-material-row-ask">
+											<Toggle checked={record.referenceMaterial?.ask ?? true} label="Ask before starting without reference material" onChange={(on) => void write("referenceMaterial", { ask: on })} />
+										</SettingsRow>
+									</SettingsGroup>
 								</SettingsSection>
 							)}
 							{active === "keyboard" && (

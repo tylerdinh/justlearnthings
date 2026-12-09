@@ -15,6 +15,7 @@ import type {
 	GraphSettings,
 	ModelsSettings,
 	VideosSettings,
+	ReferenceMaterialSettings,
 	ModelSlot,
 	RoleModelOverride,
 } from "../core/settings.ts";
@@ -290,6 +291,14 @@ export function parseVideosSettingsBody(body: unknown): SettingsBodyResult<Video
 	return { ok: true, settings: { parallelScenes: raw.parallelScenes } };
 }
 
+export function parseReferenceMaterialSettingsBody(body: unknown): SettingsBodyResult<ReferenceMaterialSettings> {
+	const raw = asRecord(body);
+	if (!raw) return { ok: false, error: "Invalid JSON body" };
+	if (raw.ask === undefined) return { ok: true, settings: {} };
+	if (typeof raw.ask !== "boolean") return { ok: false, error: "ask must be a boolean" };
+	return { ok: true, settings: { ask: raw.ask } };
+}
+
 // The route checks catalog validity. An empty slot object is rejected; omit the slot to unset it.
 export function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettings> {
 	const raw = asRecord(body);
@@ -401,4 +410,5 @@ export const SETTINGS_SECTIONS = {
 	dictation: parseDictationSettingsBody,
 	claudeCode: parseClaudeCodeSettingsBody,
 	videos: parseVideosSettingsBody,
+	referenceMaterial: parseReferenceMaterialSettingsBody,
 } as const;

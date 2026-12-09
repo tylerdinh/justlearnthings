@@ -17,6 +17,7 @@ import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
 import type { GraphSnapshot } from "@/src/core";
 import { lazyComponent } from "@/components/idle-preload";
+import { canAttachLessonFiles, draftHasReferenceMaterial, useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 // The picker renders statements as Markdown; that stack loads with the picker, not with the page.
 const chainTable = lazyComponent(() => import("@/components/chain-table.tsx").then((m) => m.ChainTableOverlay));
@@ -61,6 +62,7 @@ export function DraftShell({
 	onOpenPicker,
 	onClearPicks,
 	overlay,
+	attachPickerRef,
 }: {
 	busy: boolean;
 	text: string;
@@ -76,6 +78,7 @@ export function DraftShell({
 	onClearPicks?: () => void;
 	/** Hosted inside the content column so the overlay never covers the sidebar. */
 	overlay?: ReactNode;
+	attachPickerRef?: React.RefObject<HTMLInputElement | null>;
 }) {
 	const controller = useInteractionLayers();
 	const cycleComposer = useCallback((): readonly HTMLElement[] =>
@@ -140,6 +143,7 @@ export function DraftShell({
 										onStop={() => {}}
 										canSend={canSend}
 										inputRef={composerInputRef}
+										attachPickerRef={attachPickerRef}
 										autoFocus
 										onEscape={dictation.active ? dictation.cancel : undefined}
 										placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
@@ -212,6 +216,26 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 	// Unconfigured, a send opens setup instead. Saving setup never sends; the draft waits in the composer.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 	const [setupOpen, setSetupOpen] = useState(false);
+	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
+	const attachPickerRef = useRef<HTMLInputElement>(null);
+
+	const create = useCallback((draft: string) => {
+		if (startingRef.current) return;
+		startingRef.current = true;
+		setBusy(true);
+		setStartError(false);
+		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
+			starterRef.current, JSON.stringify(catalog?.slots.strong))
+			.then((target) => {
+				if (target) router.push(target);
+				else { startingRef.current = false; setBusy(false); }
+			})
+			.catch(() => {
+				startingRef.current = false;
+				setBusy(false);
+				setStartError(true);
+			});
+	}, [router, catalog, mode]);
 
 	const send = useCallback(() => {
 		const draft = textRef.current.trim();
@@ -230,21 +254,8 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 			openModelPicker();
 			return; // The learner replaces it explicitly, then sends again.
 		}
-		startingRef.current = true;
-		setBusy(true);
-		setStartError(false);
-		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
-			starterRef.current, JSON.stringify(catalog?.slots.strong))
-			.then((target) => {
-				if (target) router.push(target);
-				else { startingRef.current = false; setBusy(false); }
-			})
-			.catch(() => {
-				startingRef.current = false;
-				setBusy(false);
-				setStartError(true);
-			});
-	}, [router, configured, zeroKeys, catalog, mode]);
+		checkMaterial(!canAttachLessonFiles() || draftHasReferenceMaterial(draft), "Start anyway", () => create(draft), () => attachPickerRef.current?.click());
+	}, [configured, zeroKeys, catalog, checkMaterial, create]);
 
 	const autoStartedRef = useRef(false);
 	useEffect(() => {
@@ -266,6 +277,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}
+				attachPickerRef={attachPickerRef}
 				// Mounted from the first open on (a closed overlay renders nothing), then kept for its state.
 				overlay={snapshot && ChainTableOverlay && (
 					<ChainTableOverlay
@@ -312,6 +324,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 					setSetupOpen(false);
 				}}
 				/>
+			{materialDialog}
 		</>
 	);
 }

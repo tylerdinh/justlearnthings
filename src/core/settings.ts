@@ -343,6 +343,11 @@ export interface VideosSettings {
 	parallelScenes?: boolean;
 }
 
+export interface ReferenceMaterialSettings {
+	/** Ask before creating without reference material. Absent = on. */
+	ask?: boolean;
+}
+
 export interface UserSettings {
 	version: number;
 	dictation?: DictationSettings;
@@ -357,6 +362,7 @@ export interface UserSettings {
 	graph?: GraphSettings;
 	compaction?: CompactionSettings;
 	videos?: VideosSettings;
+	referenceMaterial?: ReferenceMaterialSettings;
 	[key: string]: unknown;
 }
 
@@ -685,6 +691,10 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 	if (r.videos !== null && typeof r.videos === "object" && !Array.isArray(r.videos)) {
 		const parallelScenes = boolOrDrop((r.videos as Record<string, unknown>).parallelScenes);
 		out.videos = parallelScenes === undefined ? {} : { parallelScenes };
+	}
+	if (r.referenceMaterial !== null && typeof r.referenceMaterial === "object" && !Array.isArray(r.referenceMaterial)) {
+		const ask = boolOrDrop((r.referenceMaterial as Record<string, unknown>).ask);
+		out.referenceMaterial = ask === undefined ? {} : { ask };
 	}
 	// The retired `chat` section is stripped so a stale copy on disk can't resurface.
 	for (const [key, value] of Object.entries(r)) {
