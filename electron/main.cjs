@@ -291,8 +291,9 @@ function createWindow(url) {
 	win.once("closed", () => trustedAppWindows.delete(win));
 	const allowedOrigin = () => new URL(url).origin;
 	// Electron approves every permission by default. clipboard-sanitized-write is
-	// needed for navigator.clipboard.writeText; local-fonts for the font picker.
-	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts"]);
+	// needed for navigator.clipboard.writeText; local-fonts for the font picker;
+	// fullscreen for the video player's fullscreen button.
+	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts", "fullscreen"]);
 	const fromOwnOrigin = (origin, permission) =>
 		origin === allowedOrigin() && allowedPermissions.has(permission);
 	session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
