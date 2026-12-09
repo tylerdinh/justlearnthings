@@ -118,6 +118,9 @@ dmg:
   title: "${productName} ${version}"
   # Owner artwork: 540×380 at 1×; the sibling background@2x.png is
   # combined into a Retina TIFF by dmg-builder. Centres use 1× coordinates.
+  # Keep it light (#f5f5f5, #141414 arrow): Finder draws the icon labels in
+  # black, and the Applications folder and the dark app icon disappear
+  # against a dark background.
   background: build/background.png
   iconSize: 80
   contents:
