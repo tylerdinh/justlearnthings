@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus, type UserSettings } from "@/src/core";
+import { CLAUDE_CODE_MINIMUM_VERSION, CLAUDE_CODE_SETUP, type ClaudeCodePlatform, type ClaudeCodeStatus, type UserSettings } from "@/src/core";
+import { copyText } from "@/lib/copy-text";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "./controls";
@@ -20,31 +21,66 @@ async function readStatus(signal: AbortSignal): Promise<ClaudeCodeStatus> {
 	const value = await response.json() as ClaudeCodeStatus;
 	if (!["not-found", "meets-minimum", "update-required", "version-unchecked"].includes(value.state)
 		|| value.minimumVersion !== CLAUDE_CODE_MINIMUM_VERSION
+		|| !Object.hasOwn(CLAUDE_CODE_SETUP, value.platform)
 		|| (value.version !== null && (typeof value.version !== "string" || !/^\d+\.\d+\.\d+$/.test(value.version)))) throw new Error("invalid status");
 	return value;
+}
+
+/** A command to type, and a button that copies it. */
+function Command({ text, testid }: { text: string; testid: string }) {
+	const [copied, setCopied] = useState(false);
+	const timer = useRef<number | undefined>(undefined);
+	useEffect(() => () => window.clearTimeout(timer.current), []);
+	const copy = async () => {
+		if (!await copyText(text)) return;
+		setCopied(true);
+		window.clearTimeout(timer.current);
+		timer.current = window.setTimeout(() => setCopied(false), 1500);
+	};
+	return <div className="mt-1 flex items-center gap-2">
+		<code data-testid={testid} className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-sm border border-border bg-jlt-sunk px-2 py-1 font-mono text-xs text-foreground select-all">{text}</code>
+		<Button type="button" size="xs" variant="outline" className="cursor-pointer" onClick={() => void copy()} data-testid={`${testid}-copy`}>{copied ? "Copied" : "Copy"}</Button>
+	</div>;
+}
+
+/** What to do when Claude Code isn't installed. Having the Claude desktop app is the usual reason to think it is. */
+function ClaudeCodeInstallSteps({ platform }: { platform: ClaudeCodePlatform }) {
+	const { terminal, install, signIn } = CLAUDE_CODE_SETUP[platform];
+	return <div data-testid="setup-claude-steps" className="flex flex-col gap-2 text-xs text-muted-foreground">
+		<p>The Claude desktop app isn&apos;t enough; this needs Claude Code.</p>
+		<ol className="flex list-decimal flex-col gap-2 pl-4">
+			<li>Install it. In {terminal}:<Command text={install} testid="setup-claude-install" /></li>
+			<li>Sign in. In {terminal}:<Command text={signIn} testid="setup-claude-sign-in" /></li>
+			<li>Click Connect Claude again.</li>
+		</ol>
+	</div>;
 }
 
 /** In first-run setup, when no provider is connected: Claude needs no key, only an installed Claude Code. */
 export function ClaudeCodeSetup({ onFound }: { onFound: () => void }) {
 	const [busy, setBusy] = useState(false);
-	const [missing, setMissing] = useState(false);
+	// Where it is missing, or that the check itself didn't go through.
+	const [result, setResult] = useState<ClaudeCodePlatform | "failed" | null>(null);
 	const check = async () => {
 		setBusy(true);
-		setMissing(false);
+		setResult(null);
 		// Turning it on again covers a switch that was off in Settings.
 		const on = await fetch("/api/settings/claudeCode", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true }) }).catch(() => null);
 		const status = on?.ok ? await readStatus(AbortSignal.timeout(15_000)).catch(() => null) : null;
 		setBusy(false);
-		if (status && status.state !== "not-found") onFound();
-		else setMissing(true);
+		if (!status) setResult("failed");
+		else if (status.state === "not-found") setResult(status.platform);
+		else onFound();
 	};
 	return <section data-testid="setup-claude-code" className="flex flex-col gap-2 border-b border-border/60 px-6 py-5">
 		<h3 className="font-ui text-sm text-foreground">Claude</h3>
 		<p className="text-xs text-muted-foreground">No key needed: the app uses your Claude account through Claude Code. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Install Claude Code ↗</a> and sign in, then connect.</p>
 		<div className="flex items-center gap-3">
 			<Button type="button" size="xs" variant="outline" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void check()} data-testid="setup-claude-connect">{busy ? "Checking…" : "Connect Claude"}</Button>
-			{missing && <span role="status" className="text-xs text-muted-foreground">Claude Code wasn&apos;t found on this computer.</span>}
+			{result === "failed" && <span role="status" data-testid="setup-claude-failed" className="text-xs text-muted-foreground">Couldn&apos;t check for Claude Code. Try again.</span>}
+			{result && result !== "failed" && <span role="status" className="text-xs text-muted-foreground">Claude Code wasn&apos;t found on this computer.</span>}
 		</div>
+		{result && result !== "failed" && <ClaudeCodeInstallSteps platform={result} />}
 	</section>;
 }
 

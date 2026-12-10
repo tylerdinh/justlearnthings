@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { CLAUDE_CODE_SETUP, type ClaudeCodePlatform } from "../../core/contracts/claude-code.ts";
 
 type BinaryLookup = {
 	env: Record<string, string | undefined>;
@@ -22,9 +23,12 @@ type SearchSpec = {
 	inside?: string;
 };
 
-function getWindowsSearchSpec(env: BinaryLookup["env"], homeDir: string): SearchSpec {
+function getWindowsSearchSpec(env: BinaryLookup["env"], homeDir: string, list: BinaryLookup["list"]): SearchSpec {
 	const paths = path.win32;
 	const appData = env.APPDATA ?? paths.join(homeDir, "AppData", "Roaming");
+	// WinGet puts one of its two folders on PATH, which a server that was already running never sees.
+	const winget = paths.join(env.LOCALAPPDATA ?? paths.join(homeDir, "AppData", "Local"), "Microsoft", "WinGet");
+	const packages = paths.join(winget, "Packages");
 
 	return {
 		paths,
@@ -36,6 +40,8 @@ function getWindowsSearchSpec(env: BinaryLookup["env"], homeDir: string): Search
 			paths.join(homeDir, ".local", "bin"),
 			paths.join(homeDir, ".claude", "local"),
 			env.npm_config_prefix ?? paths.join(appData, "npm"),
+			paths.join(winget, "Links"),
+			...list(packages).filter((name) => name.startsWith("Anthropic.ClaudeCode_")).map((name) => paths.join(packages, name)),
 		],
 	};
 }
@@ -80,7 +86,7 @@ function getPosixSearchSpec(env: BinaryLookup["env"], homeDir: string): SearchSp
 /** Every installed copy, in the order they are preferred. */
 export function resolveClaudeBinaries({ env, platform, homeDir, cwd = process.cwd(), isExecutable, list }: BinaryLookup): string[] {
 	const { paths, names, knownDirs, versioned = [], inside } = platform === "win32"
-		? getWindowsSearchSpec(env, homeDir)
+		? getWindowsSearchSpec(env, homeDir, list)
 		: getPosixSearchSpec(env, homeDir);
 
 	const pathDirs = (env.PATH ?? "").split(paths.delimiter).filter(Boolean);
@@ -129,3 +135,13 @@ export function getClaudeBinaries(): string[] {
 }
 
 export const getClaudeBinary = (): string | null => getClaudeBinaries()[0] ?? null;
+
+/** The system the server runs on, which is where Claude Code must be. */
+export const claudeCodePlatform = (platform: NodeJS.Platform = process.platform): ClaudeCodePlatform => platform === "win32" ? "windows" : "posix";
+
+/** What starts this copy from a terminal. On Windows the installer's folder isn't always on PATH, so its copy is
+ *  named in full; npm's and WinGet's are found by name. */
+export function claudeCommand(binary: string | null, platform: NodeJS.Platform = process.platform, homeDir: string = os.homedir()): string {
+	const own = path.win32.join(homeDir, ".local", "bin", "claude.exe");
+	return platform === "win32" && binary?.toLowerCase() === own.toLowerCase() ? CLAUDE_CODE_SETUP.windows.signIn : "claude";
+}
