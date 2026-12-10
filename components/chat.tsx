@@ -256,6 +256,15 @@ export function Chat({
 	if (settledText.current === null && messages.length > 0) {
 		settledText.current = { chatId, ids: new Set(onScreenIds(messages)) };
 	}
+	// A finished turn swaps the streamed copy (c_ ids) for the record's, so a new id
+	// whose text just vanished under another id was already shown and must not replay.
+	const lastTexts = useRef(new Map<string, string>());
+	const texts = new Map(messages.flatMap((m) => m.parts.flatMap((p) => (p.type === "text" && p.id ? [[p.id, p.text ?? ""] as const] : []))));
+	if (settledText.current) {
+		const vanished = new Set([...lastTexts.current].filter(([id]) => !texts.has(id)).map(([, text]) => text));
+		for (const [id, text] of texts) if (vanished.has(text)) settledText.current.ids.add(id);
+	}
+	lastTexts.current = texts;
 	const newestTurnFrom = newestLearnerTurnFrom(messages);
 	const sideEntries = useMemo(() => sideEntryPoints(nativeMessages, messages), [nativeMessages, messages]);
 
