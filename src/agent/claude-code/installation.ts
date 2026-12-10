@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { externalCliEnv } from "../../core/auth-env.ts";
 import { CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus } from "../../core/contracts/claude-code.ts";
-import { chooseClaudeBinary, getClaudeBinaries } from "./binary.ts";
+import { chooseClaudeBinary, claudeCodePlatform, getClaudeBinaries } from "./binary.ts";
 
 /** No shell, auth-status command, model call, or credential-file inspection. */
 const readClaudeVersion = (binary: string): Promise<string> => new Promise((resolve, reject) => {
@@ -13,7 +13,7 @@ const readClaudeVersion = (binary: string): Promise<string> => new Promise((reso
 });
 
 async function inspectCopy(binary: string): Promise<ClaudeCodeStatus> {
-	const base = { version: null, minimumVersion: CLAUDE_CODE_MINIMUM_VERSION };
+	const base = { version: null, minimumVersion: CLAUDE_CODE_MINIMUM_VERSION, platform: claudeCodePlatform() };
 	try {
 		const output = await readClaudeVersion(binary);
 		// Expose only a version, never arbitrary CLI stdout/stderr or an absolute path.
@@ -41,5 +41,5 @@ export async function inspectClaudeInstallation(): Promise<ClaudeCodeStatus> {
 		}
 		first ??= status;
 	}
-	return first ?? { version: null, minimumVersion: CLAUDE_CODE_MINIMUM_VERSION, state: "not-found" };
+	return first ?? { version: null, minimumVersion: CLAUDE_CODE_MINIMUM_VERSION, platform: claudeCodePlatform(), state: "not-found" };
 }

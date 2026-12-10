@@ -5,10 +5,10 @@ Just Learn Things can use an externally installed **Claude Code CLI** as a model
 ## Set up
 
 1. [Install and authenticate Claude Code](https://code.claude.com/docs/en/setup) outside Just Learn Things, on **the machine running the Just Learn Things server**, under its OS user. No always-running CLI process is needed.
-2. Open Just Learn Things. If no models are chosen yet and no other provider is connected, it starts on Claude Code by itself: `opus` for Main, `haiku` for Light and `sonnet` for Vision. There is no key to enter. If it was open already, click **Connect Claude** in the setup dialog.
+2. Open Just Learn Things. If no models are chosen yet and no other provider is connected, it starts on Claude Code by itself: `opus` for Main, `haiku` for Light and `sonnet` for Vision. There is no key to enter. If it was open already, click **Connect Claude** in the setup dialog. When Claude Code isn't found there, the dialog shows the command that installs it and the command that signs in, for the server's system. The Claude desktop app is not Claude Code and is not looked for.
 3. Change the models in Settings: `opus`, `sonnet`, `haiku`, or `fable`. These are CLI aliases, not pinned underlying versions.
 
-The app looks for the executable in the server's `PATH`, the native installer's folder, Homebrew, npm's global folder, Nix, Volta, Bun, pnpm, and the Node versions of nvm, fnm, asdf and mise, because an app opened from the desktop doesn't get a terminal's `PATH`. On Windows it runs `claude.exe`, also from inside an npm install, never `claude.cmd`.
+The app looks for the executable in the server's `PATH`, the native installer's folder, Homebrew, npm's global folder, WinGet's folders, Nix, Volta, Bun, pnpm, and the Node versions of nvm, fnm, asdf and mise, because an app opened from the desktop doesn't get a terminal's `PATH`. On Windows it runs `claude.exe`, also from inside an npm install, never `claude.cmd`. The installer there doesn't always add its folder (`.local\bin` in the home folder) to `PATH`, so a terminal may not know `claude` although the app finds it: the app's messages then name the file in full.
 
 Claude Code is on unless you turn it off in **Settings → Providers and keys → External CLI → Claude Code**. **Check again** there refreshes its installation status.
 

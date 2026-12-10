@@ -2,7 +2,8 @@ export { CLAUDE_CODE_PROVIDER } from "../../core/contracts/claude-code.ts";
 
 export const CLAUDE_CODE_API = "claude-code-cli";
 
-export enum ClaudeCodeError {
-	CliNotFound = "Claude Code wasn't found. Install it, then try again.",
-	NotSignedIn = "Claude Code isn't signed in. Run claude in a terminal, sign in, then try again.",
-}
+/** Each names what to type and where, for the server's system. */
+export const ClaudeCodeError = {
+	cliNotFound: (install: string, terminal: string): string => `Claude Code wasn't found. Install it by running ${install} in ${terminal}, then try again.`,
+	notSignedIn: (command: string, terminal: string): string => `Claude Code isn't signed in. Run ${command} in ${terminal}, sign in, then try again.`,
+};

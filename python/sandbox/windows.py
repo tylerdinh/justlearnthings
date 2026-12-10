@@ -148,6 +148,8 @@ SetSecurityInfo = declare(advapi32, "SetSecurityInfo", DWORD, HANDLE, c_int, DWO
 SetEntriesInAcl = declare(advapi32, "SetEntriesInAclW", DWORD, DWORD, POINTER(EXPLICIT_ACCESS), c_void_p, POINTER(c_void_p))
 GetAclInformation = declare(advapi32, "GetAclInformation", BOOL, c_void_p, c_void_p, DWORD, c_int)
 GetAce = declare(advapi32, "GetAce", BOOL, c_void_p, DWORD, POINTER(POINTER(ACE)))
+InitializeAcl = declare(advapi32, "InitializeAcl", BOOL, c_void_p, DWORD, DWORD)
+AddAce = declare(advapi32, "AddAce", BOOL, c_void_p, DWORD, DWORD, c_void_p, DWORD)
 EqualSid = declare(advapi32, "EqualSid", BOOL, c_void_p, c_void_p)
 ConvertSidToStringSid = declare(advapi32, "ConvertSidToStringSidW", BOOL, c_void_p, POINTER(c_void_p))
 ConvertStringSidToSid = declare(advapi32, "ConvertStringSidToSidW", BOOL, c_wchar_p, POINTER(c_void_p))
@@ -162,6 +164,8 @@ GetUserObjectInformation = declare(user32, "GetUserObjectInformationW", BOOL, HA
 
 FILE_OBJECT, REGISTRY_KEY, WINDOW_OBJECT = 1, 4, 7
 DACL = 0x4
+NOTHING_FROM_ABOVE = 0x80000000  # PROTECTED_DACL_SECURITY_INFORMATION
+FROM_ABOVE = 0x10  # INHERITED_ACE
 GRANT, REVOKE = 1, 4
 READ = 0x1200A9  # read and execute
 WRITE = 0x1201BF  # READ, plus writing and adding files
@@ -239,6 +243,22 @@ class Permissions:
         new = merged(self.dacl, entries, self.name)
         zero(SetNamedSecurityInfo(self.name, self.kind, DACL, None, None, new, None), f"couldn't change the permissions of {self.name}")
         LocalFree(new)
+
+    def cut_off(self, sid):
+        """Takes nothing more from the folder or key above. Every entry that came from there stays as one of its
+        own, with the same rights, except `sid`'s."""
+        kept = [a for a in aces(self.dacl) if not EqualSid(ctypes.addressof(a) + ACE.SidStart.offset, sid)]
+        if not kept:
+            raise Refused(f"{self.name} would be left with no permissions, so nobody could open it")
+        revision = ctypes.c_ubyte.from_address(self.dacl.value).value
+        size = 8 + sum(a.AceSize for a in kept)  # An ACL's header is 8 bytes.
+        new = ctypes.create_string_buffer(size)
+        ok(InitializeAcl(new, size, revision), f"couldn't build the permissions of {self.name}")
+        for a in kept:
+            entry = bytearray(ctypes.string_at(ctypes.addressof(a), a.AceSize))
+            entry[1] &= ~FROM_ABOVE & 0xFF  # AceFlags. Windows drops an entry still marked as coming from above.
+            ok(AddAce(new, revision, 0xFFFFFFFF, (ctypes.c_char * a.AceSize).from_buffer(entry), a.AceSize), f"couldn't build the permissions of {self.name}")
+        zero(SetNamedSecurityInfo(self.name, self.kind, DACL | NOTHING_FROM_ABOVE, None, None, new, None), f"couldn't change the permissions of {self.name}")
 
 
 def merged(dacl, entries, name):
@@ -342,8 +362,13 @@ def close_to(name, kind, sid):
     p = Permissions(name, kind)
     if p.mentions(sid):
         p.change((sid, 0, 0, REVOKE))
-        if Permissions(name, kind).mentions(sid):
-            raise Refused(f"couldn't close {name} to the AppContainer")
+        p = Permissions(name, kind)
+        if p.mentions(sid):
+            # The entry came down from the folder or key above (on some computers, CURRENT_USER's own to
+            # Environment), and Windows puts such an entry back as soon as it is taken off.
+            p.cut_off(sid)
+            if Permissions(name, kind).mentions(sid):
+                raise Refused(f"couldn't close {name} to the AppContainer")
 
 
 def key_exists(name):

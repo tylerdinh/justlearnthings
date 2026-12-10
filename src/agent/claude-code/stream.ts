@@ -27,10 +27,12 @@ import { parseToolCallArguments } from "@earendil-works/pi-ai/utils/json-parse";
 import { ToolCallArgumentsStream } from "@earendil-works/pi-ai/utils/streaming-json";
 
 import { externalCliEnv } from "../../core/auth-env.ts";
+import { CLAUDE_CODE_SETUP } from "../../core/contracts/claude-code.ts";
 import { SEND_TO_USER_TOOL, type LhMessage } from "../../core/native-messages.ts";
 import { offerWorkerContinuation } from "../worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
 import { parseCliEvent, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
+import { claudeCodePlatform, claudeCommand, getClaudeBinary } from "./binary.ts";
 import { ClaudeCodeError } from "./constants.ts";
 import { ContextWindowProbe } from "./context-window.ts";
 import { addLiveProcess, getLiveProcess, removeLiveProcess, type LiveProcess } from "./live-processes.ts";
@@ -142,7 +144,7 @@ function createOutput(model: Model<Api>): AssistantMessage {
 }
 
 function getAssistantErrorMessage(error: string, text: string): string {
-	return error === NOT_SIGNED_IN_ERROR ? ClaudeCodeError.NotSignedIn : text || error;
+	return error === NOT_SIGNED_IN_ERROR ? ClaudeCodeError.notSignedIn(claudeCommand(getClaudeBinary()), CLAUDE_CODE_SETUP[claudeCodePlatform()].terminal) : text || error;
 }
 
 class ClaudeTurn {
@@ -819,7 +821,8 @@ async function startProcess(
 	}
 
 	if (!child) {
-		turn.fail(ClaudeCodeError.CliNotFound, "error");
+		const setup = CLAUDE_CODE_SETUP[claudeCodePlatform()];
+		turn.fail(ClaudeCodeError.cliNotFound(setup.install, setup.terminal), "error");
 		await removeTurnResources(bridge, files);
 		return;
 	}
