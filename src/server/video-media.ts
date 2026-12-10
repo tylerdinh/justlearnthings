@@ -240,6 +240,9 @@ export function refreshSceneHeader(paths: ProjectPaths, kind: VideoSettings["kin
 	rewriteSceneHeader(paths.sceneFile, sceneHeader({ toolsRoot: toolsRoot(), durations: paths.durations, kind }), paths.intermediate);
 }
 
+// Keeps Manim's deepest folder short enough for Windows; the file says how.
+const MANIM_CONFIG = () => path.join(/* turbopackIgnore: true */ toolsRoot(), "video_utils", "manim.cfg");
+
 // `own`: render in a separate Manim folder, because its shared LaTeX cache isn't safe for two at once.
 /** `file` and `mediaDir` (both inside the intermediate folder) render another scene file, in its own Manim folder, for a check. */
 export async function renderScene(name: string, paths: ProjectPaths, settings: VideoSettings, o: StepOpts & { quality?: "-ql" | "-qh"; own?: boolean; file?: string; mediaDir?: string } = {}): Promise<string> {
@@ -247,7 +250,7 @@ export async function renderScene(name: string, paths: ProjectPaths, settings: V
 	const ownDir = `media/scenes/${name}`;
 	const mediaDir = o.own ? ownDir : o.mediaDir;
 	// Shorts set their resolution and fps in the scene file (vertical()).
-	const args = [videoPython(), "-m", "manim", "render", o.quality ?? "-qh", ...(settings.kind === "full" ? ["--fps", String(VIDEO_FPS)] : []), "--disable_caching", ...(mediaDir ? ["--media_dir", mediaDir] : []), o.file ? path.relative(paths.intermediate, o.file) : `src/${path.basename(paths.sceneFile)}`, name];
+	const args = [videoPython(), "-m", "manim", "render", "--config_file", MANIM_CONFIG(), o.quality ?? "-qh", ...(settings.kind === "full" ? ["--fps", String(VIDEO_FPS)] : []), "--disable_caching", ...(mediaDir ? ["--media_dir", mediaDir] : []), o.file ? path.relative(paths.intermediate, o.file) : `src/${path.basename(paths.sceneFile)}`, name];
 	const r = await runSandboxed(args, { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs: 2 * 60 * 60_000, signal: o.signal, onChild: o.onChild, ...ownSandbox() });
 	check(r, `Rendering ${name}`);
 	const out = renderedPath(name, paths, settings);
