@@ -1,11 +1,14 @@
-"""Shared Manim helpers: CText (kerning fix), sync helpers, standard boilerplate.
+"""Shared ManimGX helpers: sync helpers, layout, easing, standard boilerplate.
 
 Usage in any video_<project>.py:
     from video_utils.manim_helpers import *
 """
 import json
+
+import numpy as np
+from manimgx import *
+# After the star: ManimGX has a Path mobject, and scene files name pathlib's.
 from pathlib import Path
-from manim import *
 
 BG = "#0c0c0f"
 config.background_color = BG
@@ -15,37 +18,6 @@ CAT_BLUE, CAT_ORANGE, CAT_GREEN, CAT_RED = "#58C4DD", "#F5A05A", "#83C167", "#FC
 CATEGORICAL = [CAT_BLUE, CAT_ORANGE, CAT_GREEN]
 GRID_COLOR = "#3a3d44"   # faint frame / grid lines
 POINT_COLOR = "#F2F2F2"  # unassigned data points
-
-# CMU Serif if installed, system default otherwise:
-#   Linux:   sudo apt install fonts-cmu
-#   macOS:   brew install --cask font-cmu-serif
-#   Windows: download from https://www.ctan.org/pkg/cm-unicode
-import subprocess, shutil, sys
-def _font_available(name):
-    """Check if a font is available on the system."""
-    if sys.platform != "darwin":  # what Text itself can use (TeX Live for Windows has an fc-list with other fonts)
-        import manimpango
-        return name in manimpango.list_fonts()
-    if shutil.which("fc-list"):  # macOS with fontconfig
-        try:
-            result = subprocess.run(["fc-list", f":family={name}"], capture_output=True, text=True, timeout=5)
-            return bool(result.stdout.strip())
-        except Exception:
-            return False
-    return False  # no fontconfig: use system default
-
-# The system default is Times on a Mac but a wider sans elsewhere, so there: Times (Windows) or the
-# fonts made to its widths (Linux), and text takes the same room everywhere.
-for _font in ("CMU Serif", *(() if sys.platform == "darwin" else ("Times New Roman", "Liberation Serif", "Nimbus Roman"))):
-    if _font_available(_font):
-        Text.set_default(font=_font)
-        break
-
-# Manim quotes the paths in the list of parts ffmpeg joins but doesn't escape a ' in them, so no
-# scene would render in C:\Users\O'Neil.
-from manim.scene.scene_file_writer import SceneFileWriter as _Writer
-_Writer._concat_manifest_bytes = staticmethod(lambda files: "".join(
-    "file 'file:" + Path(f).as_posix().replace("'", "'\\''") + "'\n" for f in files).encode("utf-8"))
 
 # TEAL and GOLD are Manim's own (no override); the 3b1b palette lives in video_utils.beats.
 ACCENT  = "#e94560"
@@ -57,12 +29,10 @@ PROFILE = {"name": "landscape"}
 
 def vertical():
     """Switch to a 9:16 short (Reels / Shorts / TikTok): 1080x1920, 30 fps,
-    frame 9 x 16 units. Call at module top, right after the imports —
-    it overrides any -q/--fps flags given on the command line."""
+    frame 9 x 16 units. Call at module top, right after the imports."""
     config.pixel_width, config.pixel_height = 1080, 1920
     config.frame_rate = 30
-    config.frame_height = 16.0
-    config.frame_width = 9.0
+    config.frame_height = 16.0  # the width follows: 9
     PROFILE["name"] = "vertical"
 
 def safe_bounds():
@@ -77,8 +47,7 @@ def min_font_size():
     return 40 if PROFILE["name"] == "vertical" else 24
 
 def fit(m, max_width=None, max_height=None):
-    """Shrink m to fit, never enlarge. (Manim CE has no set_max_width: that call
-    silently sets an unused attribute.)"""
+    """Shrink m to fit, never enlarge."""
     if max_width is not None and m.width > max_width:
         m.scale_to_fit_width(max_width)
     if max_height is not None and m.height > max_height:
@@ -128,7 +97,7 @@ def cubic_bezier(x1, y1, x2, y2):
 
 EASE_OUT    = cubic_bezier(0.23, 1, 0.32, 1)      # strong ease-out: entrances and exits
 EASE_IN_OUT = cubic_bezier(0.77, 0, 0.175, 1)    # strong ease-in-out: moves, morphs, header swaps
-EASE_IN     = rate_functions.ease_in_cubic        # kept for old scenes only; don't use on watched content
+EASE_IN     = ease_in_cubic                       # kept for old scenes only; don't use on watched content
 EXIT_SPEED  = 0.6                                 # exits take 60% of the matching entrance time
 
 # Duration tokens (seconds). Shorts stay within 0.4–1.0 s per reveal; use these, not hand-typed values.
@@ -173,31 +142,9 @@ def header_to(old, new, run_time=0.8, **kw):
         return TransformMatchingTex(old, new, run_time=run_time, rate_func=smooth, **kw)
     return FadeTransform(old, new, run_time=run_time, rate_func=smooth, **kw)
 
-# ── CText: fix Pango kerning ────────────────────────────
-_SF = 8
-
 def CText(*args, font_size=36, **kwargs):
-    """Crisp Text with proper kerning.
-    Renders at 8x font size then scales down to fix Pango's bad kerning
-    at small sizes (known manim issue #2844).
-    Pango's layout box is the output pixel size, so at 8x every few words would
-    wrap; widen it while building (restored after). Use VGroup lines for line breaks.
-    """
-    pw, ph = config.pixel_width, config.pixel_height
-    fw, fh = config.frame_width, config.frame_height
-    text_dir = config.text_dir
-    config.pixel_width, config.pixel_height = pw * _SF, ph * _SF
-    # Manim's SVG cache key ignores the layout width, so keep these apart from
-    # wrapped SVGs in the shared cache.
-    config.text_dir = str(Path(config.get_dir("text_dir")) / "ctext_nowrap")
-    try:
-        t = Text(*args, font_size=font_size * _SF, **kwargs)
-    finally:
-        config.pixel_width, config.pixel_height = pw, ph
-        config.frame_width, config.frame_height = fw, fh
-        config.text_dir = text_dir
-    t.scale(1.0 / _SF)
-    return t
+    """Deprecated: Text with CText's old default size, for scene files written before Text."""
+    return Text(*args, font_size=font_size, **kwargs)
 
 def load_timing(durations_file: str | Path) -> dict:
     """Load full timing data from durations.json."""

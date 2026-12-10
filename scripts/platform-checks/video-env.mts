@@ -1,5 +1,5 @@
 /**
- * Installs the video tools for real and makes a tiny video with them: a Manim scene with text, maths and a
+ * Installs the video tools for real and makes a tiny video with them: a ManimGX scene with text, maths and a
  * shape, two sentences from Kokoro, and captions burned in. In a temp folder, without the app's sandbox.
  *
  *   npx tsx scripts/platform-checks/video-env.mts [--keep | --in <folder it kept>]
@@ -37,10 +37,10 @@ const report = (ok: boolean, what: string, detail = "") => {
 };
 
 // UTF-8 mode, as -X because -I ignores PYTHONUTF8; the variable is for what Python starts.
-function python(what: string, args: string[], input?: unknown): string | null {
+function python(what: string, args: string[], input?: unknown, program = paths.videoPython): string | null {
 	const env = { ...runtimeEnv(process.env, paths), HF_HUB_OFFLINE: "1", PYTHONUTF8: "1" };
 	const started = Date.now();
-	const r = spawnSync(paths.videoPython, ["-X", "utf8", ...args], { cwd: work, env, input: input === undefined ? "" : JSON.stringify(input), encoding: "utf8", maxBuffer: 64e6, timeout: 20 * 60_000 });
+	const r = spawnSync(program, ["-X", "utf8", ...args], { cwd: work, env, input: input === undefined ? "" : JSON.stringify(input), encoding: "utf8", maxBuffer: 64e6, timeout: 20 * 60_000 });
 	const ok = report(r.status === 0, what, `${((Date.now() - started) / 1000).toFixed(0)} s`);
 	if (!ok) console.log([r.error?.message, r.stdout?.slice(-3000), r.stderr?.slice(-6000)].filter(Boolean).join("\n"));
 	return ok ? r.stdout : null;
@@ -51,7 +51,7 @@ const WORDS = "Café naïve Rugby 258";
 const SCENE = `
 class Check(Scene):
     def construct(self):
-        words = CText("${WORDS}", font_size=48).to_edge(UP)
+        words = Text("${WORDS}", font_size=48).to_edge(UP)
         maths = MathTex(r"\\int_0^1 x^2\\,dx = \\frac{1}{3}")
         shape = Circle(color=BLUE, fill_opacity=0.8).scale(0.8).to_edge(DOWN)
         self.add(words, maths)
@@ -59,42 +59,26 @@ class Check(Scene):
         self.wait(0.5)
 `;
 
-// Each third of the last frame holds one of the scene's three things. The words must also look like the
-// ones Pillow draws from the same font's file: a broken font backend still draws something.
+// Each third of the last frame holds one of the scene's three things.
 const LOOK = `
-import glob, json, sys, av, numpy as np
-from PIL import Image, ImageDraw, ImageFont
+import json, sys, numpy as np
+from PIL import Image
 cfg = json.load(sys.stdin)
-with av.open(cfg["video"]) as c:
-    frames = [f.to_ndarray(format="gray") for f in c.decode(video=0)]
-last = frames[-1].astype(int)
+last = np.asarray(Image.open(cfg["png"]).convert("L")).astype(int)
 h = last.shape[0]
 thirds = [int((last[a:b] > 100).sum()) for a, b in ((0, h // 3), (h // 3, 2 * h // 3), (2 * h // 3, h))]
-def line(a):  # just the words, at one size
-    ys, xs = np.where(a > 100)
-    return np.asarray(Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)).resize((600, 60))).astype(float)
-font = next((f for g in cfg["fonts"] for f in glob.glob(g, recursive=True)), None)
-alike = None
-if font and thirds[0]:
-    im = Image.new("L", (2000, 300))
-    ImageDraw.Draw(im).text((50, 50), cfg["words"], font=ImageFont.truetype(font, 120), fill=255)
-    alike = round(float(np.corrcoef(line(last[:h // 3]).ravel(), line(np.asarray(im)).ravel())[0, 1]), 3)
-print(json.dumps({"frames": len(frames), "size": list(last.shape), "thirds": thirds, "font": font, "alike": alike}))
+print(json.dumps({"size": list(last.shape), "thirds": thirds}))
 `;
-// The default text font's file on each system (manim_helpers.py chooses it).
-const FONT_FILES = ["/System/Library/Fonts/Times.ttc", "C:/Windows/Fonts/times.ttf", "/usr/share/fonts/**/LiberationSerif-Regular.ttf"];
 
-// What the renderer loaded, and from where: nothing of the computer's own that it should bring along.
-const LIBRARIES = `
+// What each env loaded, and from where: nothing of the computer's own that it should bring along.
+const libraries = (imports: string) => `
 import json, os, sys
-import cairo, kokoro, manimpango, psutil, torch, fitz, spacy, soundfile
-manimpango.list_fonts()
+${imports}
 env = os.path.realpath(sys.prefix)
-names = ("cairo", "pango", "glib-2", "gobject-2", "gio-2", "harfbuzz", "fontconfig", "freetype", "pixman", "expat") if sys.platform == "linux" else ("msvcp140", "vcruntime140_threads")
-loaded = sorted({m.path for m in psutil.Process().memory_maps()} if sys.platform != "darwin" else set())
-found = {n: [p for p in loaded if os.path.basename(p).lower().removeprefix("lib").startswith(n) and "pillow.libs" not in p] for n in names}
-print(json.dumps({"torch": torch.__version__, "fonts": len(manimpango.list_fonts()), "found": found,
-                  "outside": [p for ps in found.values() for p in ps if not os.path.normcase(os.path.realpath(p)).startswith(os.path.normcase(env))]}))
+names = ("msvcp140", "vcruntime140_threads") if sys.platform == "win32" else ()
+loaded = sorted({m.path for m in __import__("psutil").Process().memory_maps()} if names else set())
+found = {n: [p for p in loaded if os.path.basename(p).lower().startswith(n)] for n in names}
+print(json.dumps({"found": found, "outside": [p for ps in found.values() for p in ps if not os.path.normcase(os.path.realpath(p)).startswith(os.path.normcase(env))]}))
 `;
 
 const SPEAK = `
@@ -131,7 +115,7 @@ print(json.dumps({"events": events}))
 
 try {
 	console.log(`${runtimePlatform() ?? "unsupported"} ${os.release()}, ${tmp}`);
-	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "kokoro", "ffmpeg"].includes(p.id));
+	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "anim-env", "kokoro", "ffmpeg"].includes(p.id));
 	const started = Date.now();
 	let last = "";
 	const statuses = await runPieces(pieces, {
@@ -146,29 +130,31 @@ try {
 	for (const s of statuses) report(s.state === "ready", `install ${s.id}`, s.error ?? s.state);
 	if (failed) throw new Error("the video tools didn't install");
 
-	const libs = python("import everything", ["-I", "-c", LIBRARIES]);
-	if (libs) {
-		const { outside, found, ...rest } = lastJson(libs) as { outside: string[]; found: Record<string, string[]> };
-		console.log(`     ${JSON.stringify(rest)}`);
-		if (runtimePlatform() !== "mac-arm64") {
-			report(outside.length === 0, "libraries come from the env", outside.join(", "));
-			for (const [name, files] of Object.entries(found)) report(files.length > 0, `${name} loaded`, files.map((f) => path.basename(f)).join(", "));
-		}
-		// pycairo and ManimPango each bundle cairo; loading both copies would be two of everything in it.
-		if (runtimePlatform() === "linux-x64") report(["cairo", "fontconfig", "freetype"].every((n) => found[n]?.length === 1), "one cairo, fontconfig and freetype");
+	const envs = [
+		{ name: "video env", program: paths.videoPython, imports: "import kokoro, torch, fitz, spacy, soundfile, scipy", dlls: true },
+		// skia-pathops is C++ and loads the C++ runtime from the env; it has no psutil to list what it loaded.
+		{ name: "animation env", program: paths.animPython, imports: "import manimgx, pathops; manimgx.Square()", dlls: false },
+	];
+	for (const e of envs) {
+		const out = python(`import the ${e.name}`, ["-I", "-c", e.dlls ? libraries(e.imports) : e.imports], undefined, e.program);
+		if (!out || !e.dlls || runtimePlatform() !== "win-x64") continue;
+		const { outside, found } = lastJson(out) as { outside: string[]; found: Record<string, string[]> };
+		report(outside.length === 0, `${e.name}: libraries come from the env`, outside.join(", "));
+		for (const [name, files] of Object.entries(found)) report(files.length > 0, `${e.name}: ${name} loaded`, files.map((f) => path.basename(f)).join(", "));
 	}
 
 	const file = path.join(work, "video_check.py");
 	const durations = path.join(work, "audio", "durations.json");
 	fs.writeFileSync(file, `${sceneHeader({ toolsRoot: PYTHON_DIR, durations, kind: "full" })}${SCENE}`);
-	python("render a scene", ["-m", "manim", "render", "-ql", "--disable_caching", "--progress_bar", "none", "--media_dir", "media", "video_check.py", "Check"]);
-	const video = path.join(work, "media", "videos", "video_check", "480p15", "Check.mp4");
-	const seen = fs.existsSync(video) ? python("read the video back", ["-I", "-c", LOOK], { video, words: WORDS, fonts: FONT_FILES }) : null;
+	python("render a scene", [path.join(PYTHON_DIR, "video_utils", "render.py"), "video_check.py", "media", "Check", "--size", "854x480", "--fps", "15"], undefined, paths.animPython);
+	const video = path.join(work, "media", "Check.mp4");
+	const png = path.join(work, "last.png");
+	const grab = fs.existsSync(video) ? spawnSync(paths.ffmpeg, ["-y", "-v", "error", "-i", video, "-vf", "fps=15", "-ss", "0.9", "-frames:v", "1", png], { encoding: "utf8" }) : null;
+	if (grab && grab.status !== 0) console.log(grab.error?.message ?? grab.stderr);
+	const seen = grab?.status === 0 && fs.existsSync(png) ? python("read the video back", ["-I", "-c", LOOK], { png }, paths.animPython) : null;
 	if (seen) {
-		const { thirds, size, frames, font, alike } = lastJson(seen) as { thirds: number[]; size: number[]; frames: number; font: string | null; alike: number | null };
-		["text", "maths", "shape"].forEach((what, i) => report((thirds[i] ?? 0) > 200, `the frame shows the ${what}`, `${thirds[i]} bright pixels of ${size.join("x")}, ${frames} frames`));
-		if (font) report((alike ?? 0) > 0.8, "the words are drawn right", `${alike} like ${font}`);
-		else console.log("     no font file to compare the words with");
+		const { thirds, size } = lastJson(seen) as { thirds: number[]; size: number[] };
+		["text", "maths", "shape"].forEach((what, i) => report((thirds[i] ?? 0) > 200, `the frame shows the ${what}`, `${thirds[i]} bright pixels of ${size.join("x")}`));
 	} else report(false, "a rendered video");
 
 	// A copy at a short path, as the app makes one, but in the folder with the accent.

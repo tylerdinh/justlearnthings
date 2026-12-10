@@ -4,26 +4,29 @@ import type { Piece } from "../manifest.ts";
 import { isUnder } from "../platform.ts";
 import { managedPython, moveIntoPlace, output } from "./common.ts";
 
-export type PythonPin = { version: string; bytes: number };
+export type PythonPin = { versions: readonly string[]; bytes: number };
 
 export function pythonPiece(pin: PythonPin): Piece {
 	return {
 		id: "python",
 		label: "Python",
-		version: pin.version,
+		version: pin.versions.join("+"),
 		bytes: pin.bytes,
 		needs: ["uv"],
 		async install(ctx) {
 			const dir = path.join(ctx.stage, "python");
-			// --no-bin: no python3.12 links in ~/.local/bin. --no-registry: no entry among the user's own Pythons on Windows.
-			await ctx.run(ctx.paths.uv, ["python", "install", pin.version, "--install-dir", dir, "--no-bin", "--no-registry", "--no-config", "--quiet"]);
+			// --no-bin: no python3.x links in ~/.local/bin. --no-registry: no entry among the user's own Pythons on Windows.
+			await ctx.run(ctx.paths.uv, ["python", "install", ...pin.versions, "--install-dir", dir, "--no-bin", "--no-registry", "--no-config", "--quiet"]);
 			relativeLinks(dir);
 			ctx.progress(pin.bytes);
 			moveIntoPlace(dir, ctx.paths.pythonInstalls);
 		},
 		async verify(p) {
-			const found = await output(p.uv, ["python", "find", pin.version, "--managed-python", "--no-python-downloads", "--no-config"], p);
-			return !!found && isUnder(found.trim(), p.pythonInstalls) && fs.existsSync(managedPython(p, pin.version));
+			for (const version of pin.versions) {
+				const found = await output(p.uv, ["python", "find", version, "--managed-python", "--no-python-downloads", "--no-config"], p);
+				if (!found || !isUnder(found.trim(), p.pythonInstalls) || !fs.existsSync(managedPython(p, version))) return false;
+			}
+			return true;
 		},
 	};
 }

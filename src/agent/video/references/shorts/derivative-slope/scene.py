@@ -7,8 +7,8 @@ class Scene1_SlopeAtAPoint(BeatScene):
         C_CURVE, C_SEC, C_DER = LEGEND["y = x²"], LEGEND["rise/run"], LEGEND["f'(1)"]
 
         # ---- frame 0: the title over the empty stage ----
-        title = CText("The derivative", font_size=64)
-        sub = CText("how steep is a curve at one point?", font_size=40, color=GREY_B)
+        title = Text("The derivative", font_size=64)
+        sub = Text("how steep is a curve at one point?", font_size=40, color=GREY_B)
         head = VGroup(title, sub).arrange(DOWN, buff=0.25)
         place(head, "top")
         self.add(head)
@@ -104,7 +104,7 @@ class Scene1_SlopeAtAPoint(BeatScene):
         der = MathTex("f'(1)", "=", "2", font_size=56)
         der[0].set_color(C_DER)
         box = SurroundingRectangle(der, color=YELLOW, buff=0.15, stroke_width=2)
-        name = CText("derivative", font_size=44).next_to(box, RIGHT, buff=0.3)
+        name = Text("derivative", font_size=44).next_to(box, RIGHT, buff=0.3)
         VGroup(der, box, name).move_to(zone("top").center)
         self.beat(seg, "NAME", header_to(ans, der), Create(box), FadeIn(name, shift=0.25 * DOWN))
         self.end_segment(seg)

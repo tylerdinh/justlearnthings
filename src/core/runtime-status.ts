@@ -1,4 +1,4 @@
-export type PieceId = "tex" | "uv" | "python" | "video-env" | "kokoro" | "ffmpeg" | "whisper-env" | "whisper-model" | "zonos-env" | "zonos-model" | "voice-engine";
+export type PieceId = "tex" | "uv" | "python" | "video-env" | "anim-env" | "kokoro" | "ffmpeg" | "whisper-env" | "whisper-model" | "zonos-env" | "zonos-model" | "voice-engine";
 
 export type PieceStatus = {
 	id: PieceId;

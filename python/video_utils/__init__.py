@@ -1,4 +1,4 @@
-"""Shared video production utilities for Manim + TTS projects.
+"""Shared video production utilities for ManimGX + TTS projects.
 
 Usage:
     from video_utils.tts import generate_and_save

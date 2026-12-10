@@ -21,6 +21,7 @@ export { TOOL_ITEMS, type ToolItem } from "../core/settings.ts";
 export const TOOL_LABELS: Record<ToolItem, string> = {
 	latex: "LaTeX",
 	videoPython: "Video Python",
+	animPython: "Animation Python",
 	ffmpeg: "ffmpeg",
 	voiceModel: "Voice model",
 	dictationPython: "Dictation Python",
@@ -32,6 +33,7 @@ export const TOOL_LABELS: Record<ToolItem, string> = {
 export const TOOL_PIECES: Record<ToolItem, PieceId> = {
 	latex: "tex",
 	videoPython: "video-env",
+	animPython: "anim-env",
 	ffmpeg: "ffmpeg",
 	voiceModel: "kokoro",
 	dictationPython: "whisper-env",
@@ -44,6 +46,7 @@ export const TOOL_PIECES: Record<ToolItem, PieceId> = {
 export const TOOL_FEATURES: Record<ToolItem, Feature> = {
 	latex: "practice",
 	videoPython: "videos",
+	animPython: "videos",
 	ffmpeg: "videos",
 	voiceModel: "videos",
 	dictationPython: "dictation",
@@ -52,7 +55,7 @@ export const TOOL_FEATURES: Record<ToolItem, Feature> = {
 	cloneModel: "voice",
 };
 
-export const VIDEO_ITEMS: ToolItem[] = ["latex", "videoPython", "ffmpeg", "voiceModel"];
+export const VIDEO_ITEMS: ToolItem[] = ["latex", "videoPython", "animPython", "ffmpeg", "voiceModel"];
 
 export type CheckResult = { ok: true } | { ok: false; problem: string };
 
@@ -65,7 +68,8 @@ const MAX_SCAN_ENTRIES = 500_000;
 export const noLongerWorks = (item: ToolItem, problem: string) => `Your ${TOOL_LABELS[item]} no longer works: ${problem}`;
 
 // en_core_web_sm: misaki pip-installs it on first use when missing, which must never happen to the user's env.
-const VIDEO_MODULES = ["manim", "kokoro", "pydub", "soundfile", "fitz", "pptx", "en_core_web_sm"];
+const VIDEO_MODULES = ["kokoro", "pydub", "soundfile", "scipy", "fitz", "pptx", "en_core_web_sm"];
+const ANIM_MODULES = ["manimgx"];
 const ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
 const DICTATION_MODULES = ON_MAC ? ["mlx_whisper"] : ["faster_whisper", "onnxruntime"];
 // tokenizer.json: faster-whisper would download a missing one.
@@ -189,7 +193,7 @@ async function checkPython(python: string, modules: string[], sandboxed: boolean
 	const own = sandboxRoots([p.prefix, p.base]);
 	if ("problem" in own) return fail(own.problem);
 	const prefixes = own.roots;
-	// Compiled modules may load libraries from elsewhere (Homebrew's ssl, pycairo's cairo), so the
+	// Compiled modules may load libraries from elsewhere (Homebrew's ssl), so the
 	// sandbox opens those prefixes too. A partial scan would miss some, so it is all or fail.
 	const framework = path.join(prefixes.at(-1) ?? "/", "Python");
 	const native = [real(python), ...(isFile(framework, false) ? [framework] : [])];
@@ -232,6 +236,7 @@ async function inspect(item: ToolItem, p: string): Promise<Checked> {
 	switch (item) {
 		case "latex": return checkLatex(p);
 		case "videoPython": return checkPython(p, VIDEO_MODULES, true);
+		case "animPython": return checkPython(p, ANIM_MODULES, true);
 		case "ffmpeg": return checkFfmpeg(p);
 		case "voiceModel": return checkFolder(p, [{ name: "config.json" }, { name: "kokoro-v1_0.pth" }, { name: "voices", dir: true }]);
 		case "dictationPython": return checkPython(p, DICTATION_MODULES, false);
@@ -404,7 +409,7 @@ export async function refreshOwnChecks(): Promise<void> {
 
 // Only copies whose last check passed; the roots come from the check, never computed here.
 export function ownCopyRoots(): string[] {
-	const roots = savedChecks(["latex", "videoPython", "ffmpeg"]).flatMap(({ checked }) => (checked?.result.ok ? checked.roots : []));
+	const roots = savedChecks(["latex", "videoPython", "animPython", "ffmpeg"]).flatMap(({ checked }) => (checked?.result.ok ? checked.roots : []));
 	return [...new Set(roots)];
 }
 
@@ -431,6 +436,7 @@ export function ownEspeakData(): string | null {
 export type ToolPaths = {
 	latexBin: string;
 	videoPython: string;
+	animPython: string;
 	ffmpeg: string;
 	ffprobe: string;
 	voiceModel: string;
@@ -448,6 +454,7 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 	return {
 		latexBin: saved.latex ?? p.texBin,
 		videoPython: saved.videoPython ?? p.videoPython,
+		animPython: saved.animPython ?? p.animPython,
 		ffmpeg: saved.ffmpeg ?? p.ffmpeg,
 		ffprobe: saved.ffmpeg ? path.join(path.dirname(saved.ffmpeg), exe("ffprobe")) : p.ffprobe,
 		voiceModel: saved.voiceModel ?? hfSnapshot(p, PINS.kokoro),

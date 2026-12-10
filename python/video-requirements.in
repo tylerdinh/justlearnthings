@@ -1,9 +1,6 @@
-# Video env (Python 3.12), one lock per platform. Re-lock: see README.md.
-# docopt (num2words), srt (manim), pycairo (manim; Mac and Linux) and manimpango
-# (manim; Linux) have no wheels on PyPI; they come from wheels/, built by
-# scripts/build-python-wheels.sh and scripts/build-python-wheels-linux.sh.
+# Video env (Python 3.12): narration, sources and captions; one lock per platform. Re-lock: see README.md.
+# docopt (num2words) has no wheel on PyPI; it comes from wheels/, built by scripts/build-python-wheels.sh.
 --find-links wheels
-manim==0.22.1
 kokoro==0.9.4
 misaki==0.9.4
 torch==2.15.0 ; sys_platform != 'linux'
@@ -15,6 +12,7 @@ pymupdf==2.2
 python-pptx==1.0.2
 pydub==0.25.1
 soundfile==0.14.0
+scipy==1.18.1
 spacy==3.8.18
 numpy==2.5.5
 huggingface_hub==2.5.0

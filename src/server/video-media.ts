@@ -11,7 +11,7 @@ import { runtimePaths } from "./runtime/paths.ts";
 import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
 import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
-import { videoPython } from "./video-tools.ts";
+import { animPython, videoPython } from "./video-tools.ts";
 import { narrationEngine } from "./voice-device.ts";
 import { getVoice, voiceTools } from "./voices.ts";
 
@@ -108,11 +108,16 @@ function captionFontsDir(): string {
 export type StepOpts = { signal?: AbortSignal; onChild?(c: ChildProcess): void };
 
 const lastLine = (s: string) => s.trim().split("\n").filter(Boolean).at(-1) ?? "";
+function failure(r: RunResult & { denied?: string[]; timedOut?: boolean }, what: string): string | null {
+	if (r.code === 0) return null;
+	if (r.denied?.length) return `${what} failed: the sandbox blocked ${r.denied[0]}`;
+	if (r.timedOut) return `${what} took too long and was stopped.`;
+	return `${what} failed: ${lastLine(r.stderr) || `exit ${r.code}`}`;
+}
+
 function check(r: RunResult & { denied?: string[]; timedOut?: boolean }, what: string): void {
-	if (r.code === 0) return;
-	if (r.denied?.length) throw new Error(`${what} failed: the sandbox blocked ${r.denied[0]}`);
-	if (r.timedOut) throw new Error(`${what} took too long and was stopped.`);
-	throw new Error(`${what} failed: ${lastLine(r.stderr) || `exit ${r.code}`}`);
+	const message = failure(r, what);
+	if (message) throw new Error(message);
 }
 
 const py = (lines: string[]) => ["-I", "-c", lines.join("\n")];
@@ -126,6 +131,15 @@ const COPY = ["-c:v", "copy"];
 // Scenes joined at once: each ffmpeg mostly normalizes its audio, on one core.
 const JOIN_SLOTS = 4;
 export const NARRATION_AUDIO = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k"];
+// ManimGX stores a held picture as one long frame: what needs a frame at every moment goes through this rate.
+const STEADY_FPS = 30;
+
+/** ffmpeg's arguments for the picture shown at `seconds`, as an image file. */
+export function frameArgs(video: string, seconds: number, image: string): string[] {
+	const at = Math.floor(seconds * STEADY_FPS + 1e-6) / STEADY_FPS;
+	return ["-y", "-i", video, "-vf", `fps=${STEADY_FPS}`, "-ss", at.toFixed(4), "-frames:v", "1", image];
+}
+
 const holdArgs = (seconds: number) => ["-vf", `tpad=stop_mode=clone:stop_duration=${seconds}`, ...ENCODE];
 
 export function frameTimes(durations: unknown, scene: { name: string; segments: { key: string }[] }): number[] {
@@ -231,36 +245,54 @@ export async function generateNarration(script: Pick<VideoScript, "scenes" | "pr
 
 const slugOf = (paths: ProjectPaths) => path.basename(paths.sceneFile).replace(/^video_|\.py$/g, "");
 
-export function renderedPath(name: string, paths: ProjectPaths, settings: Pick<VideoSettings, "kind">): string {
-	const res = settings.kind === "short" ? "1920p30" : `1080p${VIDEO_FPS}`;
-	return path.join(paths.intermediate, "media", "videos", `video_${slugOf(paths)}`, res, `${name}.mp4`);
+/** Where the render step puts a scene's video. */
+export function renderedPath(name: string, paths: ProjectPaths): string {
+	return path.join(paths.intermediate, "media", "scenes", `${name}.mp4`);
 }
 
 export function refreshSceneHeader(paths: ProjectPaths, kind: VideoSettings["kind"]): void {
 	rewriteSceneHeader(paths.sceneFile, sceneHeader({ toolsRoot: toolsRoot(), durations: paths.durations, kind }), paths.intermediate);
 }
 
-// Keeps Manim's deepest folder short enough for Windows; the file says how.
-const MANIM_CONFIG = () => path.join(/* turbopackIgnore: true */ toolsRoot(), "video_utils", "manim.cfg");
+const RENDER = () => path.join(/* turbopackIgnore: true */ toolsRoot(), "video_utils", "render.py");
+// A quick check's video is thrown away: small, few frames, the fastest encoding.
+const DRAFT_SIZE = { full: "854x480", short: "480x854" } as const;
 
-// `own`: render in a separate Manim folder, because its shared LaTeX cache isn't safe for two at once.
-/** `file` and `mediaDir` (both inside the intermediate folder) render another scene file, in its own Manim folder, for a check. */
-export async function renderScene(name: string, paths: ProjectPaths, settings: VideoSettings, o: StepOpts & { quality?: "-ql" | "-qh"; own?: boolean; file?: string; mediaDir?: string } = {}): Promise<string> {
+/**
+ * Renders scenes in one process, so the GPU starts once for them all, and returns each failed scene's error.
+ * `draft`: a quick check, into `outDir`, of `file` (another scene file); both inside the intermediate folder.
+ */
+export async function renderScenes(names: string[], paths: ProjectPaths, settings: VideoSettings, o: StepOpts & { draft?: { outDir: string; file?: string } } = {}): Promise<Map<string, string>> {
 	refreshSceneHeader(paths, settings.kind);
-	const ownDir = `media/scenes/${name}`;
-	const mediaDir = o.own ? ownDir : o.mediaDir;
-	// Shorts set their resolution and fps in the scene file (vertical()).
-	const args = [videoPython(), "-m", "manim", "render", "--config_file", MANIM_CONFIG(), o.quality ?? "-qh", ...(settings.kind === "full" ? ["--fps", String(VIDEO_FPS)] : []), "--disable_caching", ...(mediaDir ? ["--media_dir", mediaDir] : []), o.file ? path.relative(paths.intermediate, o.file) : `src/${path.basename(paths.sceneFile)}`, name];
+	const outDir = o.draft?.outDir ?? path.dirname(renderedPath("", paths));
+	const outOf = (name: string) => path.join(outDir, `${name}.mp4`);
+	const rel = (p: string) => path.relative(paths.intermediate, p);
+	for (const name of names) removeWritten(outOf(name), paths.intermediate);
+	// Shorts set their size and frame rate in the scene file (vertical()).
+	const how = o.draft
+		? ["--size", DRAFT_SIZE[settings.kind], "--fps", "15", "--preset", "ultrafast"]
+		: [...(settings.kind === "full" ? ["--fps", String(VIDEO_FPS)] : []), "--preset", "veryfast"];
+	const args = [animPython(), RENDER(), rel(o.draft?.file ?? paths.sceneFile), rel(outDir), ...names, ...how];
 	const r = await runSandboxed(args, { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs: 2 * 60 * 60_000, signal: o.signal, onChild: o.onChild, ...ownSandbox() });
-	check(r, `Rendering ${name}`);
-	const out = renderedPath(name, paths, settings);
-	if (o.own) {
-		const made = path.join(paths.intermediate, ownDir, path.relative(path.join(paths.intermediate, "media"), out));
-		if (!plainFileInside(made, paths.intermediate)) throw new Error(`Rendering ${name} made no plain video file. Try again rewrites the scene code.`);
-		fs.mkdirSync(path.dirname(out), { recursive: true });
-		fs.renameSync(made, out);
+	const results = new Map<string, { ok: boolean; error?: string }>();
+	for (const line of r.stdout.split("\n")) {
+		try {
+			const v = JSON.parse(line) as { scene?: unknown; ok?: unknown; error?: unknown };
+			if (typeof v.scene === "string" && names.includes(v.scene)) results.set(v.scene, { ok: v.ok === true, ...(typeof v.error === "string" ? { error: v.error } : {}) });
+		} catch { /* the scene's own output */ }
 	}
-	return out;
+	const failed = new Map<string, string>();
+	for (const name of names) {
+		const what = `Rendering ${name}`;
+		const result = results.get(name);
+		// The sandbox's refusal outranks what the scene printed.
+		const blocked = r.denied.length ? failure(r, what) : null;
+		if (blocked) failed.set(name, blocked);
+		else if (!result) failed.set(name, failure(r, what) ?? `${what} failed: no result`);
+		else if (!result.ok) failed.set(name, `${what} failed: ${result.error ?? "unknown error"}`);
+		else if (!plainFileInside(outOf(name), paths.intermediate)) failed.set(name, `${what} made no plain video file. Try again rewrites the scene code.`);
+	}
+	return failed;
 }
 
 // The index goes before the picture, so a phone starts playing before the whole file has loaded.
@@ -277,11 +309,11 @@ export async function joinVideo(sceneNames: string[], paths: ProjectPaths, setti
 	};
 	if (settings.kind === "full") {
 		const scenes = await Promise.all(sceneNames.map(async (name) => {
-			const picture = renderedPath(name, paths, settings);
+			const picture = renderedPath(name, paths);
 			const voice = path.join(paths.audio, `${name}.mp3`);
 			return { name, picture, voice, out: path.join(paths.output, `${name}.mp4`), hold: await holdFor(picture, voice) };
 		}));
-		// Manim's scenes are H.264 already, so they keep their picture as rendered; the joined scenes must share one
+		// The rendered scenes are H.264 already, so they keep their picture as rendered; the joined scenes must share one
 		// encoder's settings, so one that needs a held last frame has them all encoded again.
 		const encode = scenes.some((s) => s.hold);
 		await inParallel(scenes, JOIN_SLOTS, async (s) => {
@@ -292,7 +324,7 @@ export async function joinVideo(sceneNames: string[], paths: ProjectPaths, setti
 		return { video };
 	}
 	const raw = path.join(paths.output, `${slug}_scenes.mp4`);
-	check(await runFfmpeg(["-y", "-f", "concat", "-safe", "0", "-i", listFile("scenes.txt", sceneNames.map((n) => renderedPath(n, paths, settings))), "-c", "copy", raw], o), "Joining the scenes");
+	check(await runFfmpeg(["-y", "-f", "concat", "-safe", "0", "-i", listFile("scenes.txt", sceneNames.map((n) => renderedPath(n, paths))), "-c", "copy", raw], o), "Joining the scenes");
 	const narration = path.join(paths.output, `${slug}_narration.mp3`);
 	check(await runFfmpeg(["-y", "-f", "concat", "-safe", "0", "-i", listFile("audio.txt", sceneNames.map((n) => path.join(/* turbopackIgnore: true */ paths.audio, `${n}.mp3`))), "-c", "copy", narration], o), "Joining the narration");
 	// The picture must last as long as the voice, or the last words are cut.
@@ -305,7 +337,7 @@ export async function joinVideo(sceneNames: string[], paths: ProjectPaths, setti
 	const video = path.join(paths.output, `${slug}_short_raw.mp4`);
 	check(await runFfmpeg(["-y", "-i", picture, "-i", narration, "-c:v", "copy", ...NARRATION_AUDIO, "-shortest", ...FASTSTART, video], o), "Adding the narration");
 	const cover = path.join(paths.final, `${slug}_cover.png`);
-	check(await runFfmpeg(["-y", "-ss", "1", "-i", video, "-frames:v", "1", cover], o), "The cover frame");
+	check(await runFfmpeg(frameArgs(video, 1, cover), o), "The cover frame");
 	return { video, cover };
 }
 
@@ -326,8 +358,8 @@ function captionProgram(kind: "full" | "short"): string[] {
 		"from video_utils.captions import SRT_STYLE, ffmpeg_with_libass, generate_ass_words, generate_srt",
 		"generate_srt(cfg['durations'], cfg['srt'])",
 		...(kind === "short"
-			? [`generate_ass_words(cfg['durations'], cfg['ass'], font="${CAPTION_FONT}")`, "vf = f\"ass='{cfg['ass_name']}':fontsdir={cfg['fonts']}\""]
-			: [`style = SRT_STYLE.replace('FontName=Arial', 'FontName=${CAPTION_FONT}')`, "vf = f\"subtitles='{cfg['srt_name']}':fontsdir={cfg['fonts']}:force_style='{style}'\""]),
+			? [`generate_ass_words(cfg['durations'], cfg['ass'], font="${CAPTION_FONT}")`, "vf = f\"fps={cfg['fps']},ass='{cfg['ass_name']}':fontsdir={cfg['fonts']}\""]
+			: [`style = SRT_STYLE.replace('FontName=Arial', 'FontName=${CAPTION_FONT}')`, "vf = f\"fps={cfg['fps']},subtitles='{cfg['srt_name']}':fontsdir={cfg['fonts']}:force_style='{style}'\""]),
 		"subprocess.run([ffmpeg_with_libass(), '-y', '-i', cfg['video'], '-vf', vf, '-c:a', 'copy', '-movflags', '+faststart', cfg['output']], cwd=cfg['dir'], check=True, capture_output=True)",
 	];
 }
@@ -343,6 +375,8 @@ export async function addCaptions(paths: ProjectPaths, settings: VideoSettings, 
 		root: toolsRoot(), durations: paths.durations, srt, ass, video, output: captioned, fonts: filterPath(captionFontsDir()),
 		// Names relative to `dir`, so these never need filter escaping.
 		dir: short ? paths.output : paths.final, ass_name: path.basename(ass), srt_name: path.basename(srt),
+		// Captions change during a held picture, so the burned video has a frame at every moment.
+		fps: short ? STEADY_FPS : VIDEO_FPS,
 	});
 	check(await runAppPython(py(captionProgram(short ? "short" : "full")), { ...o, cwd: paths.root, input }), "Captions");
 	return { srt, captioned };

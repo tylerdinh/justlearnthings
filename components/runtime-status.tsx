@@ -134,7 +134,7 @@ function VideoSetupCard() {
 	const { open } = useSettingsDialog();
 	return (
 		<div data-testid="video-setup-card" className="mt-5 rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-ui text-[13px] text-jlt-strong">
-			<p>Videos need about 2.1 GB of tools<br />(Python, Manim, ffmpeg, a voice model).</p>
+			<p>Videos need about 2.2 GB of tools<br />(Python, ManimGX, ffmpeg, a voice model).</p>
 			<Button type="button" size="xs" variant="outline" className="mt-2.5 cursor-pointer" disabled={pending} onClick={request}>Download tools</Button>
 			<button type="button" onClick={() => open("tools")} className="mt-2.5 block text-jlt-mute underline underline-offset-2 hover:text-foreground">Use my own tools…</button>
 		</div>

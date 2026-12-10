@@ -38,9 +38,20 @@ export const SHORT_MAX_WORDS = 135;
 export const FULL_SEGMENT_WORDS = [60, 100] as const;
 export const LAYOUT_ROUNDS = 6;
 
-/** Manim uses one core and ffmpeg another, so about one scene per two cores, ~2 GB each, at most five. */
+/** ManimGX draws on the GPU and x264 encodes on every core, so past two processes they only wait on each other; ~0.7 GB each. */
 export function renderSlots(cores: number, memoryBytes: number): number {
-	return Math.max(1, Math.min(5, Math.floor(cores / 2), Math.floor(memoryBytes / 2 ** 31)));
+	return Math.max(1, Math.min(2, Math.floor(cores / 2), Math.floor(memoryBytes / 2 ** 30)));
+}
+
+/** Scenes split into at most `slots` groups of about equal length, longest first, each kept in script order. */
+export function renderGroups(scenes: readonly { name: string; seconds: number }[], slots: number): string[][] {
+	const groups = Array.from({ length: Math.max(1, Math.min(slots, scenes.length)) }, () => ({ names: new Set<string>(), seconds: 0 }));
+	for (const sc of [...scenes].sort((a, b) => b.seconds - a.seconds)) {
+		const g = groups.reduce((min, x) => (x.seconds < min.seconds ? x : min));
+		g.names.add(sc.name);
+		g.seconds += sc.seconds;
+	}
+	return groups.map((g) => scenes.map((sc) => sc.name).filter((n) => g.names.has(n))).filter((g) => g.length > 0);
 }
 
 /** Every started call finishes before the first error (if any) is thrown. */

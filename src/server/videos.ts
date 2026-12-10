@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	VIDEO_STEPS, chaptersFrom, cloneVoiceId, deletedVoiceMessage, earlierVideos, shortRewriteTarget, inParallel, renderSlots, scriptWords, videoSummary, wordTarget,
+	VIDEO_STEPS, chaptersFrom, cloneVoiceId, deletedVoiceMessage, earlierVideos, shortRewriteTarget, inParallel, renderGroups, renderSlots, scriptWords, videoSummary, wordTarget,
 	type VideoRecord, type VideoScene, type VideoScript, type VideoSettings, type VideoStep, type VideoSummary, type VideoTiming,
 } from "../core/videos.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
@@ -18,9 +18,9 @@ import { getHeadless } from "../agent/subagents/headless.ts";
 import { withStallRetry } from "../agent/video/stall-retry.ts";
 import { assertPlainFolders, assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
-import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
+import { addCaptions, frameArgs, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScenes } from "./video-media.ts";
 import { checkSandbox, removeWritten, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
-import { videoPython } from "./video-tools.ts";
+import { animPython, videoPython } from "./video-tools.ts";
 import { ownSandbox, recheckOwnCopies, VIDEO_ITEMS } from "./own-tools.ts";
 import { platformNeeds } from "../core/runtime-status.ts";
 import { killTree } from "./runtime/platform.ts";
@@ -436,45 +436,35 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 				await holdLock(ctx, step);
 				const scenes = read(id)!.script!.scenes;
 				begin(id, step);
-				// Several scenes render at once, each in its own Manim folder. A scene that
+				// The scenes render in a few processes, each a share of them by length. A scene that
 				// fails waits: the coder repairs one at a time, after the others finish,
 				// because every scene lives in one code file.
 				let done = 0;
 				const progress = () => update(id, (r) => ({ ...r, progress: PROGRESS.render(done, scenes.length) }));
-				const renderOne = (name: string) => timed(id, "render", name, () => renderScene(name, paths, record.settings, { signal: ctx.signal, onChild: ctx.onChild, own: true }));
-				const failed = new Map<string, unknown>();
+				const render = async (names: string[]) => {
+					const failures = await timed(id, "render", names.join(" "), () => renderScenes(names, paths, record.settings, { signal: ctx.signal, onChild: ctx.onChild }));
+					if (ctx.signal.aborted) throw new Error("aborted");
+					done += names.length - failures.size;
+					progress();
+					return failures;
+				};
+				const failed = new Map<string, string>();
 				progress();
-				seedRenderCaches(paths, scenes.map((sc) => sc.name));
-				await inParallel(scenes, renderSlots(os.availableParallelism(), os.totalmem()), async (sc) => {
-					try {
-						await renderOne(sc.name);
-						done++;
-						progress();
-					} catch (e) {
-						if (ctx.signal.aborted) throw e;
-						failed.set(sc.name, e);
-					}
-				});
+				durations ??= readDurations(paths);
+				const lengths = scenes.map((sc) => ({ name: sc.name, seconds: sceneSeconds(durations, sc.name) }));
+				await Promise.all(renderGroups(lengths, renderSlots(os.availableParallelism(), os.totalmem())).map(async (names) => {
+					for (const [name, error] of await render(names)) failed.set(name, error);
+				}));
 				for (const sc of scenes) {
-					if (!failed.has(sc.name)) continue;
 					let error = failed.get(sc.name);
-					for (let attempt = 0; ; attempt++) {
-						if (attempt >= 2) throw error;
-						durations ??= readDurations(paths);
+					for (let attempt = 0; error !== undefined; attempt++) {
+						if (attempt >= 2) throw new Error(error);
 						writeLegend(paths, read(id)!.script);
 						await codeScenes({
-							record: read(id)!, paths, durations, repair: { scene: sc.name, error: error instanceof Error ? error.message : String(error) },
+							record: read(id)!, paths, durations, repair: { scene: sc.name, error },
 							tools: makeCoderTools(read(id)!, paths, ctx), toolsRoot: toolsRoot(), engine: main(), signal: ctx.signal, onStep: usageInto(id, "coder"),
 						});
-						try {
-							await renderOne(sc.name);
-							done++;
-							progress();
-							break;
-						} catch (e) {
-							if (ctx.signal.aborted) throw e;
-							error = e;
-						}
+						error = (await render([sc.name])).get(sc.name);
 					}
 				}
 				end(id, step);
@@ -521,24 +511,10 @@ async function holdLock(ctx: RunCtx, step: VideoStep) {
 	update(ctx.id, (r) => ({ ...r, status: "making" }));
 }
 
-// The layout check already compiled every formula and text into media/: each scene's own Manim folder starts
-// from a copy, so its render doesn't run LaTeX again. No links, because the copy runs outside the sandbox.
-function seedRenderCaches(paths: ProjectPaths, scenes: string[]): void {
-	for (const name of scenes) seedTexCache(paths, path.join(paths.intermediate, "media", "scenes", name));
-}
-
-function seedTexCache(paths: ProjectPaths, mediaDir: string): void {
-	const media = path.join(paths.intermediate, "media");
-	for (const cache of ["Tex", "texts"]) {
-		const from = path.join(media, cache);
-		const to = path.join(mediaDir, cache);
-		if (!fs.existsSync(from) || fs.existsSync(to)) continue;
-		// Only what is copied and the way to it: scenes still rendering keep changing the rest of intermediate/.
-		assertPlainFolders(paths.intermediate, from);
-		assertPlainTree(from);
-		assertPlainFolders(paths.intermediate, to);
-		fs.cpSync(from, to, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
-	}
+// The scene's length in durations.json, or 1 s when it has none.
+function sceneSeconds(durations: unknown, name: string): number {
+	const scene = (durations as Record<string, { scene_duration?: unknown } | undefined> | null)?.[name];
+	return typeof scene?.scene_duration === "number" && scene.scene_duration > 0 ? scene.scene_duration : 1;
 }
 
 function readDurations(paths: ProjectPaths): unknown {
@@ -621,7 +597,7 @@ export function beatFrames(review: string, script: Pick<VideoScript, "scenes">, 
 	return out;
 }
 
-// `part`: one scene's own file in parallel coding, checked alone in its own Manim folder.
+// `part`: one scene's own file in parallel coding, checked alone.
 function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, part?: { name: string; signal: AbortSignal }): CoderTools {
 	const codeFile = part ? path.join(paths.src, "parts", `${part.name}.py`) : paths.sceneFile;
 	const sandbox = async (args: string[], timeoutMs: number) => {
@@ -633,22 +609,16 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 		return r;
 	};
 	const validator = path.join(toolsRoot(), "video_utils", "validate_scenes.py");
-	const partMedia = part ? path.join("media", "parts", part.name) : null;
-	const mediaArgs = partMedia ? ["--media-dir", partMedia] : [];
 	// The validator saves screenshots in review/<file name> two folders above the file it checks.
 	const review = part ? path.join(path.dirname(path.dirname(codeFile)), "review", path.basename(codeFile, ".py")) : paths.review;
-	// A check renders in its own Manim folder, seeded with the LaTeX the validator compiled, so checks run at once.
-	const check = async (scene: string): Promise<{ ok: boolean; error?: string }> => {
-		const mediaDir = partMedia ?? path.join("media", "checks", scene);
-		if (!partMedia) seedTexCache(paths, path.join(paths.intermediate, mediaDir));
-		try {
-			await timed(record.id, "render_check", scene, () => renderScene(scene, paths, record.settings, { signal: part?.signal ?? ctx.signal, onChild: ctx.onChild, quality: "-ql", file: codeFile, mediaDir }));
-			return { ok: true };
-		} catch (e) {
-			const message = e instanceof Error ? e.message : String(e);
-			if (e instanceof SandboxError || /the sandbox blocked/.test(message)) throw new FatalToolError(message);
-			return { ok: false, error: message };
-		}
+	const checkDir = path.join(paths.intermediate, "media", "checks", ...(part ? [part.name] : []));
+	// Quick renders, all of a call's scenes in one process. Each failed scene's error.
+	const check = async (scenes: string[]): Promise<Map<string, string>> => {
+		const failures = await timed(record.id, "render_check", part?.name ?? scenes.join(" "), () => renderScenes(scenes, paths, record.settings, { signal: part?.signal ?? ctx.signal, onChild: ctx.onChild, draft: { outDir: checkDir, file: codeFile } }))
+			.catch((e: unknown) => { throw e instanceof SandboxError ? new FatalToolError(e.message) : e; });
+		const blocked = [...failures.values()].find((m) => /the sandbox blocked/.test(m));
+		if (blocked) throw new FatalToolError(blocked);
+		return failures;
 	};
 	// The model puts these in Python code, where a backslash would start an escape.
 	const rel = (p: string) => path.relative(paths.intermediate, p).split(path.sep).join("/");
@@ -658,13 +628,17 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 		const durations = readDurations(paths);
 		const out: string[] = [];
 		fs.mkdirSync(paths.review, { recursive: true });
-		for (const sc of record.script?.scenes ?? []) {
-			const mp4 = await renderScene(sc.name, paths, record.settings, { signal: ctx.signal, onChild: ctx.onChild, quality: "-ql" });
-			assertPlainTree(paths.intermediate);
+		const scenes = record.script?.scenes ?? [];
+		const failures = await renderScenes(scenes.map((sc) => sc.name), paths, record.settings, { signal: ctx.signal, onChild: ctx.onChild, draft: { outDir: checkDir } });
+		const failed = failures.values().next();
+		if (!failed.done) throw new Error(failed.value);
+		assertPlainTree(paths.intermediate);
+		for (const sc of scenes) {
+			const mp4 = path.join(checkDir, `${sc.name}.mp4`);
 			for (const t of frameTimes(durations, sc)) {
 				const png = path.join(paths.review, `${sc.name}_t${t.toFixed(2)}.png`);
 				fs.rmSync(png, { force: true });
-				const r = await runFfmpeg(["-y", "-ss", String(t), "-i", mp4, "-frames:v", "1", png], { signal: ctx.signal, onChild: ctx.onChild, timeoutMs: 60_000 });
+				const r = await runFfmpeg(frameArgs(mp4, t, png), { signal: ctx.signal, onChild: ctx.onChild, timeoutMs: 60_000 });
 				if (r.code === 0 && fs.existsSync(png)) out.push(png);
 			}
 		}
@@ -699,7 +673,7 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 		},
 		validate: async () => {
 			if (!part) refreshSceneHeader(paths, record.kind);
-			const r = await timed(record.id, "validate", part?.name, () => sandbox([videoPython(), validator, codeFile, ...mediaArgs], 10 * 60_000));
+			const r = await timed(record.id, "validate", part?.name, () => sandbox([animPython(), validator, codeFile], 10 * 60_000));
 			const total = /TOTAL:\s*(\d+)\s+issues/.exec(r.stdout);
 			if (total) return { issues: Number(total[1]), report: r.stdout };
 			return { issues: 1, report: `The scene file didn't load:\n${r.stderr.slice(-4000)}` };
@@ -707,7 +681,7 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 		screenshots: async () => {
 			removeWritten(review, paths.intermediate);
 			if (!part) refreshSceneHeader(paths, record.kind);
-			const r = await timed(record.id, "screenshots", part?.name, () => sandbox([videoPython(), validator, codeFile, "--screenshots", ...mediaArgs], 15 * 60_000));
+			const r = await timed(record.id, "screenshots", part?.name, () => sandbox([animPython(), validator, codeFile, "--screenshots"], 15 * 60_000));
 			if (r.code !== 0) return `Screenshots failed: ${r.stderr.trim().split("\n").at(-1) ?? ""}`;
 			assertPlainTree(paths.intermediate);
 			const noted = record.script ? beatFrames(review, record.script, readDurations(paths)) : [];
@@ -725,42 +699,35 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 			// Code runs from a file, so its traceback shows the failing lines.
 			const shared = path.join(paths.src, "parts", "shared.py");
 			if (code) writeFresh(shared, `${header}${code}`);
-			const r = await timed(record.id, "load_check", part?.name, () => sandbox([videoPython(), ...(code ? [shared] : ["-c", header])], 2 * 60_000));
+			const r = await timed(record.id, "load_check", part?.name, () => sandbox([animPython(), ...(code ? [shared] : ["-c", header])], 2 * 60_000));
 			if (r.code === 0) return null;
 			if (r.timedOut) return code ? "it ran past 2 minutes" : "loading the scene header timed out";
 			const lines = r.stderr.trim().split("\n");
 			return (code ? lines.slice(-15).join("\n") : lines.at(-1)) || `python exited with code ${r.code}`;
 		},
-		renderCheck: check,
+		renderCheck: async (scene) => {
+			const error = (await check([scene])).get(scene);
+			return error === undefined ? { ok: true } : { ok: false, error };
+		},
 		renderChecks: async (scenes) => {
-			const failed: { scene: string; error: string }[] = [];
-			await inParallel(scenes, renderSlots(os.availableParallelism(), os.totalmem()), async (scene) => {
-				const r = await check(scene);
-				if (!r.ok) failed.push({ scene, error: r.error ?? "" });
-			});
-			return scenes.flatMap((scene) => failed.filter((f) => f.scene === scene));
+			const failures = await check(scenes);
+			return scenes.flatMap((scene) => (failures.has(scene) ? [{ scene, error: failures.get(scene)! }] : []));
 		},
 	};
 }
 
-// Parallel coding: each scene's file and Manim folder stay apart until the join, which keeps the LaTeX they compiled.
+// Parallel coding: each scene has its own file and check folder until the join.
 function sceneCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx): SceneCoderTools {
 	const parts = path.join(paths.src, "parts");
-	const media = path.join(paths.intermediate, "media");
+	const checks = path.join(paths.intermediate, "media", "checks");
 	removeWritten(parts, paths.intermediate);
-	removeWritten(path.join(media, "parts"), paths.intermediate);
+	removeWritten(checks, paths.intermediate);
 	return {
 		scene: (name, signal) => makeCoderTools(record, paths, ctx, { name, signal }),
 		join: async (code) => {
 			writeFresh(paths.sceneFile, code);
 			assertPlainTree(paths.intermediate);
-			let names: string[] = [];
-			try { names = fs.readdirSync(path.join(media, "parts")); } catch { /* none */ }
-			for (const name of names) for (const cache of ["Tex", "texts"]) {
-				const from = path.join(media, "parts", name, cache);
-				if (fs.existsSync(from)) fs.cpSync(from, path.join(media, cache), { recursive: true, force: false, mode: fs.constants.COPYFILE_FICLONE });
-			}
-			removeWritten(path.join(media, "parts"), paths.intermediate);
+			removeWritten(checks, paths.intermediate);
 			removeWritten(parts, paths.intermediate);
 		},
 	};

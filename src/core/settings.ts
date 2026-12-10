@@ -225,7 +225,7 @@ export const ROLE_SLOT: Readonly<Record<ModelRole, ModelSlotName>> = {
 };
 
 // Downloads the user can replace with their own copy (Settings → Tools).
-export const TOOL_ITEMS = ["latex", "videoPython", "ffmpeg", "voiceModel", "dictationPython", "dictationModel", "clonePython", "cloneModel"] as const;
+export const TOOL_ITEMS = ["latex", "videoPython", "animPython", "ffmpeg", "voiceModel", "dictationPython", "dictationModel", "clonePython", "cloneModel"] as const;
 export type ToolItem = (typeof TOOL_ITEMS)[number];
 // `ok`/`problem`: the own copy's last check; `feature`: what its Download requests.
 export type ToolView = {

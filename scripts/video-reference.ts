@@ -6,7 +6,7 @@
  *
  * --narrate   writes durations.json (Kokoro af_heart) into the reference folder
  * --validate  runs validate_scenes.py on the header + scene.py; exits 1 unless 0 issues
- * --render    renders at -qh, joins and captions it, and prints the captioned MP4's path
+ * --render    renders it, joins and captions it, and prints the captioned MP4's path
  *
  * Everything happens in a temporary project under the OS temp folder, kept between flags of one run.
  */
@@ -18,10 +18,10 @@ import { toScript, type Raw } from "../src/agent/video/writer.ts";
 import { sceneHeader } from "../src/agent/video/coder.ts";
 import type { VideoSettings } from "../src/core/videos.ts";
 import { projectPaths } from "../src/store/videos.ts";
-import { addCaptions, generateNarration, joinVideo, renderScene } from "../src/server/video-media.ts";
+import { addCaptions, generateNarration, joinVideo, renderScenes } from "../src/server/video-media.ts";
 import { runSandboxed, toolsRoot } from "../src/server/video-sandbox.ts";
 import { ownSandbox } from "../src/server/own-tools.ts";
-import { videoPython } from "../src/server/video-tools.ts";
+import { animPython } from "../src/server/video-tools.ts";
 
 const [topic, ...flags] = process.argv.slice(2);
 if (!topic || !/^[a-z0-9-]+$/.test(topic) || flags.length === 0) {
@@ -54,7 +54,7 @@ if (flags.includes("--narrate")) {
 if (flags.includes("--validate")) {
 	stage();
 	const validator = path.join(toolsRoot(), "video_utils", "validate_scenes.py");
-	const r = await runSandboxed([videoPython(), validator, paths.sceneFile], { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs: 10 * 60_000, ...ownSandbox() });
+	const r = await runSandboxed([animPython(), validator, paths.sceneFile], { cwd: paths.intermediate, writeDir: paths.intermediate, timeoutMs: 10 * 60_000, ...ownSandbox() });
 	console.log(r.stdout);
 	if (r.stderr.trim()) console.error(r.stderr.slice(-4000));
 	if (!/TOTAL:\s*0\s+issues/.test(r.stdout)) process.exit(1);
@@ -62,7 +62,8 @@ if (flags.includes("--validate")) {
 
 if (flags.includes("--render")) {
 	stage();
-	for (const sc of script.scenes) await renderScene(sc.name, paths, settings);
+	const failures = await renderScenes(script.scenes.map((sc) => sc.name), paths, settings);
+	if (failures.size) throw new Error([...failures.values()].join("\n"));
 	const joined = await joinVideo(script.scenes.map((s) => s.name), paths, settings);
 	const cap = await addCaptions(paths, settings, { video: joined.video });
 	console.log(cap.captioned);

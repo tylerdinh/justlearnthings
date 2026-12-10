@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
-"""Validate Manim CE scenes: overlapping text, out-of-bounds elements, and (beat scenes) sync.
+"""Validate ManimGX scenes: overlapping text, out-of-bounds elements, and (beat scenes) sync.
 
 Modes:
-  Fast (default)  — skip_animations: text-vs-text overlaps, overflow, line-cross, OOB; for scenes
-                    built on video_utils.beats also sync (late beats, overruns, missing cues) and
-                    mid-scene clears. Seconds.
+  Fast (default)  — runs each scene without drawing: text-vs-text overlaps, overflow, line-cross, OOB;
+                    for scenes built on video_utils.beats also sync (late beats, overruns, missing cues)
+                    and mid-scene clears. Seconds.
   --screenshots   — beat scenes: one frame per beat plus frames.json; other scenes: the frame
                     before each full-screen FadeOut.
-  Render (--render) — renders 480p15, extracts 8 frames per scene into contact sheets.
 """
 
 import argparse
 import importlib
 import importlib.util
 import json
-import subprocess
+import math
 import sys
 from itertools import combinations
-from pathlib import Path
 
 import numpy as np
-from manim import *
-from manim.mobject.types.image_mobject import AbstractImageMobject
+from manimgx import *
+from pathlib import Path  # after the star: ManimGX has a Path mobject
 
 # The scene file sets the profile (landscape / vertical) on this shared module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,18 +30,10 @@ except ImportError:  # helpers unavailable: fixed landscape bounds
     def safe_bounds():
         return (-6.5, 6.5, -3.5, 3.5)
 
-FRAME_W = config.frame_width
-FRAME_H = config.frame_height
-HALF_W = FRAME_W / 2
-HALF_H = FRAME_H / 2
 OOB_TOL = 0.1
 OVERLAP_AREA_THRESHOLD = 0.10  # >10% area overlap of smaller element
-
-STRUCTURAL_TYPES = (
-    NumberPlane, Axes, NumberLine, Arrow, Line, DashedLine, DashedVMobject,
-    Dot, Circle, Rectangle, RoundedRectangle, Square, Triangle, Polygon,
-    Ellipse, Annulus, Sector, SurroundingRectangle, Cross,
-)
+# Screenshots: small, since a reviewer reads them, and the frames drawn are few.
+SHOT_SIZE = {"landscape": (854, 480), "vertical": (540, 960)}
 READABLE_TYPES = (Text, MathTex, Tex, Paragraph)
 LINE_TYPES = (Arrow, Line, DashedLine, FunctionGraph)
 
@@ -243,7 +233,7 @@ def _visible(mob):
         if isinstance(sub, VMobject):
             if sub.get_fill_opacity() > 0.01 or (sub.get_stroke_opacity() > 0.01 and sub.get_stroke_width() > 0):
                 return True
-        elif isinstance(sub, (AbstractImageMobject, PMobject)):
+        elif isinstance(sub, (ImageMobject, PMobject)):
             return True
     return False
 
@@ -373,11 +363,6 @@ class _Validator:
         self._anim_count = 0
         self._empties = []        # times the screen went from showing something to empty
         self._was_empty = True
-        # Checks read geometry, never pixels: skip drawing (and copying) frames.
-        r = self.renderer
-        r.save_static_frame_data = lambda *a, **k: None
-        r.update_frame = lambda *a, **k: None
-        r.freeze_current_frame = lambda *a, **k: None
 
     def _add(self, msg, key):
         if key not in self._seen:
@@ -400,7 +385,7 @@ class _Validator:
         self._last = check_snapshot(label, mobs, _frame_box(self), self._add)
         empty = not any(_visible(m) for m in mobs)
         if empty and not self._was_empty:
-            self._empties.append(float(self.renderer.time))
+            self._empties.append(float(self.time))
         self._was_empty = empty
 
 
@@ -484,7 +469,7 @@ def sync_issues(name, scene, bm, timing):
         # The picture must not outlast the scene's audio (the join cuts it): a last segment
         # without end_segment(), or anything played after it.
         last, end = plan[-1], plan[-1].hold_to
-        over = float(scene.renderer.time) - end
+        over = float(scene.time) - end
         reported = any(e["kind"] == "end" and e["seg"] == last.key and e.get("overrun") for e in log)
         if over > bm.OVERRUN_TOL + 1e-6 and not reported:
             out.append(f"[SYNC-OVERRUN] {last.key}: runs {over:.2f} s past its narration")
@@ -545,8 +530,8 @@ def validate_scene_class(scene_cls, verbose=False):
     name = scene_cls.__name__
     validating_cls = _make_validating_cls(scene_cls)
     try:
-        scene = validating_cls(skip_animations=True)
-        scene.render()
+        scene = validating_cls()
+        scene.render()  # no video and no frame hook: the frames are counted, not drawn
     except Exception as e:
         print(f"\n{name}: CRASH: {e}")
         for line in _scene_frames(e):
@@ -585,31 +570,40 @@ def validate_scene_class(scene_cls, verbose=False):
     return issues
 
 
-def _grab(scene):
-    """The scene's current picture, redrawn from its mobjects (right under skip_animations,
-    and after self.add/remove too, unlike the last frame a play() left in camera.pixel_array)."""
-    r = scene.renderer
-    saved = getattr(r, "static_image", None)
-    try:
-        if hasattr(r, "static_image"):
-            r.static_image = None
-        r.update_frame(scene, ignore_skipping=True)
-        return r.get_frame()
-    finally:
-        if hasattr(r, "static_image"):
-            r.static_image = saved
+def _draw_frames(cls, name, wanted, out_dir):
+    """Runs the scene again, drawing only the frames at the times in `wanted` ({file name: seconds})."""
+    from PIL import Image
+
+    fps = float(config.frame_rate)
+    by_frame = {}
+    for fname, t in wanted.items():
+        by_frame.setdefault(max(0, math.floor(t * fps + 1e-6)), []).append(fname)
+    w, h = config.pixel_width, config.pixel_height
+    saved = []
+
+    def sink(frame):
+        hits = [k for k in by_frame if frame.index <= k < frame.index + frame.repeat]
+        if not hits:
+            return
+        img = Image.frombytes("RGBA", (w, h), frame.pixels()).convert("RGB")
+        for k in hits:
+            for fname in by_frame.pop(k):
+                img.save(str(out_dir / fname))
+                saved.append(out_dir / fname)
+
+    type(f"SS_{name}", (cls,), {"_beat_scene_name": name})().render(frames=sink)
+    return saved
 
 
 def capture_segment_screenshots(filepath, scene_name=None):
-    """Screenshots for the reviewer, fast (skip_animations, no video rendering).
+    """Screenshots for the reviewer, fast: each scene runs once without drawing to find its moments,
+    then again drawing only those frames, small.
 
     Beat scenes: the resting frame of every beat, as <Scene>_<seg>_<NNN>.png, plus frames.json
     ({"frames": [{file, scene, seg, cue, from, to}]}, from/to: the scene-relative seconds of
     narration the frame is up for). Other scenes: the frame right before each FadeOut(Group(*)),
     as <Scene>_seg_NN.png. Saved to review/<video_stem>/. Returns the saved PNG paths.
     """
-    from PIL import Image
-
     path = Path(filepath).resolve()
     scenes = load_scenes(str(path))
     if scene_name:
@@ -617,6 +611,7 @@ def capture_segment_screenshots(filepath, scene_name=None):
 
     review_dir = path.resolve().parents[1] / "review" / path.stem
     review_dir.mkdir(parents=True, exist_ok=True)
+    config.pixel_width, config.pixel_height = SHOT_SIZE["vertical" if PROFILE["name"] == "vertical" else "landscape"]
 
     bm = _beats()
     all_pngs = []
@@ -625,53 +620,34 @@ def capture_segment_screenshots(filepath, scene_name=None):
 
     for name, cls in scenes.items():
         beat_scene = _is_beat(bm, cls)
+        clears = []
 
-        class ScreenshotScene:
-            def __init__(self, *args, **kwargs):
-                super().__init__(*args, **kwargs)
-                self._shot_count = 0
-                self._saved = []
-
+        class Moments:
             def play(self, *args, **kwargs):
-                # Capture before FadeOut(Group(*)) clears the scene.
-                is_fadeout_all = (
-                    not beat_scene
-                    and len(args) == 1
-                    and isinstance(args[0], FadeOut)
-                    and isinstance(args[0].mobject, Group)
-                )
-                if is_fadeout_all and self.mobjects:
-                    self._shot_count += 1
-                    img = Image.fromarray(_grab(self))
-                    fname = f"{name}_seg_{self._shot_count:02d}.png"
-                    out = review_dir / fname
-                    img.save(str(out))
-                    self._saved.append(out)
+                if (not beat_scene and len(args) == 1 and isinstance(args[0], FadeOut)
+                        and isinstance(args[0].mobject, Group) and self.mobjects):
+                    clears.append(float(self.time))
                 super().play(*args, **kwargs)
 
-        screenshot_cls = type(f"SS_{name}", (ScreenshotScene, cls), {"_beat_scene_name": name})
-
-        config.quality = "low_quality"
-        if PROFILE["name"] == "vertical":  # low_quality would reset to 854x480 landscape
-            config.pixel_width, config.pixel_height = 540, 960
-        config.save_last_frame = False
-        config.write_to_movie = False
-
-        shots = {"dir": review_dir, "frames": [], "paths": []}
+        shots = {"frames": []}
         if beat_scene:
             any_beat = True
             bm._STATE["shots"] = shots
-        scene = None
         try:
-            scene = screenshot_cls(skip_animations=True)
-            scene.render()
+            type(f"M_{name}", (Moments, cls), {"_beat_scene_name": name})().render()
+            if beat_scene:
+                wanted = {f["file"]: f.pop("at") for f in shots["frames"]}
+            else:
+                step = 1.0 / float(config.frame_rate)
+                wanted = {f"{name}_seg_{i:02d}.png": max(0.0, t - step) for i, t in enumerate(clears, 1)}
+            saved = _draw_frames(cls, name, wanted, review_dir) if wanted else []
         except Exception as e:
             print(f"    CRASH: {e}")
+            saved = []
         finally:
             if beat_scene:
                 bm._STATE["shots"] = None
-                frames += shots["frames"]
-        saved = shots["paths"] if beat_scene else (scene._saved if scene is not None else [])
+                frames += [f for f in shots["frames"] if "at" not in f]
         for p in saved:
             print(f"    ✓ {p.name}")
             all_pngs.append(p)
@@ -684,62 +660,6 @@ def capture_segment_screenshots(filepath, scene_name=None):
 
     print(f"\n  {len(all_pngs)} screenshots saved to: {review_dir}")
     return all_pngs
-
-
-def render_contact_sheets(filepath, scene_name=None):
-    """Render scenes at 480p15 and extract 8-frame contact sheets."""
-    path = Path(filepath).resolve()
-    scenes = load_scenes(str(path))
-    if scene_name:
-        scenes = {scene_name: scenes[scene_name]}
-
-    vid_num = path.stem.replace("video", "")
-    review_dir = path.resolve().parents[1] / "review" / f"video{vid_num}"
-    review_dir.mkdir(parents=True, exist_ok=True)
-
-    proj_root = path.resolve().parents[1]
-
-    for name in scenes:
-        print(f"  Rendering {name} at 480p15...")
-        cmd = [
-            sys.executable, "-m", "manim", "render",
-            "-ql", "--fps", "15", "--disable_caching",
-            str(path), name,
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(proj_root))
-        if result.returncode != 0:
-            print(f"    RENDER FAILED:\n{result.stderr[-500:]}")
-            continue
-
-        media_dir = proj_root.parent / "media" / "videos" / path.stem / "480p15"
-        vid_file = media_dir / f"{name}.mp4"
-        if not vid_file.exists():
-            for p in media_dir.parent.rglob(f"{name}.mp4"):
-                vid_file = p
-                break
-
-        if not vid_file.exists():
-            print(f"    Could not find rendered video for {name}")
-            continue
-
-        sheet = review_dir / f"{name}.png"
-        probe = subprocess.run(
-            ["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
-             "-of", "csv=p=0", str(vid_file)],
-            capture_output=True, text=True
-        )
-        duration = float(probe.stdout.strip())
-        interval = duration / 8
-        filter_str = f"select='lt(mod(t\\,{interval:.2f})\\,0.1)',scale=640:360,tile=4x2"
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vid_file),
-             "-vf", filter_str, "-frames:v", "1", str(sheet)],
-            capture_output=True
-        )
-        if sheet.exists():
-            print(f"    ✓ Contact sheet: {sheet}")
-        else:
-            print(f"    ✗ Failed to create contact sheet")
 
 
 def load_scenes(filepath):
@@ -761,25 +681,13 @@ if __name__ == "__main__":
     ap.add_argument("file")
     ap.add_argument("scene", nargs="?")
     ap.add_argument("-v", "--verbose", action="store_true")
-    ap.add_argument("--render", action="store_true",
-                    help="Render at 480p15 and generate contact sheet PNGs")
     ap.add_argument("--screenshots", action="store_true",
                     help="Capture segment-end screenshots (<1s/scene, no video render)")
-    ap.add_argument("--media-dir", help="Manim's folder for this run: scenes checked at once each need their own "
-                    "(Manim's LaTeX cache isn't safe for two at once)")
     args = ap.parse_args()
-    # Manim's INFO logging and progress bars would bury what the scene coder reads (the report, or the error).
-    config.verbosity = "WARNING"
-    config.progress_bar = "none"
-    if args.media_dir:
-        config.media_dir = args.media_dir
 
     if args.screenshots:
         print("=== Screenshot Mode: capturing segment-end frames ===")
         capture_segment_screenshots(args.file, args.scene)
-    elif args.render:
-        print("=== Render Mode: generating contact sheets ===")
-        render_contact_sheets(args.file, args.scene)
     else:
         scenes = load_scenes(args.file)
         if args.scene:

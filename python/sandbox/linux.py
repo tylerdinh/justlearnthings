@@ -143,6 +143,8 @@ LAST_CALL = 462
 
 # Terminal size and type, bytes waiting, close-on-exec, non-blocking, file clones, file flags (read).
 IOCTLS = [0x5401, 0x802C542A, 0x5413, 0x541B, 0x5450, 0x5451, 0x5421, 0x40049409, 0x4020940D, 0x80086601]
+# A GPU driver's calls (DRM, dma-buf, sync file), by type: only the render nodes gpu_rules() opens can take them.
+GPU_IOCTL_TYPES = [0x64, 0x62, 0x3E]
 # F_SETOWN, F_SETSIG and F_SETOWN_EX signal another process; leases and F_NOTIFY watch files.
 FCNTLS = [8, 10, 15, 1024, 1026]
 # clone flags: every new namespace, and CLONE_PARENT, which would make a child of the app's server.
@@ -192,7 +194,9 @@ def seccomp_program(machine, abi):
     for nr, flags in (((2, None)[which], 1), ((257, 56)[which], 2)):
         on(nr, [arg(flags), (AND, 0, 0, 3), (JEQ, 0, 1, 3), fail(errno.EPERM)])
     on((72, 25)[which], [arg(1), *[(JEQ, len(FCNTLS) - 1 - i, 0 if i < len(FCNTLS) - 1 else 1, c) for i, c in enumerate(FCNTLS)], fail(errno.EPERM)])
-    on((16, 29)[which], [arg(1), *[(JEQ, len(IOCTLS) - i, 0, c) for i, c in enumerate(IOCTLS)], fail(errno.ENOTTY)])
+    gpu = [(JEQ, len(GPU_IOCTL_TYPES) - j, 0, t << 8) for j, t in enumerate(GPU_IOCTL_TYPES)]
+    on((16, 29)[which], [arg(1), *[(JEQ, len(IOCTLS) + len(gpu) + 1 - i, 0, c) for i, c in enumerate(IOCTLS)],
+                         (AND, 0, 0, 0xFF00), *gpu, fail(errno.ENOTTY)])
     out.append((RET, 0, 0, ALLOW))
     return out
 
@@ -209,6 +213,21 @@ def seccomp(abi):
     buf = ctypes.create_string_buffer(code, len(code))
     if libc.prctl(22, ctypes.c_ulong(2), ctypes.byref(Program(len(code) // 8, ctypes.addressof(buf))), 0, 0) != 0:
         refuse(f"couldn't apply seccomp: {os.strerror(ctypes.get_errno())}")
+
+
+def gpu_rules():
+    """The GPU's render nodes (no display nodes), and the sysfs folder each driver reads to know its device."""
+    try:
+        nodes = sorted(n for n in os.listdir("/dev/dri") if n.startswith("renderD"))
+    except OSError:
+        return []
+    rules = [("/dev/dri", READ_DIR)]
+    for n in nodes:
+        rules.append((f"/dev/dri/{n}", READ_FILE | WRITE_FILE | IOCTL_DEV))
+        device = os.path.realpath(f"/sys/class/drm/{n}/device")
+        if device.startswith("/sys/devices/"):
+            rules.append((device, READ))
+    return rules
 
 
 def must_fail(what, attempt, *errors):
@@ -251,6 +270,7 @@ def main():
         *[(p, WRITE) for p in config["write"]],
         *[(p, READ_FILE | WRITE_FILE | TRUNCATE | IOCTL_DEV) for p in ("/dev/null", "/dev/zero", "/dev/full")],
         *[(p, READ_FILE | IOCTL_DEV) for p in ("/dev/random", "/dev/urandom")],
+        *gpu_rules(),
     ])
     seccomp(abi)
     confirm(config["write"])

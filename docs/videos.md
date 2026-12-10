@@ -5,7 +5,7 @@ a full landscape video, or a vertical short of about a minute. Everything is mad
 model calls go to your configured provider.
 
 [Getting started](getting-started.md#install) says which systems can make them. The first time, the app downloads about
-2 GB of tools (Python, Manim, ffmpeg and a voice model); the Videos form shows the progress.
+2 GB of tools (Python, ManimGX, ffmpeg and a voice model); the Videos form shows the progress.
 
 ## Make a video
 

@@ -81,9 +81,11 @@ export const PINS = {
 			},
 		}),
 	},
-	python: { version: "3.12.12", bytes: forPlatform({ "mac-arm64": 17_000_000, "linux-x64": 34_000_000, "win-x64": 22_000_000 }) },
+	// 3.14 for the animation env: ManimGX needs 3.13 or later, and Kokoro needs 3.12 or earlier.
+	python: { versions: ["3.12.12", "3.14.10"], bytes: forPlatform({ "mac-arm64": 35_000_000, "linux-x64": 69_000_000, "win-x64": 45_000_000 }) },
 	// Bytes: what each platform's lock downloads.
-	videoEnv: { python: "3.12.12", bytes: { "mac-arm64": 400_000_000, "linux-x64": 575_000_000, "win-x64": 420_000_000 } },
+	videoEnv: { python: "3.12.12", bytes: { "mac-arm64": 360_000_000, "linux-x64": 515_000_000, "win-x64": 375_000_000 } },
+	animEnv: { python: "3.14.10", bytes: { "mac-arm64": 73_000_000, "linux-x64": 112_000_000, "win-x64": 88_000_000 } },
 	kokoro: { repo: "hexgrad/Kokoro-82M", revision: "f3ff3571791e39611d31c381e3a41a3af07b4987", bytes: 363_323_757 },
 	// Static release builds with libass, fontconfig and x264: Martin Riedl's, and Gyan Doshi's for Windows.
 	ffmpeg: {
@@ -177,7 +179,7 @@ export const PINS = {
 export const TEX_PACKAGES: string[] = [
 	// practice
 	"latexmk", "geometry", "amsmath", "amscls", "amsfonts", "mathtools", "tools", "lm", "enumitem", "cm-super",
-	// Manim
+	// Videos don't need these (ManimGX sets formulas with Typst); removing one changes TeX's version, which downloads it again.
 	"standalone", "preview", "dvisvgm", "doublestroke", "relsize", "everysel", "setspace", "rsfs", "ragged2e",
 	"fundus-calligra", "microtype", "wasysym", "wasy", "physics", "xcolor", "babel-english", "jknapltx",
 	"mathastext", "cbfonts-fd",

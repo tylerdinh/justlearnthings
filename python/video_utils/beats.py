@@ -14,7 +14,7 @@ The scene header imports this after manim_helpers, so these names win:
             self.beat("s2_seg1", "PAUSE")                   # a hold marker: nothing new on screen
             self.end_segment("s2_seg1")                     # hold to where s2_seg2 starts
 
-Time is the renderer's clock (self.renderer.time), scene-relative: a segment starts after the
+Time is the scene's clock (self.time), scene-relative: a segment starts after the
 segments before it plus the pause between segments (meta.segment_gap), as in the scene's audio.
 Every beat, flow and segment end is logged in self._sync for the validator.
 
@@ -23,14 +23,13 @@ moves the picture, not the zones).
 """
 import json
 import re
-from pathlib import Path
 from types import GeneratorType
 from typing import NamedTuple
 
 import numpy as np
-from manim import *
-from manim.animation.animation import DEFAULT_ANIMATION_RUN_TIME, prepare_animation
-from video_utils.manim_helpers import PROFILE, CText, fit, load_timing
+from manimgx import *
+from pathlib import Path  # after the star: ManimGX has a Path mobject
+from video_utils.manim_helpers import PROFILE, fit, load_timing
 
 __all__ = [
     # colour
@@ -94,8 +93,9 @@ LATE_TOL = 0.3       # a beat starting more than this after its planned start is
 OVERRUN_TOL = 0.5    # a segment ending more than this after its narration overruns
 FLOW_MIN = 0.3       # a flow's shortest run time
 PACE_FULL, PACE_SHORT = 1.5, 0.8
+DEFAULT_RUN_TIME = 1.0  # an animation's own default, which a beat replaces with pace()
 
-# T: durations.json; shots: screenshot mode, switched on by the validator ({"dir": Path, "frames": []})
+# T: durations.json; shots: screenshot mode, switched on by the validator ({"frames": []})
 _STATE = {"T": None, "path": None, "shots": None, "_index": None}
 
 
@@ -183,7 +183,7 @@ def _flatten(anims):
 
 
 class BeatMixin:
-    """Cue-timed beats on the renderer's clock. Mixed into BeatScene, BeatMovingScene and
+    """Cue-timed beats on the scene's clock. Mixed into BeatScene, BeatMovingScene and
     BeatThreeDScene; subclass one of those (single inheritance), not this."""
 
     LEAD = LEAD
@@ -202,10 +202,7 @@ class BeatMixin:
         return st
 
     def _now(self) -> float:
-        return float(self.renderer.time)
-
-    def _frame_dt(self) -> float:
-        return 1.0 / float(config.frame_rate)
+        return float(self.time)
 
     def beat_scene(self):
         """The durations.json scene this class narrates: its own name (or the name the validator
@@ -278,29 +275,19 @@ class BeatMixin:
         raise BeatError(f"{word!r} is not spoken in {info.key}; its words: {words or 'none (no word timings)'}")
 
     def hold_until(self, t) -> None:
-        """Hold still until absolute scene time t (nothing when t is past or under a frame away).
-        Rendering, the hold ends on the frame nearest t: Manim's static wait truncates to whole
-        frames (and float error can drop one) while an updating wait rounds up."""
-        f = self._frame_dt()
+        """Hold still until absolute scene time t (nothing when t is past). Each frame shows its own
+        exact time, so the hold ends at t itself."""
         dt = float(t) - self._now()
-        if self.skip_animations:              # the validator: exact time, no frames
-            if dt >= f:
-                self.wait(dt)
-            return
-        k = int(round(dt / f))
-        if k < 1:
-            return
-        moving = (self.always_update_mobjects or self.updaters
-                  or any(m.has_time_based_updater() for m in self.get_mobject_family_members()))
-        self.wait((k - 0.5) * f if moving and k > 1 else k * f if moving else (k + 0.5) * f)
+        if dt > 1e-6:
+            self.wait(dt)
 
     def _prepared(self, anims, run_time):
-        out = [prepare_animation(a) for a in _flatten(anims)]
+        out = _flatten(anims)
         for a in out:
             if run_time is not None:
                 a.run_time = run_time
-            elif abs(a.run_time - DEFAULT_ANIMATION_RUN_TIME) < 1e-9:
-                a.run_time = self.pace()     # Manim's 1 s default becomes the video's pace
+            elif abs(a.run_time - DEFAULT_RUN_TIME) < 1e-9:
+                a.run_time = self.pace()     # the 1 s default becomes the video's pace
         return out
 
     def beat(self, seg, cue, *anims, run_time=None, lead=None, **kw):
@@ -374,37 +361,22 @@ class BeatMixin:
         self._shoot(self._beats_state()["pending"], to=self._now())
         super().tear_down()
 
-    # Screenshot mode (the validator's --screenshots).
-    def _grab(self):
-        """The current picture: redraws every mobject (renderer.update_frame ignores skipping),
-        so it is right after self.add/remove too, not just after a play()."""
-        r = self.renderer
-        saved = getattr(r, "static_image", None)
-        try:
-            if hasattr(r, "static_image"):
-                r.static_image = None
-            r.update_frame(self, ignore_skipping=True)
-            return r.get_frame()
-        finally:
-            if hasattr(r, "static_image"):
-                r.static_image = saved
-
+    # Screenshot mode (the validator's --screenshots): which frame to keep for each beat. The validator
+    # draws them in a second run.
     def _shoot(self, entry, to):
         shots = _STATE.get("shots")
         if not shots or entry is None or entry.get("shot"):
             return
-        from PIL import Image
         st = self._beats_state()
         st["n"] += 1
         scene = self.beat_scene() or getattr(self, "_beat_scene_name", None) or type(self).__name__
         name = f"{scene}_{entry['seg']}_{st['n']:03d}.png"
-        out = Path(shots["dir"]) / name
-        out.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(self._grab()).save(str(out))
         entry["shot"] = name
+        to = max(to, entry["start"])
+        # The last frame before the next beat starts, and not before this beat's animations end.
+        at = max(entry.get("end", entry["start"]), to - 1.0 / float(config.frame_rate))
         shots["frames"].append({"file": name, "scene": scene, "seg": entry["seg"], "cue": entry["cue"],
-                                "from": round(entry["start"], 3), "to": round(max(to, entry["start"]), 3)})
-        shots.setdefault("paths", []).append(out)
+                                "from": round(entry["start"], 3), "to": round(to, 3), "at": at})
 
 
 class BeatScene(BeatMixin, Scene):
@@ -587,14 +559,14 @@ def backstroke(m, color=BLACK, width=5):
 
 
 def label(m, text, direction=DOWN, buff=0.15, font_size=None, color=WHITE, **kw):
-    """A backstroked label next to m: text becomes a CText (font_size 30, 44 in a short); a
+    """A backstroked label next to m: text becomes a Text (font_size 30, 44 in a short); a
     mobject (e.g. MathTex) is used as given. Returns the label, not an animation."""
     if isinstance(text, Mobject):
         t = text
     else:
         if font_size is None:
             font_size = 44 if PROFILE.get("name") == "vertical" else 30
-        t = CText(str(text), font_size=font_size, color=color, **kw)
+        t = Text(str(text), font_size=font_size, color=color, **kw)
     backstroke(t)
     return t.next_to(m, direction, buff=buff)
 
@@ -617,4 +589,4 @@ def sweep(tracker, value, run_time=None, **kw):
     kw.setdefault("rate_func", linear)
     if run_time is not None:
         kw["run_time"] = run_time
-    return prepare_animation(tracker.animate(**kw).set_value(value))
+    return tracker.animate(**kw).set_value(value)

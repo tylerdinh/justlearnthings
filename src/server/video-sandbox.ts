@@ -74,6 +74,8 @@ export function scrubbedEnv(env: Env, tmpDir: string, p: RuntimePaths = runtimeP
 	out.TEXMFVAR = tmpDir;
 	out.TEXMFCONFIG = tmpDir;
 	out.PYTHONDONTWRITEBYTECODE = "1";
+	// Kept between a video's runs: ManimGX typesets each formula and text once. Its own default is outside the sandbox.
+	out.MANIMGX_CACHE_DIR = path.join(path.dirname(tmpDir), ".cache", "manimgx");
 	if (LINUX) {
 		out.XDG_CONFIG_HOME = tmpDir;
 		// Kept between a video's runs: fontconfig would look through every font again each time.
@@ -210,13 +212,13 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 // Realpath'd because the sandbox matches real paths (the runtime can be a link to another disk).
 export function sandboxReadable(extra: string[] = [], p: RuntimePaths = runtimePaths()): string[] {
 	const fonts = LINUX ? linuxFonts() : [path.join(os.homedir(), "Library", "Fonts")];
-	return [p.pythonInstalls, p.videoEnv, path.join(toolsRoot(), "video_utils"), p.texRoot, p.bin, ...fonts, ...extra].map(realish);
+	return [p.pythonInstalls, p.videoEnv, p.animEnv, path.join(toolsRoot(), "video_utils"), p.texRoot, p.bin, ...fonts, ...extra].map(realish);
 }
 
 function windowsFolders(o: Pick<SandboxRun, "writeDir" | "readable" | "allowRoots">, p: RuntimePaths = runtimePaths()): WindowsFolders {
 	return {
 		write: realish(o.writeDir),
-		trees: [p.pythonInstalls, p.videoEnv, p.texRoot, ...(o.readable ?? []), ...(o.allowRoots ?? []).map(installRoot)].map(realish),
+		trees: [p.pythonInstalls, p.videoEnv, p.animEnv, p.texRoot, ...(o.readable ?? []), ...(o.allowRoots ?? []).map(installRoot)].map(realish),
 		files: [path.join(toolsRoot(), "video_utils"), p.bin, ...windowsFonts()].map(realish),
 		listable: [realish(toolsRoot())],
 	};

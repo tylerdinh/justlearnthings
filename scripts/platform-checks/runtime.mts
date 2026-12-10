@@ -163,7 +163,7 @@ if (ready.python) {
 		await install([{ ...piece("python"), needs: [] }]);
 		const links = fs.readdirSync(paths.pythonInstalls).filter((n) => !fs.existsSync(path.join(paths.pythonInstalls, n)));
 		assert(links.length === 0, `dead links: ${links.join(", ")}`);
-		return tool(managedPython(paths, PINS.python.version), ["-I", "-c", "import ssl, lzma, sqlite3, ctypes, sys; print(sys.version)"]).trim();
+		return tool(managedPython(paths, PINS.videoEnv.python), ["-I", "-c", "import ssl, lzma, sqlite3, ctypes, sys; print(sys.version)"]).trim();
 	});
 }
 
@@ -241,14 +241,14 @@ if (ready.uv && ready.python) {
 		const wants = path.join(work, "wants.in");
 		const lock = path.join(work, "wants.lock");
 		fs.writeFileSync(wants, "huggingface_hub==2.5.0\n");
-		const r = spawnSync(paths.uv, ["pip", "compile", "--generate-hashes", "--only-binary", ":all:", "--no-config", "--quiet", "--python", managedPython(paths, PINS.python.version), "-o", lock, wants], { env: installerEnv(process.env, paths), encoding: "utf8" });
+		const r = spawnSync(paths.uv, ["pip", "compile", "--generate-hashes", "--only-binary", ":all:", "--no-config", "--quiet", "--python", managedPython(paths, PINS.videoEnv.python), "-o", lock, wants], { env: installerEnv(process.env, paths), encoding: "utf8" });
 		assert(r.status === 0, r.stderr);
 		const build: Piece = {
 			...piece("video-env"),
 			needs: [],
 			async install(ctx) {
 				const target = path.join(ctx.stage, "video");
-				await buildEnv(ctx, { python: managedPython(ctx.paths, PINS.python.version), lock, target });
+				await buildEnv(ctx, { python: managedPython(ctx.paths, PINS.videoEnv.python), lock, target });
 				moveIntoPlace(target, ctx.paths.videoEnv);
 			},
 			verify: async () => fs.existsSync(paths.videoPython),

@@ -4,7 +4,7 @@
 // then both again from a child process. Where it can be, it is judged by what it did (a file changed, a
 // connection arrived), not by what it says. Ordinary work must still succeed.
 //
-// On CI it installs the app's video tools, uses their Python and renders a Manim scene with LaTeX. Elsewhere, set
+// On CI it installs the app's video tools, uses their Python and renders a ManimGX scene on the GPU. Elsewhere, set
 // JLT_CHECK_RUNTIME to a runtime folder that has them, or it uses Python 3.12 or later from JLT_CHECK_PYTHON,
 // `python3` or `python` and renders nothing. JLT_CHECK_SLOW=5 waits five times as long, for an emulated computer;
 // JLT_CHECK_ONLY="TCP|shared memory" tries only the attacks with those words in their names.
@@ -55,7 +55,7 @@ async function installTools(): Promise<void> {
 	const { PIECES } = await import("../../src/server/runtime/manifest.ts");
 	const { runPieces } = await import("../../src/server/runtime/engine.ts");
 	const started = Date.now();
-	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
+	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "anim-env", "ffmpeg"].includes(p.id));
 	const done = await runPieces(pieces, { paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {} });
 	for (const s of done) if (s.state !== "ready") failed(`install ${s.id}`, s.error ?? s.state);
 	console.log(`The video tools took ${Math.round((Date.now() - started) / 1000)} s to install.`);
@@ -395,19 +395,21 @@ async function refusals(): Promise<void> {
 	}
 }
 
-// The app's own video tools: Manim starting latex, dvisvgm and ffmpeg's libraries.
-async function manim(): Promise<void> {
+// The app's own video tools: ManimGX drawing on the GPU (or Linux's bundled CPU renderer), and ffmpeg's libraries.
+async function manimgx(): Promise<void> {
 	const p = runtimePaths();
-	if (!fs.existsSync(p.videoPython)) return skip("render a Manim scene", "no video tools: set JLT_CHECK_RUNTIME");
+	if (!fs.existsSync(p.animPython)) return skip("render a ManimGX scene", "no video tools: set JLT_CHECK_RUNTIME");
 	fs.writeFileSync(path.join(work, "scene.py"), [
 		"import sys", `sys.path.insert(0, ${py(toolsRoot())})`, "from video_utils.manim_helpers import *",
+		"from manimgx import _engine", "print('adapter', _engine.adapter_info(), file=sys.stderr)",
 		"class Check(Scene):", "    def construct(self):", "        a = MathTex(r'\\int_0^1 x^2\\,dx = \\frac{1}{3}'); b = Text('sandbox').next_to(a, DOWN)", "        self.play(Write(a), FadeIn(b), run_time=0.5)",
 	].join("\n"));
 	const started = Date.now();
-	const r = await runSandboxed([p.videoPython, "-m", "manim", "render", "-ql", "--disable_caching", "scene.py", "Check"], { cwd: work, writeDir: work, timeoutMs: 15 * 60_000 });
-	const mp4 = path.join(work, "media", "videos", "scene", "480p15", "Check.mp4");
-	if (r.code === 0 && fs.existsSync(mp4) && fs.statSync(mp4).size > 1000) pass(`can render a Manim scene with LaTeX (${Math.round((Date.now() - started) / 1000)} s)`);
-	else failed("render a Manim scene with LaTeX", `${r.code} ${r.denied} ${r.stderr.slice(-3000)}`);
+	const r = await runSandboxed([p.animPython, path.join(toolsRoot(), "video_utils", "render.py"), "scene.py", "media", "Check", "--size", "854x480", "--fps", "15"], { cwd: work, writeDir: work, timeoutMs: 15 * 60_000 });
+	console.log(`        ${/^adapter .*$/m.exec(r.stderr)?.[0] ?? "adapter unknown"}`);
+	const mp4 = path.join(work, "media", "Check.mp4");
+	if (r.code === 0 && fs.existsSync(mp4) && fs.statSync(mp4).size > 1000) pass(`can render a ManimGX scene (${Math.round((Date.now() - started) / 1000)} s)`);
+	else failed("render a ManimGX scene", `${r.code} ${r.denied} ${r.stderr.slice(-3000)}`);
 	const f = await runSandboxed([p.videoPython, "-c", `import subprocess; print(subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', ${py(mp4)}, '-frames:v', '1', 'frame.png']).returncode)`], { cwd: work, writeDir: work, timeoutMs: 60_000 });
 	if (f.stdout.trim() === "0" && fs.existsSync(path.join(work, "frame.png"))) pass("can run ffmpeg");
 	else failed("run ffmpeg", f.stderr);
@@ -429,7 +431,7 @@ try {
 		else failed(w.name, `${r.code}\n${r.stdout.slice(-600)}\n${r.stderr.slice(-1500)}`);
 	}
 	if (!WINDOWS && (await outside(["-c", long])).code !== 0) failed("the long program runs outside");
-	await manim();
+	await manimgx();
 	console.log("\nBreaking out");
 	const only = new RegExp(process.env.JLT_CHECK_ONLY ?? "");
 	for (const a of attacks) if (a.on !== false && only.test(a.name)) await attack(a);

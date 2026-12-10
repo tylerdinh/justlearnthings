@@ -8,7 +8,7 @@ import { kokoroPiece } from "./pieces/kokoro.ts";
 import { pythonPiece } from "./pieces/python.ts";
 import { texPiece } from "./pieces/tex.ts";
 import { uvPiece } from "./pieces/uv.ts";
-import { videoEnvPiece } from "./pieces/video-env.ts";
+import { animEnvPiece, videoEnvPiece } from "./pieces/video-env.ts";
 import { voiceEnginePiece } from "./pieces/voice-engine.ts";
 import { whisperEnvPiece, whisperModelPiece } from "./pieces/whisper.ts";
 import { zonosEnvPiece, zonosModelPiece } from "./pieces/zonos.ts";
@@ -42,6 +42,7 @@ export const REASON_LABELS: Record<PieceId, string> = {
 	uv: "uv",
 	python: "Python",
 	"video-env": "Video tools",
+	"anim-env": "Animation tools",
 	kokoro: "Voice model",
 	ffmpeg: "ffmpeg",
 	"whisper-env": "Dictation Python",
@@ -61,6 +62,7 @@ export const PIECES: Piece[] = [
 	uvPiece(PINS.uv),
 	pythonPiece(PINS.python),
 	videoEnvPiece(PINS.videoEnv),
+	animEnvPiece(PINS.animEnv),
 	kokoroPiece(PINS.kokoro),
 	ffmpegPiece(PINS.ffmpeg),
 	whisperEnvPiece(PINS.whisper),

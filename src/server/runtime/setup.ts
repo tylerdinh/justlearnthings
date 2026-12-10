@@ -21,7 +21,7 @@ const ENGINE = PIECES.some((p) => p.id === "voice-engine");
 // Videos also need TeX, which practice brings.
 const FEATURES: Record<Feature, PieceId[]> = {
 	practice: ["tex"],
-	videos: ["uv", "python", "video-env", "kokoro", "ffmpeg"],
+	videos: ["uv", "python", "video-env", "anim-env", "kokoro", "ffmpeg"],
 	dictation: ["uv", "python", "whisper-env", "whisper-model"],
 	// ffmpeg converts the uploaded clip; the Whisper model (dictation's) times the words, and
 	// downloads with the Dictation Python, so a Mac without dictation gets that too.
@@ -31,13 +31,13 @@ const FEATURES: Record<Feature, PieceId[]> = {
 // Excludes shared pieces (uv, Python, ffmpeg, the Whisper model), which other features install too.
 const IMPLIED_BY: Record<Feature, PieceId[]> = {
 	practice: [],
-	videos: ["video-env", "kokoro"],
+	videos: ["video-env", "anim-env", "kokoro"],
 	dictation: ["whisper-env"],
 	voice: ["zonos-env", "zonos-model", "voice-engine"],
 };
 const REQUESTABLE = ["videos", "dictation", "voice"] as const;
 export type RequestableFeature = (typeof REQUESTABLE)[number];
-const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env"], dictation: ["whisper-env"], voice: ["whisper-env", "zonos-env"] };
+const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env", "anim-env"], dictation: ["whisper-env"], voice: ["whisper-env", "zonos-env"] };
 const BUILDERS: PieceId[] = ["uv", "python"];
 
 type OwnPieces = ReadonlyMap<PieceId, string | null>;

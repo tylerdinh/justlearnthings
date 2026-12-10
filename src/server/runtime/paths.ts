@@ -38,6 +38,8 @@ export type RuntimePaths = {
 	pythonInstalls: string;
 	videoEnv: string;
 	videoPython: string;
+	animEnv: string;
+	animPython: string;
 	whisperEnv: string;
 	whisperPython: string;
 	zonosEnv: string;
@@ -56,6 +58,7 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	const bin = path.join(root, "bin");
 	const texRoot = path.join(plainRoot(root), "tex");
 	const videoEnv = path.join(root, "envs", "video");
+	const animEnv = path.join(root, "envs", "anim");
 	const whisperEnv = path.join(root, "envs", "whisper");
 	const zonosEnv = path.join(root, "envs", "zonos");
 	return {
@@ -69,6 +72,8 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 		pythonInstalls: path.join(root, "python"),
 		videoEnv,
 		videoPython: venvPython(videoEnv),
+		animEnv,
+		animPython: venvPython(animEnv),
 		whisperEnv,
 		whisperPython: venvPython(whisperEnv),
 		zonosEnv,
