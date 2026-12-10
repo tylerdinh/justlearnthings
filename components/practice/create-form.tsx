@@ -20,6 +20,7 @@ import { FileDrop, FileRow } from "./file-drop";
 import { takePracticeSeed } from "./practice-seed";
 import { createPractice, uploadPracticeFile } from "./practice-api";
 import { Tour } from "@/components/tour";
+import { useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 function missingNote(config: Pick<PracticeConfig, "types" | "topics" | "scope">): string | null {
 	if (config.topics.length === 0 && config.scope.length === 0) return "Add a topic or notes";
@@ -104,10 +105,16 @@ export function PracticeCreate() {
 		return rest;
 	});
 	const missing = missingNote(config);
+	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
+	const pickerRef = useRef<HTMLInputElement>(null);
 
 	const generate = async () => {
 		if (missing || busy || practiceBlocked(runtime)) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
+		checkMaterial(config.scope.length > 0, "Make anyway", () => void make(), () => pickerRef.current?.click());
+	};
+
+	const make = async () => {
 		setBusy(true);
 		setError(null);
 		try {
@@ -137,6 +144,7 @@ export function PracticeCreate() {
 						onPick={(s) => addTopic({ label: s.label, claimIds: s.claimIds })}
 						typed={{ meta: "New topic", add: (text) => addTopic({ label: text, claimIds: [] }) }}
 						files={{ accept: NOTES_ACCEPT, upload: uploadNotes, onAdded: (f) => setConfig((c) => ({ ...c, scope: [...c.scope, f] })) }}
+						pickerRef={pickerRef}
 					/>
 				</Field>
 
@@ -199,6 +207,7 @@ export function PracticeCreate() {
 			<StatsBar turns={[]} />
 			<Tour id="practice" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
+			{materialDialog}
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { PaperclipIcon, XIcon } from "lucide-react";
 
 /** One accepted-file list for every notes field: notes, slides and papers. */
@@ -22,7 +22,7 @@ function matches<T>(all: readonly ChipSuggestion<T>[], query: string, taken: Rea
  * The one chip input: pick from suggestions, type your own (Enter or comma), and attach files with Files or by
  * dropping them on the field. Backspace in an empty input removes the last chip.
  */
-export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, typed, files, placeholder, testid, commaCommits = true }: {
+export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, typed, files, pickerRef, placeholder, testid, commaCommits = true }: {
 	/** The field's accessible name. */
 	label: string;
 	chips: Chip[];
@@ -32,6 +32,8 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 	/** Typed text that isn't a suggestion: what its row says ("Concept", "New topic") and what to do with it. */
 	typed?: { meta: string; add: (text: string) => void };
 	files?: { accept: string; upload: (file: File) => Promise<F>; onAdded: (file: F) => void };
+	/** The hidden file input, for callers that open the picker themselves. */
+	pickerRef?: RefObject<HTMLInputElement | null>;
 	placeholder: string;
 	testid?: string;
 	/** A comma ends a chip, like Enter. Off where typed text is a sentence, such as a video's concept. */
@@ -44,7 +46,8 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 	const [uploading, setUploading] = useState<string[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
-	const picker = useRef<HTMLInputElement>(null);
+	const ownPicker = useRef<HTMLInputElement>(null);
+	const picker = pickerRef ?? ownPicker;
 	const taken = useMemo(() => new Set(chips.map((c) => c.label.toLowerCase())), [chips]);
 	const found = useMemo(() => matches(suggestions, query, taken, 6), [suggestions, query, taken]);
 	const text = (commaCommits ? query.trim().replace(/,$/, "") : query).trim();

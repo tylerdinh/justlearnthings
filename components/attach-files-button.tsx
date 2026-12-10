@@ -68,9 +68,14 @@ function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
 
 // Only quoted paths enter the draft; files stay where they are. Desktop only: a browser
 // File has no local path. aria-disabled, not disabled, so the tooltip still shows.
-export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HTMLDivElement | null> }) {
+export function AttachFilesButton({ editorRef, pickerRef: outerPickerRef }: {
+	editorRef: React.RefObject<HTMLDivElement | null>;
+	/** The hidden file input, for callers that open the picker themselves. */
+	pickerRef?: RefObject<HTMLInputElement | null>;
+}) {
 	const controller = useInteractionLayers();
-	const pickerRef = useRef<HTMLInputElement>(null);
+	const ownPickerRef = useRef<HTMLInputElement>(null);
+	const pickerRef = outerPickerRef ?? ownPickerRef;
 	const desktop = useDesktopPaths();
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);

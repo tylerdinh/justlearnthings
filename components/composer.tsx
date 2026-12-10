@@ -94,6 +94,7 @@ export function Composer({
 	placeholder = "Message the teacher",
 	nextProblem = false,
 	onNext,
+	attachPickerRef,
 }: {
 	busy: boolean;
 	value: string;
@@ -110,6 +111,7 @@ export function Composer({
 	/** Enter on the empty composer fires the next-problem signal. */
 	nextProblem?: boolean;
 	onNext?: () => void;
+	attachPickerRef?: React.RefObject<HTMLInputElement | null>;
 }) {
 	const controller = useInteractionLayers();
 	const act = () => {
@@ -129,7 +131,7 @@ export function Composer({
 				act();
 			}}
 		>
-			<AttachFilesButton editorRef={editorRef} />
+			<AttachFilesButton editorRef={editorRef} pickerRef={attachPickerRef} />
 			<PathInput
 				ref={editorRef}
 				value={value}
