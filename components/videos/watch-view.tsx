@@ -23,8 +23,10 @@ export function WatchView({ data }: { data: VideoResponse }) {
 	const v = data.video;
 	const router = useRouter();
 	const player = useRef<HTMLVideoElement>(null);
+	const wantsPlay = useRef(false);
 	const [t, setT] = useState(0);
 	const [shortError, setShortError] = useState("");
+	const [trouble, setTrouble] = useState<"silent" | "failed">();
 	const { snapshot } = useGraphSnapshot();
 	const fields = useFieldTags();
 	const model = useMemo(() => (snapshot ? buildGraphModel(snapshot, fields.view ? fieldGroupOf(fields.view) : undefined) : null), [snapshot, fields.view]);
@@ -34,6 +36,20 @@ export function WatchView({ data }: { data: VideoResponse }) {
 	const now = currentSentence(data.transcript, t);
 	const chapter = (v.chapters ?? []).reduce((at, c, i) => (c.start <= t ? i : at), 0);
 	const seek = (s: number) => { if (player.current) { player.current.currentTime = s; void player.current.play(); } };
+	// When the computer's sound can't start, Chromium reports a decode error and the picture stops too. Muted, the
+	// video still plays, so it is loaded again that way. An error while already muted is not about sound.
+	const failed = () => {
+		const el = player.current;
+		if (!el?.error) return;
+		if (el.error.code !== MediaError.MEDIA_ERR_DECODE || el.muted) return setTrouble("failed");
+		const at = el.currentTime;
+		el.muted = true;
+		el.load();
+		el.currentTime = at;
+		// Not at once: play() during the reload is dropped.
+		if (wantsPlay.current) el.addEventListener("canplay", () => void el.play().catch(() => {}), { once: true });
+		setTrouble("silent");
+	};
 	const vertical = v.kind === "short";
 	const practice = () => {
 		seedPractice({ topics: claims.length ? [{ label: v.title, claimIds: claims.map((c) => c.id) }] : [{ label: v.title, claimIds: [] }] });
@@ -70,10 +86,16 @@ export function WatchView({ data }: { data: VideoResponse }) {
 			<div className={`overflow-hidden rounded-sm border border-border bg-[#0c0c0f] ${vertical ? "mx-auto max-w-[22rem]" : ""}`}>
 				{/* Captions are burned in; the .srt also rides as a track for screen readers. */}
 				<video ref={player} controls playsInline preload="metadata" className={`block w-full ${vertical ? "aspect-[9/16]" : "aspect-video"}`}
-					src={fileUrl(v.id, playing)} poster={v.outputs?.cover ? fileUrl(v.id, base(v.outputs.cover)) : undefined} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}>
+					src={fileUrl(v.id, playing)} poster={v.outputs?.cover ? fileUrl(v.id, base(v.outputs.cover)) : undefined} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+					onPlay={() => { wantsPlay.current = true; }} onPause={() => { wantsPlay.current = false; }} onError={failed}>
 					{v.outputs?.srt && <track kind="captions" srcLang="en" label="English" src={fileUrl(v.id, base(v.outputs.srt).replace(/\.srt$/, ".vtt"))} />}
 				</video>
 			</div>
+			{trouble && (
+				<p role="alert" data-testid="video-trouble" className="font-ui text-[12.5px] text-jlt-mute">
+					{trouble === "silent" ? "Sound couldn't start on this computer, so the video is playing without it." : "This video couldn't be played here. Download MP4 still gives you the file."}
+				</p>
+			)}
 			{takeaways.length > 0 && (
 				<section data-testid="video-takeaways">
 					<DetailLabel>Takeaways</DetailLabel>
