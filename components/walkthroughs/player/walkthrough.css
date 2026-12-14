@@ -55,8 +55,9 @@
 	overflow: hidden;
 	border: 1px solid var(--border);
 }
-.wt-player .wt-stage[data-layout="board"] { grid-template-columns: 0 1fr; }
-.wt-player .wt-stage[data-layout="art"] { grid-template-columns: 1fr 0; }
+/* One pane: the other is display: none, so it takes no grid cell, and the one left gets the only column. */
+.wt-player .wt-stage[data-layout="board"],
+.wt-player .wt-stage[data-layout="art"] { grid-template-columns: minmax(0, 1fr); }
 .wt-player .wt-stage[data-layout="board"] .art-pane,
 .wt-player .wt-stage[data-layout="art"] .board { display: none; }
 

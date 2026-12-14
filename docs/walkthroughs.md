@@ -42,6 +42,7 @@ Delete a walkthrough from its row's context menu in the sidebar.
 
 - **Data model and validator**: `src/core/walkthroughs.ts`. It covers chapters, lines (`say` or `pause`), the board and art actions, and every rule the writer must meet.
 - **Writer**: `src/agent/walkthrough/writer.ts`, with the tool schema, the system prompt and an example.
+- **Prose versus math**: board text, table cells, choices, explanations and titles are plain text with `$...$` for math. A backslash belongs only inside `$...$` (`max_value`, not `max\_value`), and narration has none. The validator refuses a stray one (`strayBackslash`, `PROSE_RULE` in `src/core/walkthroughs.ts`), and the player shows an old `\_` or `\%` as the plain character. The board's MathJax loads `textmacros`, so the escapes `textTex` adds inside `\text{}` render as the characters.
 - **Server**: `src/server/walkthroughs.ts` (writing, answers, narration through `narrateScenes` in `src/server/video-media.ts`) and the routes under `app/api/walkthroughs/`.
 - **Player**: `components/walkthroughs/player/` (the engine, ported from the math tutor) and `components/walkthroughs/walkthrough-player.tsx`.
 - **Pages**: `app/walkthroughs/` and `components/walkthroughs/`.

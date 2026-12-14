@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
-import { choiceLetter, pauseKey, type RuntimeStatus, type Walkthrough } from "@/src/core";
+import { choiceLetter, pauseKey, plainProse, type RuntimeStatus, type Walkthrough } from "@/src/core";
 import { MathInline } from "@/components/practice/math-text";
 import { button } from "@/components/flow/styles";
 import { setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
@@ -165,7 +165,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 									<button key={i} type="button" role="radio" aria-checked={picked === i} disabled={picked !== undefined} onClick={() => choose(i)}
 										className={`flex items-baseline gap-2.5 rounded-sm border px-3 py-2 text-left transition-colors ${right ? "border-ok text-foreground" : wrong ? "border-bad text-foreground" : picked !== undefined ? "border-border text-jlt-mute" : "border-border bg-jlt-sunk text-foreground hover:border-jlt-faint"}`}>
 										<span className="font-mono text-xs text-jlt-mute">{choiceLetter(i)}</span>
-										<MathInline text={c} className="font-prose text-[15px]" />
+										<MathInline text={plainProse(c)} className="font-prose text-[15px]" />
 									</button>
 								);
 							})}
@@ -173,7 +173,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 						{picked !== undefined && (
 							<p data-testid="walkthrough-feedback" className="font-ui text-[13px] leading-5 text-jlt-strong">
 								<span className={picked === pause.answer ? "text-ok" : "text-bad"}>{picked === pause.answer ? "Right. " : "Not quite. "}</span>
-								<MathInline text={pause.explain} />
+								<MathInline text={plainProse(pause.explain)} />
 							</p>
 						)}
 						<button type="button" data-testid="walkthrough-continue" className={`${button.primary} mt-auto self-end`} disabled={picked === undefined} onClick={() => player?.continue()}>Continue</button>

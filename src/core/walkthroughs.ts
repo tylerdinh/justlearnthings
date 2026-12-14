@@ -146,6 +146,34 @@ const VARIABLE = /^[a-df-wyz]$/;
 /** The narrator (python/video_utils/tts_kokoro.py) reads {PAUSE} as 3 seconds of silence. */
 const RESERVED_CUE = "PAUSE";
 
+/** Prose (board text, table cells, choices, explanations, titles) is plain text with $...$ for math. */
+export const PROSE_RULE =
+	"Outside $...$, text is plain: write _ % & # as they are, with no backslash (a backslash there is shown literally). " +
+	"Backslashes belong only inside $...$, where x_1 is a subscript and \\_ is a literal underscore, used only when one is displayed.";
+
+/** $$...$$ or $...$ (not \$). */
+const INLINE_MATH = /\$\$[\s\S]+?\$\$|(?<!\\)\$(?:\\.|[^$\\])+\$/g;
+
+/** The first backslash outside math, with a little context; null if there's none. An escaped dollar (\$, a literal $) is allowed. */
+export function strayBackslash(text: string): string | null {
+	const outside = text.replace(INLINE_MATH, " ");
+	const m = /\\(?!\$)/.exec(outside);
+	return m ? outside.slice(Math.max(0, m.index - 12), m.index + 12).trim() : null;
+}
+
+/** Prose as meant: a LaTeX-style escape outside math (\_ \% \& \# \{ \}) is the character itself. \$ stays, a literal dollar. */
+export function plainProse(text: string): string {
+	return text.replace(new RegExp(`(${INLINE_MATH.source})|\\\\([_%&#{}])`, "g"), (_, math: string | undefined, ch: string | undefined) => math ?? ch ?? "");
+}
+
+const proseProblem = (text: unknown, where: string): string[] => {
+	const near = isStr(text) ? strayBackslash(text) : null;
+	return near === null ? [] : [`${where}: a backslash outside $...$ (near ${JSON.stringify(near)}). ${PROSE_RULE}`];
+};
+
+const spokenProblem = (text: unknown, where: string): string[] =>
+	isStr(text) && text.includes("\\") ? [`${where}: narration and pause prompts are spoken plain text: no backslashes or LaTeX (say math in words, and write _ as it is)`] : [];
+
 /** The {CUE} names in a line's narration. */
 export function cueNames(say: string): Set<string> {
 	return new Set([...say.matchAll(CUE)].map((m) => m[1]!));
@@ -239,15 +267,18 @@ function pauseProblems(p: WtPause, at: string): string[] {
 	const out: string[] = [];
 	if (!isStr(p.prompt) || !p.prompt.trim()) out.push(`${at}: a pause needs a prompt`);
 	else if (p.prompt.length > L.prompt) out.push(`${at}: keep the pause prompt under ${L.prompt} characters`);
+	else out.push(...spokenProblem(p.prompt, `${at}, pause prompt`));
 	if (!Array.isArray(p.choices) || p.choices.length < L.choices[0] || p.choices.length > L.choices[1]) {
 		out.push(`${at}: a pause has ${L.choices[0]} to ${L.choices[1]} choices`);
 	} else {
 		if (p.choices.some((c) => !isStr(c) || !c.trim())) out.push(`${at}: every choice needs text`);
 		if (p.choices.some((c) => isStr(c) && c.length > L.choice)) out.push(`${at}: keep each choice under ${L.choice} characters`);
 		if (!Number.isInteger(p.answer) || p.answer < 0 || p.answer >= p.choices.length) out.push(`${at}: answer is the 0-based index of the right choice (0 to ${p.choices.length - 1})`);
+		p.choices.forEach((c, i) => out.push(...proseProblem(c, `${at}, choice ${i + 1}`)));
 	}
 	if (!isStr(p.explain) || !p.explain.trim()) out.push(`${at}: a pause needs a one-line explain`);
 	else if (p.explain.length > L.explain) out.push(`${at}: keep explain under ${L.explain} characters`);
+	else out.push(...proseProblem(p.explain, `${at}, explain`));
 	return out;
 }
 
@@ -272,6 +303,7 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 	const out: string[] = [];
 	if (!isStr(ch.title) || !ch.title.trim()) out.push(`chapter ${c + 1}: needs a title`);
 	else if (ch.title.length > L.chapterTitle) out.push(`${where}: keep the title under ${L.chapterTitle} characters`);
+	else out.push(...proseProblem(ch.title, `${where}, title`));
 	if (ch.layout !== undefined && !["split", "board", "art"].includes(ch.layout)) out.push(`${where}: layout is split, board or art`);
 	if (!Array.isArray(ch.lines) || ch.lines.length < 1 || ch.lines.length > L.lines) {
 		out.push(`${where}: needs 1 to ${L.lines} lines`);
@@ -292,6 +324,7 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 			else if (line.say.length > L.say) out.push(`${lineAt}: keep \`say\` under ${L.say} characters`);
 			else if (/[{}]/.test(line.say.replace(CUE, ""))) out.push(`${lineAt}: narration can't contain braces except {CUE} markers`);
 			else if (cueNames(line.say).has(RESERVED_CUE)) out.push(`${lineAt}: {${RESERVED_CUE}} is reserved by the narrator; name the cue something else`);
+			else out.push(...spokenProblem(line.say, lineAt));
 		}
 		if (line.pause !== undefined) out.push(...pauseProblems(line.pause, lineAt));
 		if (actions.length > L.actions) out.push(`${lineAt}: at most ${L.actions} actions per line`);
@@ -303,6 +336,8 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 			if (a.at !== undefined && !cues.has(a.at)) out.push(`${at}: waits for {${a.at}}, which isn't in this line's \`say\``);
 			const own = actionShape(a);
 			if (own) { out.push(`${at}: ${own}`); continue; }
+			if (a.op === "heading" || a.op === "text" || a.op === "item") out.push(...proseProblem(a.text, at));
+			if (a.op === "table") [...a.header, ...a.rows.flat()].forEach((cell) => out.push(...proseProblem(cell, at)));
 
 			if (a.op === "graph") defined.graph.add(a.id);
 			if (a.op === "param") params.add(a.name);
@@ -356,7 +391,9 @@ export function validateWalkthrough(w: Walkthrough, length: WalkthroughLength): 
 	const out: string[] = [];
 	if (!isStr(w.title) || !w.title.trim()) out.push("Give the walkthrough a title.");
 	else if (w.title.length > L.title) out.push(`Keep the title under ${L.title} characters.`);
+	else out.push(...proseProblem(w.title, "title"));
 	if (w.summary !== undefined && tooLong(w.summary, L.summary)) out.push(`Keep the summary under ${L.summary} characters.`);
+	else out.push(...proseProblem(w.summary, "summary"));
 	if (!Array.isArray(w.chapters) || w.chapters.length === 0) return [...out, "Write at least one chapter."].join("\n");
 
 	const [min, max] = WALKTHROUGH_LENGTHS[length].chapters;

@@ -9,11 +9,13 @@ import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
 import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
 import "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
+// \text{} reads \_ \% \& \# as the characters; without it MathJax shows them with their backslash.
+import "mathjax-full/js/input/tex/textmacros/TextMacrosConfiguration.js";
 
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
 const doc = mathjax.document("", {
-	InputJax: new TeX({ packages: ["base", "ams"] }),
+	InputJax: new TeX({ packages: ["base", "ams", "textmacros"] }),
 	OutputJax: new SVG({ fontCache: "none" }),
 });
 
@@ -53,13 +55,13 @@ function escapeXml(s: string): string {
 	return s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
 }
 
-/** Escape plain text for \text{...}. */
+// textmacros has no \textbackslash, \textasciitilde or \textasciicircum; a bit of math draws them.
+const TEXT_SPECIAL: Record<string, string> = { "\\": "$\\backslash$", "~": "$\\sim$", "^": "$\\hat{}$" };
+
+/** Escape plain text for \text{...} (with MathJax's textmacros). */
 export function textTex(s: string): string {
 	return s
-		.replace(/\\/g, "\\textbackslash ")
-		.replace(/([#$%&_{}])/g, "\\$1")
-		.replace(/~/g, "\\textasciitilde ")
-		.replace(/\^/g, "\\textasciicircum ")
+		.replace(/[\\#$%&_{}~^]/g, (c) => TEXT_SPECIAL[c] ?? `\\${c}`)
 		.replace(/[‘’]/g, "'")
 		.replace(/[“”]/g, '"')
 		.replace(/−/g, "-")
@@ -91,7 +93,8 @@ export function tokenize(prose: string): Token[] {
 		} else if (/^\s+$/.test(s)) {
 			space = true;
 		} else {
-			const text = textTex(s.replace(/\\\$/g, "$"));
+			// Prose is plain text: a LaTeX-style escape like \_ or \% means the character itself.
+			const text = textTex(s.replace(/\\([$_%&#{}])/g, "$1"));
 			out.push({ kind: "word", tex: bold ? `\\textbf{${text}}` : `\\text{${text}}`, space });
 			space = false;
 		}
