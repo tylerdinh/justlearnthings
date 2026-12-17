@@ -1,0 +1,32 @@
+#!/bin/sh
+# Starts the AppImage. Replaces electron-builder's own AppRun, which turns Chromium's sandbox off
+# when it guesses that the system blocks it. The app shows pages a model wrote, so it runs with the
+# sandbox or explains why it can't. It also leaves out that script's LD_LIBRARY_PATH, which the
+# tools the app starts (Python, LaTeX, ffmpeg) would inherit.
+
+here="$(dirname "$(readlink -f "$0")")"
+app="$here/justlearnthings"
+
+setting() { cat "/proc/sys/$1" 2>/dev/null; }
+
+# The sandbox needs user namespaces: inside an AppImage, its setuid helper can't work.
+sandbox_blocked() {
+	[ "$(setting kernel/unprivileged_userns_clone)" = 0 ] && return 0
+	[ "$(setting user/max_user_namespaces)" = 0 ] && return 0
+	# Ubuntu 23.10 and later keep them for programs with an AppArmor profile. The app's binary looks
+	# for its own, since a profile may name either the AppImage or the file inside it.
+	[ "$(setting kernel/apparmor_restrict_unprivileged_userns)" = 1 ] || return 1
+	case "$(ELECTRON_RUN_AS_NODE=1 "$app" -p 'fs.readFileSync("/proc/self/attr/current", "utf8")' 2>/dev/null)" in
+		unconfined*) return 0 ;;
+	esac
+	return 1
+}
+
+for arg in "$@"; do
+	[ "$arg" = --no-sandbox ] && exec "$app" "$@"
+done
+if sandbox_blocked; then
+	echo "Just Learn Things can't start: this system blocks the sandbox it needs. Install the .deb, or see https://github.com/tylerdinh/justlearnthings/blob/main/docs/getting-started.md#linux" >&2
+	exec "$app" --no-sandbox --sandbox-blocked
+fi
+exec "$app" "$@"

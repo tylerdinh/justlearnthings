@@ -13,6 +13,7 @@ import { MathInline, MathText } from "./math-text";
 import { useLessonStart, type LessonClaim } from "./use-lesson-start";
 import { ResultsSummaryPane } from "./results-summary";
 import { ResultsRail, type RailEntry } from "./results-rail";
+import { Tour } from "@/components/tour";
 
 /** Wheel events further apart than this start a new gesture. */
 const GESTURE_GAP_MS = 220;
@@ -176,6 +177,7 @@ export function ResultsView({ set, onRetake, retaking }: { set: PracticeSet; onR
 			</div>
 			<ResultsRail entries={rail} current={current} onPick={goTo} />
 			{lesson.dialog}
+			<Tour id="results" ready={current === 0} />
 		</div>
 	);
 }

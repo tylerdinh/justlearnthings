@@ -38,7 +38,7 @@ export async function GET() {
 /** `{ item, path }`: checks the copy and, when it passes, uses it from now on (`{ ok: true, items }`);
  *  otherwise saves nothing (422 `{ ok: false, problem }`). */
 export async function PUT(request: Request) {
-	if (!ownCopiesActive()) return Response.json({ error: "Your own copies are only used on a Mac with Apple silicon." }, { status: 409 });
+	if (!ownCopiesActive()) return Response.json({ error: "Your own copies can't be used on this computer." }, { status: 409 });
 	const body = await readBody(request);
 	if (!body || !isToolItem(body.item)) return Response.json({ error: ITEM_ERROR }, { status: 400 });
 	if (!isAbsoluteToolPath(body.path)) return Response.json({ error: "path must be an absolute path" }, { status: 400 });

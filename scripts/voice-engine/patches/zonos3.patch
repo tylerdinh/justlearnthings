@@ -1,0 +1,143 @@
+diff --git a/servers/ggml/CMakeLists.txt b/servers/ggml/CMakeLists.txt
+index 7810a1f..4dd31f4 100644
+--- a/servers/ggml/CMakeLists.txt
++++ b/servers/ggml/CMakeLists.txt
+@@ -204,8 +204,9 @@ endif()
+ 
+ # Text normalization: the Rust static library of the zyphra-textnorm submodule (zyphra_textnorm.h, its `capi`
+ # feature), built by cargo for the host.
+-find_program(CARGO cargo HINTS $ENV{CARGO_HOME}/bin $ENV{HOME}/.cargo/bin /opt/homebrew/opt/rustup/bin REQUIRED)
+ set(TEXTNORM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/zyphra-textnorm)
++if (NOT TEXTNORM_LIB) # else a library built before, for the target
++find_program(CARGO cargo HINTS $ENV{CARGO_HOME}/bin $ENV{HOME}/.cargo/bin /opt/homebrew/opt/rustup/bin REQUIRED)
+ if (NOT EXISTS ${TEXTNORM_DIR}/Cargo.toml)
+     message(FATAL_ERROR "Text normalization needs its submodule: git submodule update --init third_party/zyphra-textnorm")
+ endif()
+@@ -226,6 +227,9 @@ add_custom_command(
+     USES_TERMINAL
+     VERBATIM)
+ add_custom_target(zyphra-textnorm-build DEPENDS ${TEXTNORM_LIB})
++else()
++    add_custom_target(zyphra-textnorm-build)
++endif()
+ add_library(zyphra-textnorm STATIC IMPORTED GLOBAL)
+ set_target_properties(zyphra-textnorm PROPERTIES
+     IMPORTED_LOCATION ${TEXTNORM_LIB}
+diff --git a/servers/ggml/src/backend-device.h b/servers/ggml/src/backend-device.h
+index f607dd2..19c8501 100644
+--- a/servers/ggml/src/backend-device.h
++++ b/servers/ggml/src/backend-device.h
+@@ -3,12 +3,28 @@
+ 
+ #include "ggml-backend.h"
+ 
++#include <string>
++
++// The GPU --gpu picks, by ggml's name for it ("Vulkan1"); empty: the first one, as below.
++inline std::string & zonos3_gpu_choice() {
++    static std::string name;
++    return name;
++}
++
++// ggml_backend_cpu_set_n_threads, found at run time: the CPU backend is a library loaded then (GGML_BACKEND_DL).
++static inline void zonos3_cpu_set_n_threads(ggml_backend_t backend, int n) {
++    auto set = (ggml_backend_set_n_threads_t) ggml_backend_reg_get_proc_address(
++        ggml_backend_dev_backend_reg(ggml_backend_get_device(backend)), "ggml_backend_set_n_threads");
++    if (set) set(backend, n);
++}
++
+ // --gpu picks a discrete GPU, else an integrated one, else the CPU. ggml reports
+ // unified-memory GPUs (AMD APUs and Intel iGPUs on Vulkan, for example) as IGPU
+ // rather than GPU, so asking for GPU alone silently falls back to the CPU there.
+ static inline ggml_backend_dev_t zonos3_backend_device(bool use_gpu) {
+     ggml_backend_dev_t dev = nullptr;
+-    if (use_gpu) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
++    if (use_gpu && !zonos3_gpu_choice().empty()) dev = ggml_backend_dev_by_name(zonos3_gpu_choice().c_str());
++    if (use_gpu && !dev) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+     if (use_gpu && !dev) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
+     if (!dev) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
+     return dev;
+diff --git a/servers/ggml/src/spk-encoder.cpp b/servers/ggml/src/spk-encoder.cpp
+index b8f8845..9eb218c 100644
+--- a/servers/ggml/src/spk-encoder.cpp
++++ b/servers/ggml/src/spk-encoder.cpp
+@@ -3,7 +3,6 @@
+ #include "compat.h"
+ #include "backend-device.h"
+ #include "spk-encoder.h"
+-#include "ggml-cpu.h"
+ #include "gguf.h"
+ #define POCKETFFT_NO_MULTITHREADING
+ #include "pocketfft_hdronly.hpp"
+@@ -180,7 +179,7 @@ bool spk_load(spk_model & m, const char * path, bool use_gpu) {
+     {
+         // Many-core hosts: spinning ggml worker threads beyond ~64 only add barrier cost for these small ops.
+         const char * th = getenv("SPK_THREADS");
+-        ggml_backend_cpu_set_n_threads(m.backend_cpu, th ? std::max(1, atoi(th)) : (int) std::clamp(std::thread::hardware_concurrency(), 1u, 64u));
++        zonos3_cpu_set_n_threads(m.backend_cpu, th ? std::max(1, atoi(th)) : (int) std::clamp(std::thread::hardware_concurrency(), 1u, 64u));
+     }
+     m.backend = m.is_gpu ? ggml_backend_dev_init(dev, nullptr) : m.backend_cpu;
+     if (!m.backend) { gguf_free(gf); ggml_free(meta); spk_free(m); return false; }
+diff --git a/servers/ggml/src/ssl-encoder.cpp b/servers/ggml/src/ssl-encoder.cpp
+index 186aaed..6b1f36d 100644
+--- a/servers/ggml/src/ssl-encoder.cpp
++++ b/servers/ggml/src/ssl-encoder.cpp
+@@ -5,7 +5,6 @@
+ #include "ggml.h"
+ #include "ggml-alloc.h"
+ #include "ggml-backend.h"
+-#include "ggml-cpu.h"
+ #include "gguf.h"
+ #include <algorithm>
+ #include <array>
+@@ -130,7 +129,7 @@ bool ssl_load(ssl_model & m, const char * path, bool use_gpu) {
+     if (!m.backend) return fail();
+     m.buft = ggml_backend_dev_buffer_type(dev);
+     m.is_gpu = zonos3_backend_is_gpu(dev);
+-    if (!m.is_gpu) ggml_backend_cpu_set_n_threads(m.backend,std::max(1u,std::thread::hardware_concurrency()));
++    if (!m.is_gpu) zonos3_cpu_set_n_threads(m.backend,std::max(1u,std::thread::hardware_concurrency()));
+     m.ctx_w = meta;
+     m.buf_w = ggml_backend_alloc_ctx_tensors(meta,m.backend);
+     if (!m.buf_w) { gguf_free(gf); ssl_free(m); return false; }
+diff --git a/servers/ggml/src/zac-encoder.cpp b/servers/ggml/src/zac-encoder.cpp
+index 7e847ef..4482a45 100644
+--- a/servers/ggml/src/zac-encoder.cpp
++++ b/servers/ggml/src/zac-encoder.cpp
+@@ -4,7 +4,6 @@
+ #include "compat.h"
+ #include "backend-device.h"
+ #include "ggml-alloc.h"
+-#include "ggml-cpu.h"
+ #include "gguf.h"
+ #include <algorithm>
+ #include <cmath>
+@@ -333,7 +332,7 @@ bool zac_encoder_load(zac_encoder_model & model, const char * path, bool use_gpu
+     m.is_gpu = zonos3_backend_is_gpu(dev);
+     if (!m.is_gpu) {
+         const char * threads = getenv("ZAC_THREADS");
+-        if (threads) ggml_backend_cpu_set_n_threads(m.backend,std::max(1,atoi(threads)));
++        if (threads) zonos3_cpu_set_n_threads(m.backend,std::max(1,atoi(threads)));
+     }
+     m.ctx_w = ggml_init({(size_t) gguf_get_n_tensors(file)*ggml_tensor_overhead(),nullptr,true});
+     std::map<std::string,ggml_tensor *> original;
+diff --git a/servers/ggml/src/zac.cpp b/servers/ggml/src/zac.cpp
+index aa7d29a..9e7e822 100644
+--- a/servers/ggml/src/zac.cpp
++++ b/servers/ggml/src/zac.cpp
+@@ -12,7 +12,6 @@
+ #include "compat.h"
+ #include "backend-device.h"
+ #include "ggml-alloc.h"
+-#include "ggml-cpu.h"
+ #include "gguf.h"
+ 
+ #include <algorithm>
+@@ -60,7 +59,7 @@ static bool zac_init_backend(zac_model & m, ggml_backend_dev_t dev) {
+     m.is_gpu = zonos3_backend_is_gpu(dev);
+     if (!m.is_gpu) {
+         const char * th = getenv("ZAC_THREADS");
+-        if (th) ggml_backend_cpu_set_n_threads(m.backend, std::max(1, atoi(th)));
++        if (th) zonos3_cpu_set_n_threads(m.backend, std::max(1, atoi(th)));
+         // The decoder convs are large f32 GEMMs; ggml's CPU kernels run them ~4x slower than
+         // a BLAS backend such as Accelerate. Offload them when one is built in.
+         if (ggml_backend_dev_t accel = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_ACCEL)) {

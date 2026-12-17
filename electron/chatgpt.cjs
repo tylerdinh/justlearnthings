@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { replaceFile } = require("./replace-file.cjs");
 
 const ISSUER = "https://auth.openai.com";
 const RESOURCE = "https://api.openai.com/v1";
@@ -76,7 +77,7 @@ function fileStore(file) {
 				await handle.sync();
 				await handle.close();
 				handle = null;
-				await fs.rename(temp, file);
+				await replaceFile(temp, file);
 				// Directory fsync is supported on Unix; the file fsync above is mandatory.
 				if (process.platform !== "win32") {
 					const dir = await fs.open(path.dirname(file), "r");

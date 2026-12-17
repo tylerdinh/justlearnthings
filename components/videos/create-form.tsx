@@ -18,6 +18,8 @@ import type { RuntimeStatus } from "@/src/core";
 import { VideoSetupNote, useRuntimeStatus, videosBlocked } from "@/components/runtime-status";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { createVideo, uploadVideoFile, useVoices } from "./video-api";
+import { Tour } from "@/components/tour";
+import { useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 const KINDS: readonly { value: VideoKind; label: string }[] = [{ value: "full", label: "Full video" }, { value: "short", label: "Short" }];
 const FILE_META: Record<VideoFile["kind"], string> = { pdf: "pdf", pptx: "slides", text: "notes" };
@@ -96,10 +98,15 @@ export function VideoCreate() {
 	const settings: VideoSettings = { ...s, voice, minutes: s.kind === "short" ? 1 : s.minutes };
 	const hasMaterial = hasVideoMaterial(s);
 	const blocked = !hasMaterial || videosBlocked(runtime);
+	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
+	const pickerRef = useRef<HTMLInputElement>(null);
 	const voiceName = voiceLabel({ voice, voiceName: voices?.find((v) => `clone:${v.id}` === voice)?.name }) ?? "Your voice";
 	const go = async () => {
 		if (blocked || busy) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
+		checkMaterial(s.sources.some((x) => x.kind === "file"), "Make anyway", () => void make(), () => pickerRef.current?.click());
+	};
+	const make = async () => {
 		setBusy(true);
 		setError(null);
 		try { router.push(`/videos/${(await createVideo(settings)).id}`); } catch (e) { setBusy(false); setError(e instanceof Error ? e.message : "Couldn't start it."); }
@@ -113,10 +120,11 @@ export function VideoCreate() {
 				<div><Segmented label="Full video or short" options={KINDS} value={s.kind} onChange={(k) => set("kind", k)} /></div>
 
 				<Field label="What it's about">
-					<ChipField<VideoSource, VideoFile> label="What it's about" placeholder="Add a lesson or claims, or type a concept"
+					<ChipField<VideoSource, VideoFile> label="What it's about" testid="video-about" placeholder="Add a lesson or claims, or type a concept"
 						chips={aboutChips(s)} onRemove={remove} suggestions={suggestions} onPick={addSource}
 						typed={{ meta: "Concept", add: (text) => set("concept", text) }} commaCommits={false}
-						files={{ accept: NOTES_ACCEPT, upload: uploadVideoFile, onAdded: (file) => addSource({ kind: "file", label: file.name, file }) }} />
+						files={{ accept: NOTES_ACCEPT, upload: uploadVideoFile, onAdded: (file) => addSource({ kind: "file", label: file.name, file }) }}
+						pickerRef={pickerRef} />
 				</Field>
 
 				{s.kind === "full" && (
@@ -125,7 +133,7 @@ export function VideoCreate() {
 					</Field>
 				)}
 
-				<OptionsRow label="Options" summary={`${voiceName} · ${s.review ? "review the script first" : "no script review"}`}>
+				<OptionsRow label="Options" testid="video-options" summary={`${voiceName} · ${s.review ? "review the script first" : "no script review"}`}>
 					<Field label="Voice">
 						<VoicePicker value={voice} onChange={(v) => set("voice", v)} voices={voices} runtime={runtime} />
 					</Field>
@@ -142,7 +150,9 @@ export function VideoCreate() {
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />
+			<Tour id="videos" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
+			{materialDialog}
 		</div>
 	);
 }

@@ -1,21 +1,24 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { runtimeSupported } from "./runtime/paths.ts";
+import { exe, featureSupported, killTree, OWN_GROUP, plainFolder, removeTree } from "./runtime/platform.ts";
 import { toolEnv, toolPaths } from "./own-tools.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { withoutSecrets } from "./video-sandbox.ts";
 
+const TIMEOUT_MS = 60_000;
+
 function findLatexmk(): string | null {
 	const tools = toolPaths();
-	if (tools.own.latex || runtimeSupported()) {
-		const latexmk = path.join(/* turbopackIgnore: true */ tools.latexBin, "latexmk");
+	if (tools.own.latex || featureSupported("practice")) {
+		const latexmk = path.join(/* turbopackIgnore: true */ tools.latexBin, exe("latexmk"));
 		return fs.existsSync(latexmk) ? latexmk : null;
 	}
-	const dirs = [...(process.env.PATH ?? "").split(path.delimiter), "/Library/TeX/texbin", "/usr/local/bin", "/opt/homebrew/bin", "/usr/bin"];
+	const usual = process.platform === "win32" ? [] : ["/Library/TeX/texbin", "/usr/local/bin", "/opt/homebrew/bin", "/usr/bin"];
+	const dirs = [...(process.env.PATH ?? "").split(path.delimiter), ...usual];
 	for (const dir of dirs) {
 		if (!dir) continue;
-		const candidate = path.join(/* turbopackIgnore: true */ dir, "latexmk");
+		const candidate = path.join(/* turbopackIgnore: true */ dir, exe("latexmk"));
 		try { fs.accessSync(candidate, fs.constants.X_OK); return candidate; } catch { /* next */ }
 	}
 	return null;
@@ -24,7 +27,7 @@ function findLatexmk(): string | null {
 export type CompileResult = { ok: true; pdf: string } | { ok: false; error: string; log: string };
 
 export function latexErrors(log: string): string {
-	const lines = log.split("\n");
+	const lines = log.split(/\r?\n/);
 	const out: string[] = [];
 	for (let i = 0; i < lines.length && out.length < 12; i++) {
 		if (!lines[i]!.startsWith("!")) continue;
@@ -35,26 +38,31 @@ export function latexErrors(log: string): string {
 }
 
 export async function compileTex(dir: string, base = "set"): Promise<CompileResult> {
-	const supported = runtimeSupported();
-	// Apple silicon never falls back to another TeX; a missing latexmk means setup isn't done.
+	const supported = featureSupported("practice");
+	// Where setup runs, another TeX is never used; a missing latexmk means setup isn't done.
 	const status = supported ? runtimeStatus() : null;
 	const tex = status ? { ready: status.ready.practice, percent: status.percent.practice } : null;
 	const latexmk = tex && !tex.ready ? null : findLatexmk();
 	if (!latexmk) {
 		return tex
 			? { ok: false, error: `LaTeX is still being set up (${Math.min(99, tex.percent)}%). Try again in a minute.`, log: "" }
-			: { ok: false, error: "LaTeX isn't installed. Install MacTeX (or TeX Live) to typeset practice sets.", log: "" };
+			: { ok: false, error: `LaTeX isn't installed. Install ${process.platform === "darwin" ? "MacTeX (or TeX Live)" : "TeX Live"} to typeset practice sets.`, log: "" };
 	}
 	const texbin = path.dirname(latexmk);
 	const pdf = path.join(dir, `${base}.pdf`);
-	fs.rmSync(pdf, { force: true }); // so an old PDF is never mistaken for this run's
+	removeTree(pdf); // so an old PDF is never mistaken for this run's
 	await new Promise<void>((resolve) => {
-		execFile(/* turbopackIgnore: true */ latexmk, ["-pdf", "-interaction=nonstopmode", "-halt-on-error", `${base}.tex`], {
-			cwd: dir,
-			timeout: 60_000,
+		const child = spawn(/* turbopackIgnore: true */ latexmk, ["-pdf", "-interaction=nonstopmode", "-halt-on-error", `${base}.tex`], {
+			cwd: plainFolder(dir),
 			env: supported ? toolEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv) : { ...process.env, PATH: `${texbin}${path.delimiter}${process.env.PATH ?? ""}` },
-			maxBuffer: 8 * 1024 * 1024,
-		}, () => resolve());
+			stdio: "ignore",
+			...OWN_GROUP,
+		});
+		// The whole tree: latexmk alone would leave a looping pdflatex behind, holding the files open.
+		const timer = setTimeout(() => killTree(child), TIMEOUT_MS);
+		const done = () => { clearTimeout(timer); resolve(); };
+		child.on("error", done);
+		child.on("close", done);
 	});
 	let log = "";
 	try { log = fs.readFileSync(path.join(dir, `${base}.log`), "utf8"); } catch { /* no log */ }

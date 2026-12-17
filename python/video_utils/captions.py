@@ -43,16 +43,21 @@ SRT_STYLE = ("FontName=Arial,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=
              "Outline=1,BorderStyle=4,BackColour=&H80000000,MarginV=8,MarginL=60,MarginR=60")
 
 
+def filter_value(text) -> str:
+    """`text` (a path, say) as one option's value in an ffmpeg filter: "\\", ":" and "'" escaped for the
+    option, then the whole quoted for the filter graph. Windows paths have the first two."""
+    option = str(text).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+    return "'" + option.replace("'", "'\\''") + "'"
+
+
 def burn_captions(video, captions, output, force_style: str | None = SRT_STYLE) -> None:
     """Burn an .ass or .srt file into `video`, copying the audio stream.
     .srt files get `force_style` (the full-video look by default); .ass files carry their own style."""
     captions = Path(captions).resolve()
-    # filter args need ':' and '\' escaped, then the whole value single-quoted
-    arg = str(captions).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
     if captions.suffix == ".ass":
-        vf = f"ass='{arg}'"
+        vf = f"ass={filter_value(captions)}"
     else:
-        vf = f"subtitles='{arg}'" + (f":force_style='{force_style}'" if force_style else "")
+        vf = f"subtitles={filter_value(captions)}" + (f":force_style='{force_style}'" if force_style else "")
     subprocess.run([ffmpeg_with_libass(), "-y", "-v", "error", "-i", str(video),
                     "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p",
                     "-c:a", "copy", str(output)], check=True)
@@ -95,9 +100,9 @@ def generate_srt(durations_json, output_srt, segment_gap: float | None = None) -
 
     The segment gap is read from durations.json "meta" (0.5 s if absent).
     """
-    with open(durations_json) as f:
+    with open(durations_json, encoding="utf-8") as f:
         timing = json.load(f)
-    with open(output_srt, "w") as out:
+    with open(output_srt, "w", encoding="utf-8", newline="\n") as out:
         for idx, (t0, sent) in enumerate(_sentences(timing, segment_gap), start=1):
             t1 = t0 + (sent["end"] - sent["start"])
             out.write(f"{idx}\n{_srt_time(t0)} --> {_srt_time(t1)}\n{sent['text']}\n\n")
@@ -167,7 +172,7 @@ def generate_ass_words(durations_json, output_ass, words_per_chunk: int = 3,
     Placed bottom-center, `margin_v` px up so it sits just above the platform UI.
     Returns the number of events written.
     """
-    with open(durations_json) as f:
+    with open(durations_json, encoding="utf-8") as f:
         timing = json.load(f)
 
     events = []
@@ -183,7 +188,7 @@ def generate_ass_words(durations_json, output_ass, words_per_chunk: int = 3,
                 events.append(f"Dialogue: 0,{_ass_time(sent_start + w['start'])},"
                               f"{_ass_time(sent_start + end)},Default,,0,0,0,,{' '.join(parts)}")
 
-    with open(output_ass, "w") as out:
+    with open(output_ass, "w", encoding="utf-8", newline="\n") as out:
         out.write(_ASS_HEADER.format(font=font, size=font_size, margin_v=margin_v))
         out.write("\n".join(events) + "\n")
     return len(events)

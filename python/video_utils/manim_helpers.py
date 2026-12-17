@@ -20,19 +20,32 @@ POINT_COLOR = "#F2F2F2"  # unassigned data points
 #   Linux:   sudo apt install fonts-cmu
 #   macOS:   brew install --cask font-cmu-serif
 #   Windows: download from https://www.ctan.org/pkg/cm-unicode
-import subprocess, shutil
+import subprocess, shutil, sys
 def _font_available(name):
     """Check if a font is available on the system."""
-    if shutil.which("fc-list"):  # Linux/macOS with fontconfig
+    if sys.platform != "darwin":  # what Text itself can use (TeX Live for Windows has an fc-list with other fonts)
+        import manimpango
+        return name in manimpango.list_fonts()
+    if shutil.which("fc-list"):  # macOS with fontconfig
         try:
             result = subprocess.run(["fc-list", f":family={name}"], capture_output=True, text=True, timeout=5)
             return bool(result.stdout.strip())
         except Exception:
             return False
-    return False  # Windows or no fontconfig — use system default
+    return False  # no fontconfig: use system default
 
-if _font_available("CMU Serif"):
-    Text.set_default(font="CMU Serif")
+# The system default is Times on a Mac but a wider sans elsewhere, so there: Times (Windows) or the
+# fonts made to its widths (Linux), and text takes the same room everywhere.
+for _font in ("CMU Serif", *(() if sys.platform == "darwin" else ("Times New Roman", "Liberation Serif", "Nimbus Roman"))):
+    if _font_available(_font):
+        Text.set_default(font=_font)
+        break
+
+# Manim quotes the paths in the list of parts ffmpeg joins but doesn't escape a ' in them, so no
+# scene would render in C:\Users\O'Neil.
+from manim.scene.scene_file_writer import SceneFileWriter as _Writer
+_Writer._concat_manifest_bytes = staticmethod(lambda files: "".join(
+    "file 'file:" + Path(f).as_posix().replace("'", "'\\''") + "'\n" for f in files).encode("utf-8"))
 
 # TEAL and GOLD are Manim's own (no override); the 3b1b palette lives in video_utils.beats.
 ACCENT  = "#e94560"
@@ -189,7 +202,7 @@ def CText(*args, font_size=36, **kwargs):
 def load_timing(durations_file: str | Path) -> dict:
     """Load full timing data from durations.json."""
     try:
-        with open(durations_file) as f:
+        with open(durations_file, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return {}

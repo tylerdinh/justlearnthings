@@ -19,7 +19,8 @@ import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
 import type { TurnUsage } from "@/src/core";
 import { seedPractice } from "@/components/practice/practice-seed";
-import { FirstRunTour } from "@/components/first-run-tour";
+import { Tour } from "@/components/tour";
+import { canAttachLessonFiles, draftHasReferenceMaterial, useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 export function Home({
 	initialConfigured,
@@ -51,6 +52,8 @@ export function Home({
 	const startingRef = useRef(false);
 	const starterRef = useRef(new SessionStarter());
 	const [startError, setStartError] = useState(false);
+	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
+	const attachPickerRef = useRef<HTMLInputElement>(null);
 	// Focus the topic input when dictation ends (falling edge only).
 	const topicInputRef = useRef<HTMLDivElement>(null);
 	// Home's composer is its own textarea, not the shared Composer, so the cycle chain is the ref itself.
@@ -99,6 +102,10 @@ export function Home({
 			openModelPicker();
 			return; // Preserve the draft and never create an orphan session.
 		}
+		checkMaterial(!canAttachLessonFiles() || draftHasReferenceMaterial(t), "Start anyway", () => void create(t), () => attachPickerRef.current?.click());
+	};
+	const create = async (t: string) => {
+		if (startingRef.current) return;
 		startingRef.current = true;
 		setBusy(true);
 		setStartError(false);
@@ -185,7 +192,7 @@ export function Home({
 										</button>
 									))}
 								</div>
-								<AttachFilesButton editorRef={topicInputRef} />
+								<AttachFilesButton editorRef={topicInputRef} pickerRef={attachPickerRef} />
 								<div className="w-32 min-w-0"><DictationBar dictation={dictation} /></div>
 								<button
 									type="submit"
@@ -206,7 +213,7 @@ export function Home({
 				</main>
 			</div>
 			<StatsBar turns={[] as TurnUsage[]} />
-			<FirstRunTour ready={configured && !zeroKeys && !setupOpen} />
+			<Tour id="home" ready={configured && !zeroKeys && !setupOpen} />
 			<SetupDialog
 				open={setupOpen}
 				onClose={() => setSetupOpen(false)}
@@ -214,6 +221,7 @@ export function Home({
 					setSetupOpen(false);
 				}}
 			/>
+			{materialDialog}
 		</div>
 	);
 }

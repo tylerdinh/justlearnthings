@@ -4,7 +4,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
 import { ROOT } from "../../config.ts";
+import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimeEnv } from "./runtime/paths.ts";
+import { featureSupported, forPlatform } from "./runtime/platform.ts";
 import { toolPaths } from "./own-tools.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { withoutSecrets } from "./video-sandbox.ts";
@@ -13,19 +15,29 @@ import { withoutSecrets } from "./video-sandbox.ts";
 
 export const WHISPER_MODEL_LABEL = "Whisper Large v3 Turbo";
 
-export type WhisperState =
+// The Mac's runs on its GPU (MLX), the others on the CPU (CTranslate2). Same model, same protocol.
+const WORKER = forPlatform({ "mac-arm64": "worker.py", "linux-x64": "worker_x64.py", "win-x64": "worker_x64.py" });
+
+export type WhisperState = (
 	| { state: "unsupported"; message: string }
 	| { state: "setting-up"; percent: number }
 	| { state: "idle" | "starting" | "ready" }
-	| { state: "failed"; message: string };
+	| { state: "failed"; message: string }
+) & {
+	// On a CPU every request takes seconds, whether it holds 3 or 30 s of speech, so the client sends
+	// the segments that are waiting as one.
+	joinSegments?: true;
+};
+const JOIN: Pick<WhisperState, "joinSegments"> = forPlatform({ "mac-arm64": {}, "linux-x64": { joinSegments: true }, "win-x64": { joinSegments: true } });
 
 type Pending = { resolve: (text: string) => void; reject: (error: Error) => void };
 
 function spawnWorker(): ChildProcessWithoutNullStreams {
 	const tools = toolPaths();
-	return spawn(tools.dictationPython, ["-I", path.join(/* turbopackIgnore: true */ ROOT, "src", "server", "whisper", "worker.py"), tools.dictationModel], {
+	return spawn(tools.dictationPython, ["-I", path.join(/* turbopackIgnore: true */ ROOT, "src", "server", "whisper", WORKER), tools.dictationModel], {
 		env: { ...runtimeEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), HF_HUB_OFFLINE: "1", PYTHONUNBUFFERED: "1" },
 		stdio: ["pipe", "pipe", "pipe"],
+		windowsHide: true,
 	});
 }
 
@@ -36,12 +48,13 @@ const W = (g.__jltWhisper ??= { worker: null, ready: null, state: { state: "idle
 const pending = W.pending;
 
 export function whisperState(): WhisperState {
-	if (`${process.platform}-${process.arch}` !== "darwin-arm64") return { state: "unsupported", message: "On-device dictation needs a Mac with Apple silicon." };
+	// The dictation button knows this message by its first words.
+	if (!featureSupported("dictation")) return { state: "unsupported", message: platformNeeds("On-device dictation tools", "dictation") };
 	if (W.state.state === "idle") {
 		const s = runtimeStatus();
-		if (!s.ready.dictation) return { state: "setting-up", percent: s.percent.dictation };
+		if (!s.ready.dictation) return { state: "setting-up", percent: s.percent.dictation, ...JOIN };
 	}
-	return W.state;
+	return { ...W.state, ...JOIN };
 }
 
 function fail(message: string) {

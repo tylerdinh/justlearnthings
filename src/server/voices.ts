@@ -6,10 +6,13 @@ import { PATHS } from "../../config.ts";
 import type { VoiceSummary } from "../core/videos.ts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "../store/atomic-write.ts";
 import { toolPaths } from "./own-tools.ts";
+import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimePaths } from "./runtime/paths.ts";
+import { killTree, OWN_GROUP } from "./runtime/platform.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
-import { killTree, toolsRoot } from "./video-sandbox.ts";
+import { toolsRoot } from "./video-sandbox.ts";
 import { mediaSeconds, runFfmpeg, serverEnv } from "./video-media.ts";
+import { askVoiceEngine, usesVoiceEngine } from "./voice-device.ts";
 
 // Only the speaker fingerprint is kept; the uploaded clip and its WAV are deleted whatever happens.
 
@@ -31,6 +34,7 @@ const MAX_SECONDS = 60;
 const EMBEDDING_LENGTH = 192;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const CONVERT_SECONDS = MAX_SECONDS + 1;
+const EMBED_MS = 10 * 60_000;
 const ID = /^[a-z0-9-]{1,64}$/;
 const AUDIO_EXT = new Set([".mp3", ".wav", ".m4a"]);
 
@@ -38,7 +42,7 @@ type Tools = "ready" | "not-ready" | "unsupported";
 
 export function voiceTools(): Tools {
 	const s = runtimeStatus();
-	if (!s.supported) return "unsupported";
+	if (!s.supports.voice) return "unsupported";
 	return s.stage.voice === "ready" ? "ready" : "not-ready";
 }
 
@@ -135,7 +139,7 @@ export async function addVoice(o: { name: string; bytes: Uint8Array; filename: s
 	if (name.length > MAX_NAME) throw new VoiceInputError(`Use a name of up to ${MAX_NAME} characters.`);
 	checkRoom(name);
 	const tools = voiceTools();
-	if (tools === "unsupported") throw new VoiceInputError("Cloned voices need a Mac with Apple silicon.");
+	if (tools === "unsupported") throw new VoiceInputError(platformNeeds("Cloned voices", "voice"));
 	if (tools !== "ready") throw new VoiceInputError("Voice tools aren't set up yet.");
 	if (o.bytes.byteLength === 0) throw new VoiceInputError("That file isn't audio we can read.");
 	if (o.bytes.byteLength > MAX_UPLOAD_BYTES) throw new VoiceInputError("That file is over 25 MB.");
@@ -156,7 +160,7 @@ export async function addVoice(o: { name: string; bytes: Uint8Array; filename: s
 		const tenths = Math.round(seconds * 10) / 10;
 		if (tenths < MIN_SECONDS || tenths > MAX_SECONDS) throw new VoiceInputError(`Use a clip between ${MIN_SECONDS} and ${MAX_SECONDS} seconds.`);
 		try {
-			embedding = await embedWithZonos(wav, tmp);
+			embedding = await embedClip(wav, tmp);
 		} catch (error) {
 			throw new VoiceEmbedError(error);
 		}
@@ -173,8 +177,11 @@ export async function addVoice(o: { name: string; bytes: Uint8Array; filename: s
 	return summary(voice);
 }
 
-function embedWithZonos(wav: string, tmpDir: string): Promise<number[]> {
+// The clip as convertUpload makes it.
+export function embedClip(wav: string, tmpDir: string): Promise<number[]> {
 	const tools = toolPaths();
+	// On the processor, which gives the same numbers as a Mac: a voice works on either.
+	if (usesVoiceEngine()) return askVoiceEngine<number[]>(["embed", path.join(tools.zonosModel, "spk-encoder.gguf"), wav], { timeoutMs: EMBED_MS });
 	const script = path.join(toolsRoot(), "video_utils", "zonos_embed.py");
 	const env: NodeJS.ProcessEnv = {
 		...serverEnv(),
@@ -183,7 +190,7 @@ function embedWithZonos(wav: string, tmpDir: string): Promise<number[]> {
 		TMPDIR: tmpDir,
 	};
 	return new Promise((resolve, reject) => {
-		const child = spawn(/* turbopackIgnore: true */ tools.zonosPython, ["-I", "-B", script, path.join(tools.zonosModel, "spk-encoder.gguf"), wav], { cwd: tmpDir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+		const child = spawn(/* turbopackIgnore: true */ tools.zonosPython, ["-I", "-B", script, path.join(tools.zonosModel, "spk-encoder.gguf"), wav], { cwd: tmpDir, env, stdio: ["ignore", "pipe", "pipe"], ...OWN_GROUP });
 		let stdout = "";
 		let stderr = "";
 		child.stdout.setEncoding("utf8").on("data", (c: string) => { stdout = (stdout + c).slice(-100_000); });

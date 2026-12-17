@@ -1,7 +1,12 @@
 // The dev server is externally launched and may still be building core packages
 // or compiling its first route. Do not navigate Electron to a refused connection.
+const dns = require("node:dns");
 const http = require("node:http");
 const https = require("node:https");
+
+// Without its usual hints: on a computer with no IPv6 address those leave out ::1, and that can be
+// where Next listens for "localhost" (Linux).
+const lookup = (hostname, options, callback) => dns.lookup(hostname, { ...options, hints: 0 }, callback);
 
 /**
  * Any HTTP response is ready: a Next development error page must remain visible.
@@ -10,7 +15,7 @@ const https = require("node:https");
  * @param {{signal?: AbortSignal, timeoutMs?: number, retryMs?: number}} [options]
  * @returns {Promise<void>}
  */
-async function waitForDevServer(url, { signal, timeoutMs = 30000, retryMs = 200 } = {}) {
+async function waitForDevServer(url, { signal, timeoutMs = 120_000, retryMs = 200 } = {}) {
 	const target = new URL(url);
 	const transport = target.protocol === "http:" ? http : target.protocol === "https:" ? https : null;
 	if (!transport) throw new Error("Development server URL must use HTTP or HTTPS");
@@ -35,7 +40,7 @@ async function waitForDevServer(url, { signal, timeoutMs = 30000, retryMs = 200 
 		)), timeoutMs);
 		const attempt = () => {
 			if (settled) return;
-			const request = transport.get(target, { agent: false }, response => {
+			const request = transport.get(target, { agent: false, lookup }, response => {
 				response.on("error", () => {}); // Closing an unneeded response is intentional.
 				response.resume();
 				finish();

@@ -1,13 +1,15 @@
-name: Release (unsigned Mac)
+name: Release (unsigned)
 
-# Pushing a tag v<package.json version> builds an unsigned Apple Silicon DMG
-# and attaches it to a GitHub Release. No notarization, no auto-update.
+# Pushing a tag v<package.json version> builds an unsigned Apple Silicon DMG, Windows installer,
+# AppImage and .deb, and attaches them to one GitHub Release once all of them are built and
+# tested. No notarization, no auto-update.
 on:
   push:
     tags: ["v*"]
 
+# Only the job that creates the release can write.
 permissions:
-  contents: write
+  contents: read
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
@@ -51,12 +53,56 @@ jobs:
         run: npx electron-builder --mac --arm64 --publish never -c.mac.identity=- -c.mac.notarize=false -c.mac.hardenedRuntime=false
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-mac
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml
+    with:
+      upload: true
+
+  release:
+    name: Create release
+    needs: [mac-unsigned, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: assets
+          merge-multiple: true
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # GitHub swaps spaces in asset names for dots; doing it here keeps the notes' names right.
+          for file in assets/*; do
+            if [[ "$file" == *" "* ]]; then mv "$file" "${file// /.}"; fi
+          done
+          ls -l assets
+          for kind in dmg exe AppImage deb; do ls assets/*."$kind" > /dev/null; done
           cat > notes.md <<'NOTES'
-          Apple Silicon Macs (macOS 14+). Download the .dmg, drag the app to Applications. The first time, macOS blocks it: open System Settings → Privacy & Security and click Open Anyway. The app downloads its tools (LaTeX first, video and dictation tools when you use them) into its own folder.
+          ### Mac
+          Apple Silicon Macs (macOS 14+). Download the .dmg, drag the app to Applications. The first time, macOS blocks it: open System Settings → Privacy & Security and click Open Anyway.
+
+          ### Windows
+          Windows 10 or 11, 64-bit (x64). Download the `-setup.exe` and open it. The installer isn't signed, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway**. It installs for your account only and needs no administrator.
+
+          ### Linux
+          64-bit (x86_64).
+
+          - **Ubuntu, Debian and their relatives:** download the `.deb` and open it, or run `sudo apt install ./Just.Learn.Things-*-amd64.deb`.
+          - **Other distributions:** download the `.AppImage`, allow it to run (**Properties → Executable as Program**, or `chmod +x`), and open it. It needs no installation. On Ubuntu 23.10 and later use the .deb, because Ubuntu blocks the sandbox an AppImage needs ([how to allow it](https://github.com/tylerdinh/justlearnthings/blob/main/docs/getting-started.md#linux)).
+
+          The app downloads its tools (LaTeX first, video and dictation tools when you use them) into its own folder.
           NOTES
-          gh release create "$TAG" dist/*.dmg --title "$TAG" --notes-file notes.md
+          gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md

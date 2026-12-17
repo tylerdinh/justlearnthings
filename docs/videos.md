@@ -1,11 +1,11 @@
 # Videos
 
 Just Learn Things turns what you've learned into narrated, animated explainer videos in the style of 3Blue1Brown:
-a full landscape video, or a vertical short of about a minute. Everything is made on your Mac; only the model calls
-go to your configured provider.
+a full landscape video, or a vertical short of about a minute. Everything is made on your computer; only the
+model calls go to your configured provider.
 
-Videos need a Mac with Apple silicon. The first time, the app downloads about 2.1 GB of tools (Python, Manim,
-ffmpeg and a voice model); the Videos form shows the progress.
+[Getting started](getting-started.md#install) says which systems can make them. The first time, the app downloads about
+2 GB of tools (Python, Manim, ffmpeg and a voice model); the Videos form shows the progress.
 
 ## Make a video
 
@@ -125,5 +125,9 @@ You can narrate in your own voice (or anyone's who agreed to it). Open **Setting
 1. Download the voice tools when asked; the page shows how much it still needs (a few GB the first time).
 2. Name the voice and upload a 10–60 second clip (mp3, wav or m4a), then save.
 
-Only the voice's fingerprint is kept: the clip is deleted after processing, and nothing leaves your Mac. You can keep up
-to 4 voices; deleting one deletes its fingerprint, so videos that used it can't be narrated again in it.
+Only the voice's fingerprint is kept: the clip is deleted after processing, and nothing leaves your computer. You can
+keep up to 4 voices; deleting one deletes its fingerprint, so videos that used it can't be narrated again in it.
+
+On Windows and Linux, cloned voices run on your graphics card (NVIDIA, AMD or Intel, through Vulkan) if it passes a
+check, which takes a minute or so the first time. Otherwise they run on the processor, which is slower. **Settings →
+Voice** shows which one is used. If the card fails in the middle of a video, the processor finishes the narration.

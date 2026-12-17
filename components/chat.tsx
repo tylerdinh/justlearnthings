@@ -114,6 +114,7 @@ import {
 import { pendingQuestionOf, malformedQuestionsOf, endsInFailedTurn } from "@/src/core/questions";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { toggleAllDisclosures } from "@/components/disclosure-store";
+import { Tour } from "@/components/tour";
 
 // The dock is deliberately narrower than the prose column.
 const COLUMN = "lh-transcript-column mx-auto w-full px-6";
@@ -256,6 +257,15 @@ export function Chat({
 	if (settledText.current === null && messages.length > 0) {
 		settledText.current = { chatId, ids: new Set(onScreenIds(messages)) };
 	}
+	// A finished turn swaps the streamed copy (c_ ids) for the record's, so a new id
+	// whose text just vanished under another id was already shown and must not replay.
+	const lastTexts = useRef(new Map<string, string>());
+	const texts = new Map(messages.flatMap((m) => m.parts.flatMap((p) => (p.type === "text" && p.id ? [[p.id, p.text ?? ""] as const] : []))));
+	if (settledText.current) {
+		const vanished = new Set([...lastTexts.current].filter(([id]) => !texts.has(id)).map(([, text]) => text));
+		for (const [id, text] of texts) if (vanished.has(text)) settledText.current.ids.add(id);
+	}
+	lastTexts.current = texts;
 	const newestTurnFrom = newestLearnerTurnFrom(messages);
 	const sideEntries = useMemo(() => sideEntryPoints(nativeMessages, messages), [nativeMessages, messages]);
 
@@ -1789,6 +1799,7 @@ export function Chat({
 				)}
 				{planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
+				<Tour id="lesson" ready={kind !== "practice" && messages.length > 1 && !busy} />
 				{citationEdit && (
 					<CitationCommentPopover
 						key={`${citationEdit.start}:${citationEdit.link}`}

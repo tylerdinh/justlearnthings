@@ -5,7 +5,7 @@ import { useNotifyHub } from "@/components/server-events";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { Button } from "@/components/ui/button";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
-import type { Feature, RuntimeStatus } from "@/src/core";
+import { platformNeeds, type Feature, type RuntimeStatus } from "@/src/core";
 
 /** The status, refetched when the server says it changed and after a reconnect. */
 export function useRuntimeStatus(): RuntimeStatus | null {
@@ -143,14 +143,14 @@ function VideoSetupCard({ testid = "video-setup-card", className = "mt-5", child
 
 export function VideoSetupNote({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status)) return null;
-	if (!status.supported) return <p role="alert" className={NOTE}>Videos need a Mac with Apple silicon.</p>;
+	if (!status.supports.videos) return <p role="alert" className={NOTE}>{platformNeeds("Videos", "videos")}</p>;
 	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need about 2.1 GB of tools<br />(Python, Manim, ffmpeg, a voice model).</VideoSetupCard>;
 	return <SetupNote status={status} feature="videos" />;
 }
 
 /** Walkthrough narration's setup (the video tools): nothing while unchecked, ready, or where it can't run, since the browser's voice reads it there. */
 export function WalkthroughSetupNote({ status }: { status: RuntimeStatus | null }) {
-	if (!setupShown(status) || !status.supported) return null;
+	if (!setupShown(status) || !status.supports.videos) return null;
 	if (status.stage.videos === "needs-choice") {
 		return (
 			<VideoSetupCard testid="walkthrough-setup-card" className="">

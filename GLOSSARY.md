@@ -4,6 +4,10 @@ A learning app that teaches from a learner's own material: lessons in chat, a kn
 
 ## Language
 
+**Reference material**:
+Files or folders the learner adds for a lesson, practice set or video to teach from: PDFs, slides or notes. Lessons, claims and a practice set's style paper are not reference material.
+_Avoid_: Uploads, attachments, sources
+
 ### Videos
 
 **Full video**:

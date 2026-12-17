@@ -227,7 +227,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 function NarrationSetup({ status }: { status: RuntimeStatus | null }) {
 	const { pending, request } = useRequestFeature("videos");
 	const { open } = useSettingsDialog();
-	if (!setupShown(status) || !status.supported) return null;
+	if (!setupShown(status) || !status.supports.videos) return null;
 	switch (status.stage.videos) {
 		case "needs-choice":
 			return <>{" · "}<button type="button" data-testid="walkthrough-narration-setup" onClick={request} disabled={pending} className="text-foreground underline-offset-2 hover:underline disabled:opacity-50">Set up natural narration</button></>;

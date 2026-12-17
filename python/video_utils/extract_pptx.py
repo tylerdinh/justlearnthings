@@ -159,13 +159,13 @@ def _write_md(res: dict, deck_name: str, out_dir: Path) -> None:
         if s["notes"]:
             lines.append(f"Notes: {s['notes']}")
         for p in s["pictures"]:
-            lines.append(f"Picture: {Path(p).relative_to(out_dir)}")
+            lines.append(f"Picture: {Path(p).relative_to(out_dir).as_posix()}")
         if s["render"]:
-            lines.append(f"Render: {Path(s['render']).relative_to(out_dir)}")
+            lines.append(f"Render: {Path(s['render']).relative_to(out_dir).as_posix()}")
         if s["has_native_graphics"] and not s["render"]:
             lines.append("⚠ Has charts/diagrams that were not captured.")
         lines.append("")
-    (out_dir / "slides.md").write_text("\n".join(lines))
+    (out_dir / "slides.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
 def extract_pptx(pptx_path, out_dir, slides: set[int] | None = None,

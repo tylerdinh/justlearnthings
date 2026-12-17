@@ -143,6 +143,6 @@ def apply_pace(timing: dict, audio_dir, wpm: float = WPM) -> dict:
             if rate:
                 sc["scene_duration"] = round(len(scene_pcm) / 2 / rate, 3)
                 _write_mp3(scene_pcm, rate, sc["scene_file"])
-    with open(audio_dir / "durations.json", "w") as fh:
+    with open(audio_dir / "durations.json", "w", encoding="utf-8") as fh:
         json.dump(timing, fh, indent=2)
     return timing

@@ -1,10 +1,11 @@
-import { modelCatalog, refreshConnectionCatalog, refreshModelCatalog } from "@/src/server";
+import { modelCatalog, refreshConnectionCatalog, refreshModelCatalog, startOnClaudeCode } from "@/src/server";
 import type { ModelCatalogRefreshResponse } from "@/src/core";
 
 const headers = { "Cache-Control": "no-store" };
 
 export async function GET() {
 	await refreshConnectionCatalog();
+	await startOnClaudeCode();
 	return Response.json(modelCatalog(), { headers });
 }
 
