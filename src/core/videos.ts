@@ -5,27 +5,8 @@ export type VideoStatus = "writing" | "review" | "queued" | "making" | "ready" |
 export type VideoStep = "sources" | "script" | "review" | "narration" | "code" | "layout" | "render" | "join" | "captions";
 export const VIDEO_STEPS: readonly VideoStep[] = ["sources", "script", "review", "narration", "code", "layout", "render", "join", "captions"];
 
-export type KokoroVoice = "af_heart" | "am_puck";
-/** A cloned voice is `clone:<voice-store id>`. */
-export type VideoVoice = KokoroVoice | `clone:${string}`;
-export const VIDEO_VOICES: readonly KokoroVoice[] = ["af_heart", "am_puck"];
-export const DEFAULT_VOICE: KokoroVoice = "af_heart";
-export const VOICE_LABEL: Record<KokoroVoice, string> = { am_puck: "Kokoro, male", af_heart: "Kokoro, female" };
-/** Narration is paced to this after TTS, gaps included, for every voice. */
+/** Narration is paced to this after TTS, gaps included. */
 export const NARRATION_WPM = 150;
-const CLONE_VOICE = /^clone:([a-z0-9-]{1,64})$/;
-
-export function cloneVoiceId(voice: string): string | null {
-	return CLONE_VOICE.exec(voice)?.[1] ?? null;
-}
-export const deletedVoiceMessage = (name?: string): string => (name ? `The voice "${name}" was deleted. Pick another voice.` : "That voice was deleted. Pick another voice.");
-/** The fingerprint stays on the server. */
-export type VoiceSummary = { id: string; name: string; createdAt: string };
-/** Null for a cloned voice with no stored name. */
-export function voiceLabel(s: { voice: VideoVoice; voiceName?: string }): string | null {
-	return VOICE_LABEL[s.voice as KokoroVoice] ?? s.voiceName ?? null;
-}
-
 /** Every video is 1080p at 30 fps with burned-in captions plus an .srt. */
 export const VIDEO_FPS = 30;
 /** A full video's length: any whole number of minutes in this range. */
@@ -78,9 +59,6 @@ export interface VideoSettings {
 	sources: VideoSource[];
 	/** Full videos: a whole number in FULL_MINUTES. Shorts: always 1. */
 	minutes: number;
-	voice: VideoVoice;
-	/** Kept for the message if the voice is deleted later. */
-	voiceName?: string;
 	review: boolean;
 	/** Optional. With sources, the idea to build on them; alone, it's taught from well-established material. */
 	concept: string;
@@ -262,11 +240,11 @@ export function allocationText(minutes: number): string {
 	return `${mss(a.question)} question → ${mss(a.build)} build → ${mss(a.example)} worked example → ${mss(a.wrap)} wrap`;
 }
 
-/** Fewer words when this voice's measured pace would run past 57 s of speech. */
+/** Fewer words when the narrator's measured pace would run past 57 s of speech. */
 export function shortRewriteTarget(measuredWpm: number): number {
 	return Math.min(SHORT_WORD_TARGET, Math.floor((57 * measuredWpm) / 60));
 }
-export function wordTarget(s: Pick<VideoSettings, "kind" | "minutes" | "voice">): number {
+export function wordTarget(s: Pick<VideoSettings, "kind" | "minutes">): number {
 	return s.kind === "short" ? SHORT_WORD_TARGET : Math.round(s.minutes * NARRATION_WPM);
 }
 
@@ -348,8 +326,7 @@ export function earlierVideos(current: Pick<VideoRecord, "id" | "parent" | "sett
 	});
 }
 
-/** `_voice` is unused; every voice runs at NARRATION_WPM. */
-export function estimateSeconds(words: number, _voice: VideoVoice): number {
+export function estimateSeconds(words: number): number {
 	return Math.round((words / NARRATION_WPM) * 60);
 }
 
@@ -563,14 +540,12 @@ export function parseVideoSettings(raw: unknown): { ok: true; settings: VideoSet
 	const sources = (Array.isArray(r.sources) ? r.sources : []).map(parseSource).filter((s): s is VideoSource => s !== null).slice(0, 12);
 	const concept = typeof r.concept === "string" ? r.concept.trim().slice(0, 300) : "";
 	if (!hasVideoMaterial({ sources, concept })) return { ok: false, error: "Add what it's about: a lesson, claims, notes or a concept." };
-	const voice: VideoVoice = VIDEO_VOICES.includes(r.voice as KokoroVoice) || (typeof r.voice === "string" && cloneVoiceId(r.voice)) ? (r.voice as VideoVoice) : DEFAULT_VOICE;
 	return {
 		ok: true,
 		settings: {
 			kind,
 			sources,
 			minutes: kind === "short" ? 1 : fullMinutes(r.minutes),
-			voice,
 			review: r.review !== false,
 			concept,
 		},

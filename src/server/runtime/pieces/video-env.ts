@@ -14,7 +14,7 @@ const LOCK = path.join(PYTHON_DIR, forPlatform({
 }));
 const WHEELS = path.join(PYTHON_DIR, "wheels");
 
-// torch's wheels need macOS 14; say so instead of a resolver error. `release` is Darwin's version.
+// Our pycairo wheel (python/wheels) needs macOS 14; say so instead of a resolver error. `release` is Darwin's version.
 export function assertMacos14(release = os.release()): void {
 	if (!(Number.parseInt(release, 10) >= 23)) throw new Error("Videos need macOS 14 or later.");
 }
@@ -38,7 +38,7 @@ export function videoEnvPiece(pin: VideoEnvPin): Piece {
 		},
 		async verify(p) {
 			// The first import reads most of the env, which takes minutes on a slow computer that scans every file for viruses.
-			return (await output(p.videoPython, ["-I", "-c", "import manim, kokoro, pydub, soundfile, fitz, pptx, spacy"], p, 600_000)) !== null;
+			return (await output(p.videoPython, ["-I", "-c", "import manim, pydub, soundfile, fitz, pptx"], p, 600_000)) !== null;
 		},
 	};
 }

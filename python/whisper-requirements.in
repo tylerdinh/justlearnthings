@@ -1,2 +1,3 @@
-# Whisper env (Python 3.12, aarch64-apple-darwin). Re-lock: see README.md.
+# Speech env (Python 3.12, aarch64-apple-darwin): dictation, and narration (Phonon, timed by Whisper). Re-lock: see README.md.
 mlx-whisper==0.4.3
+ptts==0.9.0

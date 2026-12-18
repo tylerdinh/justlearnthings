@@ -22,22 +22,16 @@ export const TOOL_LABELS: Record<ToolItem, string> = {
 	latex: "LaTeX",
 	videoPython: "Video Python",
 	ffmpeg: "ffmpeg",
-	voiceModel: "Voice model",
-	dictationPython: "Dictation Python",
-	dictationModel: "Dictation model",
-	clonePython: "Voice clone Python",
-	cloneModel: "Voice clone model",
+	dictationPython: "Speech Python",
+	dictationModel: "Speech model",
 };
 
 export const TOOL_PIECES: Record<ToolItem, PieceId> = {
 	latex: "tex",
 	videoPython: "video-env",
 	ffmpeg: "ffmpeg",
-	voiceModel: "kokoro",
 	dictationPython: "whisper-env",
 	dictationModel: "whisper-model",
-	clonePython: "zonos-env",
-	cloneModel: "zonos-model",
 };
 
 // LaTeX belongs to practice's TeX download, which videos use too.
@@ -45,14 +39,11 @@ export const TOOL_FEATURES: Record<ToolItem, Feature> = {
 	latex: "practice",
 	videoPython: "videos",
 	ffmpeg: "videos",
-	voiceModel: "videos",
 	dictationPython: "dictation",
 	dictationModel: "dictation",
-	clonePython: "voice",
-	cloneModel: "voice",
 };
 
-export const VIDEO_ITEMS: ToolItem[] = ["latex", "videoPython", "ffmpeg", "voiceModel"];
+export const VIDEO_ITEMS: ToolItem[] = ["latex", "videoPython", "ffmpeg"];
 
 export type CheckResult = { ok: true } | { ok: false; problem: string };
 
@@ -64,16 +55,14 @@ const MAX_SCAN_ENTRIES = 500_000;
 
 export const noLongerWorks = (item: ToolItem, problem: string) => `Your ${TOOL_LABELS[item]} no longer works: ${problem}`;
 
-// en_core_web_sm: misaki pip-installs it on first use when missing, which must never happen to the user's env.
-const VIDEO_MODULES = ["manim", "kokoro", "pydub", "soundfile", "fitz", "pptx", "en_core_web_sm"];
+const VIDEO_MODULES = ["manim", "pydub", "soundfile", "fitz", "pptx"];
 const ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
-const DICTATION_MODULES = ON_MAC ? ["mlx_whisper"] : ["faster_whisper", "onnxruntime"];
+// The Speech Python also narrates: Phonon speaks, Whisper times its words, SciPy sets the loudness.
+const DICTATION_MODULES = ON_MAC ? ["mlx_whisper", "ptts", "scipy"] : ["faster_whisper", "onnxruntime", "ptts", "scipy"];
 // tokenizer.json: faster-whisper would download a missing one.
 const DICTATION_FILES = ON_MAC
 	? [{ name: "config.json" }, { name: "weights.safetensors", any: ["weights.safetensors", "weights.npz"] }]
 	: [{ name: "config.json" }, { name: "model.bin" }, { name: "tokenizer.json" }, { name: "vocabulary.json", any: ["vocabulary.json", "vocabulary.txt"] }];
-// Whisper times the words the voice speaks. Off the Mac the voice is the app's own engine.
-const CLONE_MODULES = ON_MAC ? ["zonos3_mlx", "mlx_whisper"] : ["faster_whisper", "scipy"];
 const TEX_PROGRAMS = ["latex", "dvisvgm", "kpsewhich", "latexmk"];
 const SANDBOXED_TEX = ["latex", "dvisvgm", "kpsewhich"];
 const MAX_OUTPUT = 16 * 1024 * 1024;
@@ -86,18 +75,15 @@ const PROBE = [
 	"for m in sys.argv[1:]:",
 	"    try: importlib.import_module(m)",
 	"    except Exception: bad.append(m)",
-	"try:",
-	"    import espeakng_loader; espeak = espeakng_loader.get_data_path()",
-	"except Exception: espeak = None",
-	"print(json.dumps({'bad': bad, 'prefix': sys.prefix, 'base': sys.base_prefix, 'espeak': espeak}))",
+	"print(json.dumps({'bad': bad, 'prefix': sys.prefix, 'base': sys.base_prefix}))",
 ].join("\n");
 
-type Probe = { bad: string[]; prefix: string; base: string; espeak: string | null };
+type Probe = { bad: string[]; prefix: string; base: string };
 
-type Checked = { at: number; result: CheckResult; roots: string[]; espeak: string | null };
+type Checked = { at: number; result: CheckResult; roots: string[] };
 
-const fail = (problem: string): Checked => ({ at: Date.now(), result: { ok: false, problem }, roots: [], espeak: null });
-const pass = (roots: string[] = [], espeak: string | null = null): Checked => ({ at: Date.now(), result: { ok: true }, roots, espeak });
+const fail = (problem: string): Checked => ({ at: Date.now(), result: { ok: false, problem }, roots: [] });
+const pass = (roots: string[] = []): Checked => ({ at: Date.now(), result: { ok: true }, roots });
 
 const isFile = (p: string, executable: boolean): boolean => {
 	try {
@@ -141,7 +127,7 @@ async function probe(python: string, modules: string[]): Promise<Probe | null> {
 	try {
 		const v = JSON.parse(last) as Partial<Probe>;
 		if (!Array.isArray(v.bad) || typeof v.prefix !== "string" || typeof v.base !== "string") return null;
-		return { bad: v.bad.map(String), prefix: v.prefix, base: v.base, espeak: typeof v.espeak === "string" ? v.espeak : null };
+		return { bad: v.bad.map(String), prefix: v.prefix, base: v.base };
 	} catch {
 		return null;
 	}
@@ -202,7 +188,7 @@ async function checkPython(python: string, modules: string[], sandboxed: boolean
 	}
 	const libs = await linkedLibraries(native, prefixes);
 	const r = sandboxRoots(libs.map(libraryPrefix));
-	return "problem" in r ? fail(r.problem) : pass([...new Set([...prefixes, ...r.roots])], p.espeak);
+	return "problem" in r ? fail(r.problem) : pass([...new Set([...prefixes, ...r.roots])]);
 }
 
 const FILTER = (name: string) => new RegExp(`^\\s*\\S+\\s+${name}\\s`, "m");
@@ -233,11 +219,8 @@ async function inspect(item: ToolItem, p: string): Promise<Checked> {
 		case "latex": return checkLatex(p);
 		case "videoPython": return checkPython(p, VIDEO_MODULES, true);
 		case "ffmpeg": return checkFfmpeg(p);
-		case "voiceModel": return checkFolder(p, [{ name: "config.json" }, { name: "kokoro-v1_0.pth" }, { name: "voices", dir: true }]);
 		case "dictationPython": return checkPython(p, DICTATION_MODULES, false);
 		case "dictationModel": return checkFolder(p, DICTATION_FILES);
-		case "clonePython": return checkPython(p, CLONE_MODULES, false);
-		case "cloneModel": return checkFolder(p, [{ name: "backbone-ptq.gguf" }, { name: "spk-encoder.gguf" }, { name: "zac-keep2.gguf" }]);
 	}
 }
 
@@ -424,21 +407,13 @@ export function ownSandbox(): { allowRoots: string[]; bins: string[] } {
 	return { allowRoots: ownCopyRoots(), bins: ownBins() };
 }
 
-export function ownEspeakData(): string | null {
-	return savedChecks(["videoPython"])[0]?.checked?.espeak ?? null;
-}
-
 export type ToolPaths = {
 	latexBin: string;
 	videoPython: string;
 	ffmpeg: string;
 	ffprobe: string;
-	voiceModel: string;
 	dictationPython: string;
 	dictationModel: string;
-	zonosPython: string;
-	// A folder with backbone-ptq.gguf, spk-encoder.gguf and zac-keep2.gguf.
-	zonosModel: string;
 	own: Record<ToolItem, boolean>;
 };
 
@@ -450,12 +425,8 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 		videoPython: saved.videoPython ?? p.videoPython,
 		ffmpeg: saved.ffmpeg ?? p.ffmpeg,
 		ffprobe: saved.ffmpeg ? path.join(path.dirname(saved.ffmpeg), exe("ffprobe")) : p.ffprobe,
-		voiceModel: saved.voiceModel ?? hfSnapshot(p, PINS.kokoro),
 		dictationPython: saved.dictationPython ?? p.whisperPython,
 		dictationModel: saved.dictationModel ?? hfSnapshot(p, PINS.whisper.model),
-		// Windows and Linux narrate in the dictation env (pieces/zonos.ts).
-		zonosPython: saved.clonePython ?? (ON_MAC ? p.zonosPython : (saved.dictationPython ?? p.whisperPython)),
-		zonosModel: saved.cloneModel ?? p.zonosModel,
 		own: Object.fromEntries(TOOL_ITEMS.map((i) => [i, saved[i] !== undefined])) as Record<ToolItem, boolean>,
 	};
 }
@@ -489,25 +460,4 @@ export function forgetOwnCopy(item: ToolItem): void {
 	delete tools[item];
 	writeSettings({ ...record, tools });
 	emit("runtime-changed", {});
-}
-
-// A temp Hugging Face home whose pinned Kokoro-82M is your voice model's folder, so Kokoro loads it offline by name.
-export function ownVoiceHome(): { home: string; cleanup(): void } | null {
-	const voice = savedTools().voiceModel;
-	if (!voice) return null;
-	const home = fs.mkdtempSync(path.join(os.tmpdir(), "jlt-voice-"));
-	const model = path.join(home, "hub", `models--${PINS.kokoro.repo.replaceAll("/", "--")}`);
-	fs.mkdirSync(path.join(model, "refs"), { recursive: true });
-	fs.mkdirSync(path.join(model, "snapshots"), { recursive: true });
-	fs.writeFileSync(path.join(model, "refs", "main"), PINS.kokoro.revision);
-	const link = path.join(model, "snapshots", PINS.kokoro.revision);
-	fs.symlinkSync(voice, link, "junction"); // only Windows looks at the type: a junction needs no privilege there
-	return {
-		home,
-		cleanup() {
-			// First and by itself: Electron's recursive delete follows a junction, into your folder.
-			try { fs.unlinkSync(link); } catch { return; }
-			fs.rmSync(home, { recursive: true, force: true });
-		},
-	};
 }

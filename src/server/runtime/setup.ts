@@ -8,6 +8,7 @@ import { classifyFailure, releaseLock, runPieces } from "./engine.ts";
 import { PIECES, type Piece, type PieceId, type PieceStatus } from "./manifest.ts";
 import { runtimePaths, runtimeSupported, type RuntimePaths } from "./paths.ts";
 import { featureSupported } from "./platform.ts";
+import { removeRetired } from "./retired.ts";
 import { ownPieces, refreshOwnChecks } from "../own-tools.ts";
 
 // Practice is always wanted; other features once requested or once one of their own pieces is installed.
@@ -16,28 +17,23 @@ import { ownPieces, refreshOwnChecks } from "../own-tools.ts";
 
 
 
-const ENGINE = PIECES.some((p) => p.id === "voice-engine");
-
-// Videos also need TeX, which practice brings.
+// Videos also need TeX, which practice brings. Narration runs in the Speech Python, where Whisper times the
+// narrator's words, so videos bring dictation's env and model too.
 const FEATURES: Record<Feature, PieceId[]> = {
 	practice: ["tex"],
-	videos: ["uv", "python", "video-env", "kokoro", "ffmpeg"],
+	videos: ["uv", "python", "video-env", "ffmpeg", "whisper-env", "whisper-model", "narrator"],
 	dictation: ["uv", "python", "whisper-env", "whisper-model"],
-	// ffmpeg converts the uploaded clip; the Whisper model (dictation's) times the words, and
-	// downloads with the Dictation Python, so a Mac without dictation gets that too.
-	// Windows and Linux narrate in the Dictation Python, with zonos-env added, through the voice engine.
-	voice: ["uv", "python", "ffmpeg", "whisper-env", "zonos-env", "zonos-model", "whisper-model", ...(ENGINE ? ["voice-engine" as const] : [])],
 };
-// Excludes shared pieces (uv, Python, ffmpeg, the Whisper model), which other features install too.
+// Excludes uv, Python, ffmpeg and the Speech model, which other features install too. The Speech Python still
+// implies dictation: videos install it as well, but dictation needs nothing more.
 const IMPLIED_BY: Record<Feature, PieceId[]> = {
 	practice: [],
-	videos: ["video-env", "kokoro"],
+	videos: ["video-env", "narrator"],
 	dictation: ["whisper-env"],
-	voice: ["zonos-env", "zonos-model", "voice-engine"],
 };
-const REQUESTABLE = ["videos", "dictation", "voice"] as const;
+const REQUESTABLE = ["videos", "dictation"] as const;
 export type RequestableFeature = (typeof REQUESTABLE)[number];
-const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env"], dictation: ["whisper-env"], voice: ["whisper-env", "zonos-env"] };
+const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env", "whisper-env"], dictation: ["whisper-env"] };
 const BUILDERS: PieceId[] = ["uv", "python"];
 
 type OwnPieces = ReadonlyMap<PieceId, string | null>;
@@ -128,7 +124,7 @@ function readRequested(p: RuntimePaths): Set<RequestableFeature> {
 // An own copy makes a feature wanted for the status, but never starts a download.
 function wantedNow(j: Job): { features: Record<Feature, boolean>; ids: Set<PieceId>; pieces: Piece[]; own: OwnPieces } {
 	const own = ownPieces();
-	const features: Record<Feature, boolean> = { practice: false, videos: false, dictation: false, voice: false };
+	const features: Record<Feature, boolean> = { practice: false, videos: false, dictation: false };
 	const downloads: Record<Feature, boolean> = { ...features };
 	if (j.supported) {
 		const state = readState(j.paths.state);
@@ -230,7 +226,9 @@ function safeRun(j: Job, what: string): void {
 
 export function startRuntimeSetup(): void {
 	try {
-		safeRun(job(), "start setup");
+		const j = job();
+		if (j.supported && !j.skip) removeRetired(j.paths);
+		safeRun(j, "start setup");
 	} catch (err) {
 		console.error("[runtime] could not start setup:", err);
 	}

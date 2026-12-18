@@ -1,6 +1,7 @@
 /**
  * Installs the video tools for real and makes a tiny video with them: a Manim scene with text, maths and a
- * shape, two sentences from Kokoro, and captions burned in. In a temp folder, without the app's sandbox.
+ * shape, and captions burned in from a narration's timings. In a temp folder, without the app's sandbox.
+ * The narration itself runs in the Speech Python: narration.mts checks it.
  *
  *   npx tsx scripts/platform-checks/video-env.mts [--keep | --in <folder it kept>]
  */
@@ -87,32 +88,27 @@ const FONT_FILES = ["/System/Library/Fonts/Times.ttc", "C:/Windows/Fonts/times.t
 // What the renderer loaded, and from where: nothing of the computer's own that it should bring along.
 const LIBRARIES = `
 import json, os, sys
-import cairo, kokoro, manimpango, psutil, torch, fitz, spacy, soundfile
+import cairo, manimpango, psutil, fitz, soundfile, pydub
 manimpango.list_fonts()
 env = os.path.realpath(sys.prefix)
 names = ("cairo", "pango", "glib-2", "gobject-2", "gio-2", "harfbuzz", "fontconfig", "freetype", "pixman", "expat") if sys.platform == "linux" else ("msvcp140", "vcruntime140_threads")
 loaded = sorted({m.path for m in psutil.Process().memory_maps()} if sys.platform != "darwin" else set())
 found = {n: [p for p in loaded if os.path.basename(p).lower().removeprefix("lib").startswith(n) and "pillow.libs" not in p] for n in names}
-print(json.dumps({"torch": torch.__version__, "fonts": len(manimpango.list_fonts()), "found": found,
+print(json.dumps({"fonts": len(manimpango.list_fonts()), "found": found,
                   "outside": [p for ps in found.values() for p in ps if not os.path.normcase(os.path.realpath(p)).startswith(os.path.normcase(env))]}))
 `;
 
-const SPEAK = `
-import json, os, sys
-cfg = json.load(sys.stdin)
-sys.path.insert(0, cfg["tools"])
-import misaki.espeak
-from phonemizer.backend.espeak.wrapper import EspeakWrapper
-EspeakWrapper.set_data_path(cfg["espeak"])
-from video_utils.tts import generate_and_save
-from video_utils.tts_kokoro import _pipeline
-t = generate_and_save({"Check": {"segments": {"one": "The café is small. {GROW}Two naïve flibbertigons ≤ three."}}}, cfg["audio"])
-from pydub import AudioSegment
-audio = AudioSegment.from_mp3(t["Check"]["scene_file"])
-seg = t["Check"]["segments"]["one"]
-print(json.dumps({"seconds": t["Check"]["scene_duration"], "dBFS": audio.dBFS, "words": sum(len(s["words"]) for s in seg["sentences"]),
-                  "cue": seg["cues"].get("GROW"), "unknown": _pipeline("af_heart").g2p("flibbertigons")[0]}))
-`;
+// Timings in the shape the narration writes (video_utils/tts_phonon.py), two sentences with accents and a symbol.
+function writeTimings(file: string): void {
+	const words = (text: string, from: number) => text.replace(/[.,]/g, "").split(" ").map((w, i) => ({ text: w, start: from + 0.35 * i, end: from + 0.35 * i + 0.3 }));
+	const sentences = [
+		{ text: "The café is small.", start: 0, end: 1.4, duration: 1.4, words: words("The café is small.", 0) },
+		{ text: "Two naïve flibbertigons ≤ three.", start: 1.75, end: 3.6, duration: 1.85, words: words("Two naïve flibbertigons ≤ three.", 0) },
+	];
+	const one = { duration: 3.6, sentences, cues: { GROW: 1.75 }, file: "one.mp3" };
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, JSON.stringify({ Check: { scene_duration: 3.6, scene_file: "Check.mp3", segments: { one } }, segments: { one: 3.6 }, meta: { sentence_gap: 0.35, segment_gap: 0.5 } }));
+}
 
 // Absolute paths in the filter, so Windows's "C:\\" and the apostrophe go through ffmpeg's escaping.
 const CAPTION = `
@@ -131,7 +127,7 @@ print(json.dumps({"events": events}))
 
 try {
 	console.log(`${runtimePlatform() ?? "unsupported"} ${os.release()}, ${tmp}`);
-	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "kokoro", "ffmpeg"].includes(p.id));
+	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
 	const started = Date.now();
 	let last = "";
 	const statuses = await runPieces(pieces, {
@@ -171,18 +167,9 @@ try {
 		else console.log("     no font file to compare the words with");
 	} else report(false, "a rendered video");
 
-	// A copy at a short path, as the app makes one, but in the folder with the accent.
-	const espeak = path.join(work, "espeak-ng-data");
-	const data = python("find espeak's data", ["-I", "-c", "import espeakng_loader; print(espeakng_loader.get_data_path())"])?.trim();
-	if (data) fs.cpSync(data, espeak, { recursive: true });
-	const spoken = python("speak two sentences", ["-I", "-c", SPEAK], { tools: PYTHON_DIR, espeak, audio: path.join(work, "audio") });
-	if (spoken) {
-		const s = lastJson(spoken) as { seconds: number; dBFS: number; words: number; cue: number; unknown: string };
-		report(s.seconds > 2 && s.seconds < 15 && s.dBFS > -40 && s.words >= 8 && s.cue > 0.5, "the narration is audible and timed", JSON.stringify(s));
-		report(s.unknown.length > 5 && !s.unknown.includes("❓"), "espeak says a word Kokoro doesn't know", s.unknown);
-	}
+	writeTimings(durations);
 
-	if (seen && spoken && python("burn in captions", ["-I", "-c", CAPTION], { tools: PYTHON_DIR, work, video, durations })) {
+	if (seen && python("burn in captions", ["-I", "-c", CAPTION], { tools: PYTHON_DIR, work, video, durations })) {
 		report(fs.readFileSync(path.join(work, "c.srt"), "utf8").includes("naïve flibbertigons ≤ three."), "captions keep accents and symbols");
 		for (const name of ["srt.mp4", "ass.mp4"]) report(fs.statSync(path.join(work, name), { throwIfNoEntry: false })?.isFile() === true, `captioned video ${name}`);
 	}

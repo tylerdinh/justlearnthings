@@ -5,7 +5,8 @@ a full landscape video, or a vertical short of about a minute. Everything is mad
 model calls go to your configured provider.
 
 [Getting started](getting-started.md#install) says which systems can make them. The first time, the app downloads about
-2 GB of tools (Python, Manim, ffmpeg and a voice model); the Videos form shows the progress.
+2.3 GB of tools (Python, Manim, ffmpeg, the narrator, and the Whisper model that times its words, most of the
+download, which dictation shares); the Videos form shows the progress.
 
 ## Make a video
 
@@ -21,8 +22,7 @@ idea or a group in the knowledge graph.
   script review marks it and you should check its facts. A PDF of slides that build up a bullet at a time is read once
   per slide: a page whose text all reappears on the next page is skipped.
 - **Length** (full videos only): any whole number of minutes from 5 to 30, 12 by default.
-- **Options**, one row showing the voice and whether you review the script, opens to:
-  - **Voice:** Kokoro male or female, or one of your cloned voices (below).
+- **Options**, one row showing whether you review the script, opens to:
   - **Let me review the script before it renders:** on by default. You see the outline (each scene's core visual, the
     video's colour legend and its takeaways) and every line of narration with its planned beats, can edit lines or ask
     for changes, then press **Render**. Off, it writes, checks and renders on its own.
@@ -102,32 +102,24 @@ has a beat saying what changes on screen at that word (at most about 30 words ap
 legend keeps each symbol or idea in one colour for the whole video. The animation code fires each beat on its cue
 word, and the layout check reports any beat that comes late.
 
-Narration is paced to **150 words a minute** for every voice, so a short has about 125 words and a
-full video about 150 words per minute of length. The voice reaches that pace with its own speed setting (Kokoro's speed,
-the cloned voice's speaking rate) rather than by stretching the audio afterwards, which keeps its intonation; only a
-miss of more than 8 % is stretched. Kokoro speaks a few sentences at a time instead of one, so a sentence's tone
-follows from the one before it. The default voice is Kokoro's female voice (`af_heart`), its best-rated one.
+Every video is narrated by the same voice, the **narrator**: Preston, from Gradium's
+[Phonon 31m](https://huggingface.co/gradium/phonon-31m-en), which runs on your computer. There is no voice to pick
+([why](adr/0003-one-narrator-no-voice-cloning.md)).
+
+Narration is paced to **150 words a minute**, so a short has about 125 words and a full video about 150 words per
+minute of length. The narrator reaches that pace with its own speed setting rather than by stretching the audio
+afterwards, which keeps its intonation; only a miss of more than 8 % is stretched. Shorts usually are, by a few
+percent, because their pauses are short and the narrator speaks no slower than about 160 words a minute. It speaks a
+few sentences at a time instead of one, so a sentence's tone follows from the one before it.
+
+Phonon gives no word timings, so Whisper (the model dictation uses) listens to each passage with its script as a
+hint, and the captions and the animation's cues are timed from what it hears.
 
 Every piece of speech is set to the same loudness before the pieces are joined, and the finished narration is brought
-to −16 LUFS, so the volume doesn't jump from sentence to sentence. A cloned voice is generated a sentence at a time and
-each take comes with its own room sound (a low rumble, a haze between words), so every take's background is brought
-down to one quiet level and the rumble is cut: the background doesn't change from sentence to sentence. Each take is
-cut 0.15 s after its speech ends, as Kokoro's are, and the pauses between sentences are set to about 0.3 s in a short
-and 0.4 s in a full video (the model left up to a second of its own).
+to −16 LUFS, so the volume doesn't jump from sentence to sentence.
+
+Names the narrator would say wrong ("Fourier" as "four-year") are respelled before it speaks: a built-in list of
+common math names, plus a respelling the writer adds for any other name it uses. Captions keep the real spelling.
 
 The writer's and animator's instructions live in `src/agent/video/prompts/writer.md` and `coder.md`. Everything below
 the `# Shorts only` heading applies to shorts only.
-
-## Cloned voices
-
-You can narrate in your own voice (or anyone's who agreed to it). Open **Settings → Voice**:
-
-1. Download the voice tools when asked; the page shows how much it still needs (a few GB the first time).
-2. Name the voice and upload a 10–60 second clip (mp3, wav or m4a), then save.
-
-Only the voice's fingerprint is kept: the clip is deleted after processing, and nothing leaves your computer. You can
-keep up to 4 voices; deleting one deletes its fingerprint, so videos that used it can't be narrated again in it.
-
-On Windows and Linux, cloned voices run on your graphics card (NVIDIA, AMD or Intel, through Vulkan) if it passes a
-check, which takes a minute or so the first time. Otherwise they run on the processor, which is slower. **Settings →
-Voice** shows which one is used. If the card fails in the middle of a video, the processor finishes the narration.

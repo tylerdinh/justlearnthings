@@ -122,7 +122,7 @@ Additional runtime gates have prerequisites:
 | `node scripts/build-server.mjs` then `node scripts/smoke-server.mjs --isolated` | Fresh build; assemble/verify a source-free standalone copy. Add `--electron` for Electron's bundled Node. |
 | `node scripts/smoke-quit.mjs` | None; quitting, hanging or killing the desktop app leaves no process behind. |
 | `node scripts/smoke-app.mjs <app binary>` | A [packaged app](desktop-release.md); its window loads, a second start hands over, and quitting leaves nothing running. Uses a throwaway profile. |
-| `npx tsx scripts/platform-checks/<area>.mts` | Several GB of downloads into a temporary folder; installs and runs the real tools of one area (`runtime`, `video-env`, `sandbox`, `speech`, `voices`). |
+| `npx tsx scripts/platform-checks/<area>.mts` | Several GB of downloads into a temporary folder; installs and runs the real tools of one area (`runtime`, `video-env`, `sandbox`, `speech`, `narration`). |
 | Other `scripts/smoke-*.mjs` | Standalone/native renderers, image workers, demo helper, compression. Read each script and the [release guide](desktop-release.md) before running. |
 
 Run checks proportionate to the change. Offline gates prove exercised contracts, not live entitlements or model-authored lesson quality.

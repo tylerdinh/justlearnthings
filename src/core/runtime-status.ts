@@ -1,4 +1,4 @@
-export type PieceId = "tex" | "uv" | "python" | "video-env" | "kokoro" | "ffmpeg" | "whisper-env" | "whisper-model" | "zonos-env" | "zonos-model" | "voice-engine";
+export type PieceId = "tex" | "uv" | "python" | "video-env" | "ffmpeg" | "whisper-env" | "whisper-model" | "narrator";
 
 export type PieceStatus = {
 	id: PieceId;
@@ -13,7 +13,7 @@ export type PieceStatus = {
 	own?: true;
 };
 
-export type Feature = "practice" | "videos" | "dictation" | "voice";
+export type Feature = "practice" | "videos" | "dictation";
 
 export type RuntimePlatform = "mac-arm64" | "linux-x64" | "win-x64";
 
@@ -22,7 +22,6 @@ export const FEATURE_PLATFORMS: Record<Feature, readonly RuntimePlatform[]> = {
 	practice: ["mac-arm64", "win-x64", "linux-x64"],
 	videos: ["mac-arm64", "win-x64", "linux-x64"],
 	dictation: ["mac-arm64", "win-x64", "linux-x64"],
-	voice: ["mac-arm64", "win-x64", "linux-x64"],
 };
 
 const PLATFORM_NAMES: Record<RuntimePlatform, string> = {

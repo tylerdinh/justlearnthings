@@ -61,7 +61,6 @@ const nextConfig: NextConfig = {
 			// folders, because names differ by platform; build-server.mjs drops what only others need.
 			"python/**/*",
 			"src/server/whisper/**/*",
-			"voice-engine/**/*",
 			// Turbopack applies the **/data/**/* exclude while traversing, which prunes
 			// GoogleAuth's dependency chain; includes apply after traversal.
 			"node_modules/gcp-metadata/**/*",

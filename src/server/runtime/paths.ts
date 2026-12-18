@@ -40,10 +40,8 @@ export type RuntimePaths = {
 	videoPython: string;
 	whisperEnv: string;
 	whisperPython: string;
-	zonosEnv: string;
-	zonosPython: string;
-	// A folder with backbone-ptq.gguf, spk-encoder.gguf and zac-keep2.gguf.
-	zonosModel: string;
+	// Phonon 31m's files and the narrator's voice (pins.ts).
+	narrator: string;
 	hfHome: string;
 	cache: string;
 	uvCache: string;
@@ -57,7 +55,6 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	const texRoot = path.join(plainRoot(root), "tex");
 	const videoEnv = path.join(root, "envs", "video");
 	const whisperEnv = path.join(root, "envs", "whisper");
-	const zonosEnv = path.join(root, "envs", "zonos");
 	return {
 		root,
 		staging: path.join(root, "staging"),
@@ -71,9 +68,7 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 		videoPython: venvPython(videoEnv),
 		whisperEnv,
 		whisperPython: venvPython(whisperEnv),
-		zonosEnv,
-		zonosPython: venvPython(zonosEnv),
-		zonosModel: path.join(root, "zonos"),
+		narrator: path.join(root, "narrator"),
 		hfHome: path.join(root, "hf"),
 		cache: path.join(root, "cache"),
 		uvCache: path.join(root, "uv-cache"),

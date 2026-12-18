@@ -31,7 +31,6 @@ import { GraphSourcesGroups } from "./graph-sources";
 import { FieldListGroup } from "./field-list";
 import { DictationPage } from "./dictation-page";
 import { ToolsPage } from "./tools-page";
-import { VoicePage } from "./voice-page";
 import { GraphSection } from "./appearance-section.tsx";
 import { KeyboardSection } from "./keyboard-section.tsx";
 import { SETTINGS_SECTIONS, WriteOrderContext, newWriteOrder, resolveSettingsSection, type SectionId } from "./settings-dialog.tsx";
@@ -365,11 +364,6 @@ export function SettingsDialogBody({
 							{active === "tools" && (
 								<SettingsSection title="Tools" testid="section-tools">
 									<ToolsPage />
-								</SettingsSection>
-							)}
-							{active === "voice" && (
-								<SettingsSection title="Voice" testid="section-voice">
-									<VoicePage />
 								</SettingsSection>
 							)}
 							{active === "usage" && (

@@ -73,7 +73,7 @@ export function useRequestFeature(feature: Feature): { pending: boolean; request
 }
 
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
-const FEATURES: Feature[] = ["practice", "videos", "dictation", "voice"];
+const FEATURES: Feature[] = ["practice", "videos", "dictation"];
 
 /** Whether anything about setup is shown: nothing until every piece is known, nor where setup never runs. */
 export const setupShown = (status: RuntimeStatus | null): status is RuntimeStatus => !!status && status.checked && !status.skipped;
@@ -134,7 +134,7 @@ function VideoSetupCard() {
 	const { open } = useSettingsDialog();
 	return (
 		<div data-testid="video-setup-card" className="mt-5 rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-ui text-[13px] text-jlt-strong">
-			<p>Videos need about 2.1 GB of tools<br />(Python, Manim, ffmpeg, a voice model).</p>
+			<p>Videos need about 2.3 GB of tools<br />(Python, Manim, ffmpeg, the narrator, Whisper).</p>
 			<Button type="button" size="xs" variant="outline" className="mt-2.5 cursor-pointer" disabled={pending} onClick={request}>Download tools</Button>
 			<button type="button" onClick={() => open("tools")} className="mt-2.5 block text-jlt-mute underline underline-offset-2 hover:text-foreground">Use my own tools…</button>
 		</div>

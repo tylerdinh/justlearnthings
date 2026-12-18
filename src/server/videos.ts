@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	VIDEO_STEPS, chaptersFrom, cloneVoiceId, deletedVoiceMessage, earlierVideos, shortRewriteTarget, inParallel, renderSlots, scriptWords, videoSummary, wordTarget,
+	VIDEO_STEPS, chaptersFrom, earlierVideos, shortRewriteTarget, inParallel, renderSlots, scriptWords, videoSummary, wordTarget,
 	type VideoRecord, type VideoScene, type VideoScript, type VideoSettings, type VideoStep, type VideoSummary, type VideoTiming,
 } from "../core/videos.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
@@ -26,7 +26,6 @@ import { platformNeeds } from "../core/runtime-status.ts";
 import { killTree } from "./runtime/platform.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
-import { getVoice } from "./voices.ts";
 import { stores } from "./stores.ts";
 
 // Steps leave their results on disk, so a failed, stopped or interrupted video resumes at its step.
@@ -138,12 +137,9 @@ export function createVideo(settings: VideoSettings, o: { parent?: VideoRecord }
 		return claimed ? { ...s, file: claimed } : null;
 	}).filter((s): s is NonNullable<typeof s> => s !== null);
 	const title = settings.concept || settings.sources[0]?.label || "New video";
-	// Kept so a later narration can say which voice was deleted.
-	const clone = cloneVoiceId(settings.voice);
-	const voiceName = clone ? getVoice(clone)?.name ?? settings.voiceName : undefined;
 	const r = save({
 		version: 1, id, title, kind: settings.kind, createdAt: now, updatedAt: now,
-		settings: { ...settings, sources, voiceName }, status: "writing", step: "sources", progress: PROGRESS.script, steps: {}, usage: {},
+		settings: { ...settings, sources }, status: "writing", step: "sources", progress: PROGRESS.script, steps: {}, usage: {},
 		...(o.parent ? { parent: o.parent.id } : {}),
 	});
 	start(id, "sources");
@@ -161,8 +157,6 @@ function copyParentFile(parentId: string, id: string, file: NonNullable<VideoSet
 export function makeShortFrom(id: string): VideoRecord | { error: string } | null {
 	const parent = read(id);
 	if (!parent) return null;
-	const clone = cloneVoiceId(parent.settings.voice);
-	if (clone && !getVoice(clone)) return { error: deletedVoiceMessage(parent.settings.voiceName) };
 	return createVideo({ ...parent.settings, kind: "short", minutes: 1, concept: parent.title }, { parent });
 }
 

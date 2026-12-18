@@ -48,9 +48,9 @@ The first starts the app with a throwaway profile: its window must load, API cal
 
 ## What ships
 
-The shell ships in `app.asar`; the server and its native renderers ship unpacked as `extraResources`, with the files preloaded into the server. Pi/PDF/canvas/resvg/Photon dynamic assets, `python/`, `src/server/whisper/` and `voice-engine/` are explicitly traced in [`next.config.ts`](../next.config.ts), because nothing imports them. Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
+The shell ships in `app.asar`; the server and its native renderers ship unpacked as `extraResources`, with the files preloaded into the server. Pi/PDF/canvas/resvg/Photon dynamic assets, `python/` and `src/server/whisper/` are explicitly traced in [`next.config.ts`](../next.config.ts), because nothing imports them. Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
 
-Each package gets only its own system's binaries: `build-server.mjs` goes by a wheel's platform tag, and by `linux-x64` or `win-x64` in the name of anything directly in `voice-engine/`. The Mac package gets nothing from `voice-engine/`.
+Each package gets only its own system's binaries: `build-server.mjs` goes by a wheel's platform tag.
 
 **Links on Windows.** Next reaches some packages through links in `.next/node_modules`, which an installer can't carry. `after-pack.cjs` replaces them with `resources/server/links.json`, and the app makes them again, as junctions, when it starts.
 
@@ -73,7 +73,7 @@ The AppImage uses electron-builder's newer runtime (`toolsets.appimage`), which 
 | --- | --- | --- |
 | [`ci.yml`](../.github/workflows/ci.yml) | Pull requests, pushes to `main` | Typecheck and lint; the server build and its smoke tests on all three systems, which `main` requires by job name; `package.yml` (no Mac package: `macos-15` can't compile the icon) |
 | [`package.yml`](../.github/workflows/package.yml) | From CI and releases | Packages Windows and Linux, installs the result, starts it, runs a demo in it, and removes it. On Linux it also checks the AppImage, both blocked and allowed. Keeps a screenshot of each window |
-| [`platform-checks.yml`](../.github/workflows/platform-checks.yml) | By hand, and on pull requests that touch the tools | Installs and runs the real tools (LaTeX, video, sandbox, speech, cloned voices) on all three systems, one job each |
+| [`platform-checks.yml`](../.github/workflows/platform-checks.yml) | By hand, and on pull requests that touch the tools | Installs and runs the real tools (LaTeX, video, sandbox, speech, the narrator) on all three systems, one job each |
 
 ## Release
 

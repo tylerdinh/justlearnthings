@@ -1,6 +1,6 @@
 /**
- * Installs the shared tools (LaTeX, uv, Python, ffmpeg, the voice model) for real in a temp folder
- * whose name has spaces, uses each one, and deletes the folder. Downloads about 700 MB.
+ * Installs the shared tools (LaTeX, uv, Python, ffmpeg) for real in a temp folder whose name has
+ * spaces, uses each one, and deletes the folder. Downloads about 340 MB.
  *
  *   npx tsx scripts/platform-checks/runtime.mts [tex] [uv] [python] [ffmpeg]
  *
@@ -23,12 +23,12 @@ delete process.env.CI;
 const { FEATURE_PLATFORMS } = await import("../../src/core/runtime-status.ts");
 const { practiceTex } = await import("../../src/core/practice.ts");
 const { compileTex } = await import("../../src/server/latex.ts");
-const { forgetOwnCopy, ownSandbox, ownVoiceHome, saveOwnCopy, toolPaths } = await import("../../src/server/own-tools.ts");
+const { forgetOwnCopy, ownSandbox, saveOwnCopy, toolPaths } = await import("../../src/server/own-tools.ts");
 const { runPieces } = await import("../../src/server/runtime/engine.ts");
 const { PIECES, PINS } = await import("../../src/server/runtime/manifest.ts");
 const { runtimeEnv, runtimePaths } = await import("../../src/server/runtime/paths.ts");
 const { removeTree, runtimePlatform } = await import("../../src/server/runtime/platform.ts");
-const { buildEnv, hfSnapshot, installerEnv, managedPython, moveIntoPlace } = await import("../../src/server/runtime/pieces/common.ts");
+const { buildEnv, installerEnv, managedPython, moveIntoPlace } = await import("../../src/server/runtime/pieces/common.ts");
 const { refreshRuntimeStatus } = await import("../../src/server/runtime/setup.ts");
 type Piece = (typeof PIECES)[number];
 type PieceId = Piece["id"];
@@ -236,8 +236,8 @@ if (ready.ffmpeg && ready.tex) {
 }
 
 if (ready.uv && ready.python) {
-	// A small stand-in for the Video Python: kokoro needs only its huggingface_hub.
-	const env = await check("builds a Python env from a hashed lock", async () => {
+	// A small stand-in for the Video Python: one package.
+	await check("builds a Python env from a hashed lock", async () => {
 		const wants = path.join(work, "wants.in");
 		const lock = path.join(work, "wants.lock");
 		fs.writeFileSync(wants, "huggingface_hub==2.5.0\n");
@@ -257,31 +257,6 @@ if (ready.uv && ready.python) {
 		assert(!fs.existsSync(paths.uvCache), "uv's cache is still there");
 		tool(paths.videoPython, ["-I", "-c", "import huggingface_hub"]);
 	});
-	const voice = env && await check("installs the voice model", async () => { await install([{ ...piece("kokoro"), needs: [] }]); });
-	if (voice) {
-		const find = (hfHome: string) => {
-			const code = "import os, sys; os.environ.update(HF_HOME=sys.argv[1], HF_HUB_OFFLINE='1'); from huggingface_hub import hf_hub_download as d; p = d('hexgrad/Kokoro-82M', 'kokoro-v1_0.pth'); print(os.path.getsize(p), os.path.getsize(d('hexgrad/Kokoro-82M', 'voices/af_heart.pt')))";
-			return tool(paths.videoPython, ["-I", "-c", code, hfHome]).trim();
-		};
-		await check("finds the voice model offline by name", () => `${find(paths.hfHome)} bytes`);
-		await check("uses a voice model folder of your own, and only unlinks it after", async () => {
-			const own = path.join(home, "my voice model");
-			fs.cpSync(hfSnapshot(paths, PINS.kokoro), own, { recursive: true, dereference: true, mode: fs.constants.COPYFILE_FICLONE });
-			const before = fs.readdirSync(own, { recursive: true }).length;
-			const saved = await saveOwnCopy("voiceModel", own);
-			assert(saved.ok, saved.ok ? "" : saved.problem);
-			const linked = ownVoiceHome();
-			assert(linked, "it isn't in use");
-			try {
-				find(linked.home);
-			} finally {
-				linked.cleanup();
-			}
-			assert(!fs.existsSync(linked.home), "the temp folder was left behind");
-			assert(fs.readdirSync(own, { recursive: true }).length === before, "files were deleted from your folder");
-			forgetOwnCopy("voiceModel");
-		});
-	}
 }
 
 // Own copies may not be in the temp folder, so this one writes to the home folder: only on a throwaway machine.

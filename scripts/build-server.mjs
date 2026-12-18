@@ -98,14 +98,7 @@ function foreignWheel(name) {
 	return tag !== "any" && !ownWheel.test(tag);
 }
 
-// The cloned-voice engine for Windows and Linux: one archive each, named with the platform as in
-// src/core/runtime-status.ts (linux-x64, win-x64). Macs use MLX instead and get nothing.
-function foreignEngine(name) {
-	const named = /(?:^|[-_.])(mac|linux|win)-(?:arm64|x64)(?=[-_.]|$)/.exec(name)?.[1];
-	return PLATFORM === "mac" || (named !== undefined && named !== PLATFORM);
-}
-
-const BINARIES = [[path.join("python", "wheels"), foreignWheel], ["voice-engine", foreignEngine]];
+const BINARIES = [[path.join("python", "wheels"), foreignWheel]];
 const foreign = (asset) => BINARIES.some(([folder, test]) => asset.startsWith(folder + path.sep) && test(path.relative(folder, asset).split(path.sep)[0]));
 
 for (const [folder, test] of BINARIES) {
@@ -118,15 +111,8 @@ for (const [folder, test] of BINARIES) {
 	if (fs.readdirSync(shipped).length === 0) fs.rmdirSync(shipped);
 }
 
-// A name the rule above doesn't know would otherwise ship everywhere, or nowhere.
-const engines = path.join(ROOT, "voice-engine");
-if (PLATFORM !== "mac" && exists(engines) && !fs.readdirSync(engines).some((name) => name.includes(`${PLATFORM}-x64`))) {
-	console.error(`[build-server] voice-engine/ has nothing named ${PLATFORM}-x64.`);
-	process.exit(1);
-}
-
 // Nothing imports these, so a missing one would only show once a feature fails.
-for (const folder of ["python", path.join("src", "server", "whisper"), "voice-engine"]) {
+for (const folder of ["python", path.join("src", "server", "whisper")]) {
 	if (!exists(path.join(ROOT, folder))) continue;
 	for (const entry of fs.readdirSync(path.join(ROOT, folder), { recursive: true, withFileTypes: true })) {
 		const asset = path.relative(ROOT, path.join(entry.parentPath, entry.name));

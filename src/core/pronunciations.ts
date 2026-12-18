@@ -1,48 +1,33 @@
 import type { VideoScript } from "./videos.ts";
 
-// Kokoro mispronounces many names ("Lipschitz" → "lip-skits"). Values are in Kokoro's
-// misaki phoneme letters (A = "ay", I = "eye", O = "oh", W = "ow", Y = "oy"), each checked by ear.
-export const BUILTIN_PHONEMES: Readonly<Record<string, string>> = {
-	Banach: "bˈɑnɑk",
-	"Bézier": "bˈɛziˌA",
-	Cauchy: "kOʃˈi",
-	Cholesky: "kəlˈɛski",
-	Dirichlet: "dˌiɹiʃlˈA",
-	"Erdős": "ˈɛɹdɪʃ",
-	Fourier: "fˈʊɹiˌA",
-	"Fréchet": "fɹAʃˈA",
-	Frobenius: "fɹObˈAniəs",
-	Huygens: "hˈYɡənz",
-	Kronecker: "kɹˈOnɛkəɹ",
-	Lagrange: "ləɡɹˈɑnʤ",
-	Lagrangian: "ləɡɹˈɑnʤiən",
-	Lebesgue: "ləbˈɛɡ",
-	Legendre: "ləʒˈɑndɹə",
-	Lipschitz: "lˈɪpʃɪts",
-	Lyapunov: "liˈɑpunɑf",
-	Navier: "nævjˈA",
-	Noether: "nˈɜɹtəɹ",
-	Poisson: "pwɑsˈɔn",
-	ReLU: "ɹˈAlu",
-	Riemann: "ɹˈimɑn",
-	Viterbi: "vɪtˈɜɹbi",
-	Wasserstein: "vˈɑsəɹʃtˌIn",
-	Wiener: "vˈinəɹ",
-	tanh: "tˈænʧ",
+// Names the narrator says wrong as written ("Fourier" as "four-year"), each as plain syllables with the stressed one in
+// capitals, as the writer respells. Found by having the narrator say every common math name and Whisper hear it; the
+// many it already says right (Lipschitz, Lagrange, Riemann, Poisson…) are left out, since a respelling only risks a
+// worse reading.
+export const BUILTIN_RESPELLINGS: Readonly<Record<string, string>> = {
+	Banach: "BAH nahk",
+	Cauchy: "koh SHEE",
+	Dirichlet: "dee ree SHLAY",
+	"Erdős": "AIR dush",
+	Fourier: "FOOR ee ay",
+	Huygens: "HOY gens",
+	Legendre: "luh ZHAHN druh",
+	Noether: "NUR ter",
+	ReLU: "RAY loo",
+	tanh: "tanch",
 };
 
 const CUE = /\{[A-Z0-9_]+\}/g;
 const hasWord = (text: string, word: string) => new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(text);
 
-// Built-in sounds win over the writer's respellings.
-export function pronunciationsFor(script: Pick<VideoScript, "scenes" | "pronunciations">): { phonemes: Record<string, string>; respell: Record<string, string> } {
+/** {word: how to say it} for the words the narration uses: the built-in respellings, then the writer's. */
+export function pronunciationsFor(script: Pick<VideoScript, "scenes" | "pronunciations">): Record<string, string> {
 	const text = script.scenes.flatMap((s) => s.segments.map((g) => g.text.replace(CUE, " "))).join(" ");
-	const phonemes: Record<string, string> = {};
-	for (const [word, sound] of Object.entries(BUILTIN_PHONEMES)) if (hasWord(text, word)) phonemes[word] = sound;
 	const respell: Record<string, string> = {};
+	for (const [word, said] of Object.entries(BUILTIN_RESPELLINGS)) if (hasWord(text, word)) respell[word] = said;
 	for (const p of script.pronunciations ?? []) {
 		const word = p.word.trim();
-		if (word && !phonemes[word] && p.sayLike.trim() && hasWord(text, word)) respell[word] = p.sayLike.trim();
+		if (word && !respell[word] && p.sayLike.trim() && hasWord(text, word)) respell[word] = p.sayLike.trim();
 	}
-	return { phonemes, respell };
+	return respell;
 }

@@ -93,7 +93,7 @@ A segment looks like this:
 
 ## Narration
 
-Narration runs at 150 words per minute for every voice. Full videos: segments of ~60–100 words (25–40 s). Each `{PAUSE}` adds 3 s of silence, which the word target already allows for.
+Narration runs at 150 words per minute. Full videos: segments of ~60–100 words (25–40 s). Each `{PAUSE}` adds 3 s of silence, which the word target already allows for.
 
 Put a `{CUE_NAME}` marker just **before** the word each visual change goes with: `"Here's the key idea. {CONCEPT} The model predicts representations, not pixels."` Cues may sit mid-sentence (`"…the chance they stay housed, {OBJ} and we maximize…"`); word timings place them exactly, so don't break a sentence apart to make room for one. Cue names are capital letters, digits and underscores, each used once per segment.
 
