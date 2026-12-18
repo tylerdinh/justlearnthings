@@ -466,7 +466,7 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 						spawn: (job, input) => void jobRunner.runJob(job.id, input),
 						searchAvailable,
 					},
-					...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+					...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore, walkthroughStore: stores.walkthroughStore } } : {}),
 				},
 				agentOpts,
 			)
@@ -489,7 +489,7 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 					jobStore: stores.jobStore,
 					spawn: (job, input) => void jobRunner.runJob(job.id, input),
 					searchAvailable,
-					...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore } : {}),
+					...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore, walkthroughStore: stores.walkthroughStore } : {}),
 				},
 				agentOpts,
 			);

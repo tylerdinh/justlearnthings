@@ -23,6 +23,7 @@ export function ClaimPanel({
 	onDeleted,
 	onPractice,
 	onVideo,
+	onWalkthrough,
 }: {
 	model: GraphModel;
 	id: string;
@@ -31,6 +32,7 @@ export function ClaimPanel({
 	onDeleted: (ids: string[], graphRevision: number) => void;
 	onPractice: (claimIds: string[]) => void;
 	onVideo?: (claimIds: string[]) => void;
+	onWalkthrough?: (claimIds: string[]) => void;
 }) {
 	const claim = model.byId.get(id);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -62,6 +64,7 @@ export function ClaimPanel({
 	const leads = [...new Set((model.conclusionsOf.get(id) ?? []).map((a) => a.conclusion))];
 	const lessons = claim.sessions.filter((s) => model.sessions[s] !== undefined);
 	const files = claim.files.map((f) => model.fileSources[f]).filter((f): f is string => !!f);
+	const walkthroughs = claim.walkthroughs.filter((w) => model.walkthroughs[w] !== undefined);
 
 	return (
 		<aside data-testid="claim-panel" aria-label="Claim" className="jlt-slide-in relative flex h-full w-[340px] shrink-0 flex-col overflow-y-auto border-l border-border px-5 pt-5 pb-8">
@@ -102,12 +105,13 @@ export function ClaimPanel({
 					<div className="flex flex-col gap-1.5">{leads.map(row)}</div>
 				</section>
 			)}
-			{(lessons.length > 0 || files.length > 0) && (
+			{(lessons.length > 0 || files.length > 0 || walkthroughs.length > 0) && (
 				<section data-testid="claim-source">
 					<p className={sectionLabel}>Source</p>
 					<div className="flex flex-col gap-1 font-ui text-[13px] text-jlt-body">
 						{lessons.map((s) => <Link key={s} href={`/chat/${s}`} className="truncate hover:text-foreground">{model.sessions[s]}</Link>)}
 						{files.map((f) => <span key={f} className="truncate">{f}</span>)}
+						{walkthroughs.map((w) => <Link key={w} href={`/walkthroughs/${w}`} className="truncate hover:text-foreground">{model.walkthroughs[w]}</Link>)}
 					</div>
 				</section>
 			)}
@@ -120,6 +124,8 @@ export function ClaimPanel({
 				)}
 				{onVideo && <button type="button" data-testid="claim-make-video" onClick={() => onVideo([id])}
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a video</button>}
+				{onWalkthrough && <button type="button" data-testid="claim-make-walkthrough" onClick={() => onWalkthrough([id])}
+					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a walkthrough</button>}
 			</div>
 			<DeleteNodeDialog
 				nodes={confirm ? [{ id, name: claim.name }] : null}

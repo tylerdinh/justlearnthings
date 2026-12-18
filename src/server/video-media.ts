@@ -137,16 +137,32 @@ const TTS_PROGRAM = [
 ];
 
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
-	removeWritten(paths.audio, paths.intermediate);
-	fs.mkdirSync(paths.audio, { recursive: true });
+	return narrateScenes({
+		scenes: ttsScenes(script), audioDir: paths.audio, writtenIn: paths.intermediate, cwd: paths.root,
+		short: settings.kind === "short", respell: pronunciationsFor(script), timeoutMs: 3 * 60 * 60_000,
+	}, o);
+}
+
+/**
+ * Speaks `scenes` (segment key → narration with {CUE} markers) into `audioDir`, which it empties first:
+ * one `<segment key>.mp3` per segment and a durations.json with each segment's duration and cue times.
+ * The narrator speaks in the Speech Python, where Whisper times its words. Videos and walkthroughs both narrate
+ * through this. `writtenIn`: the folder holding `audioDir` that sandboxed code writes (default `audioDir` itself).
+ */
+export async function narrateScenes(n: {
+	scenes: Record<string, { segments: Record<string, string> }>; audioDir: string; writtenIn?: string; cwd: string;
+	short?: boolean; respell?: Record<string, string>; timeoutMs: number;
+}, o: StepOpts = {}): Promise<unknown> {
+	removeWritten(n.audioDir, n.writtenIn ?? n.audioDir);
+	fs.mkdirSync(n.audioDir, { recursive: true });
 	const narrator = runtimePaths().narrator;
 	const input = JSON.stringify({
-		root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short",
+		root: toolsRoot(), scenes: n.scenes, audio_dir: n.audioDir, short: n.short ?? false,
 		model_dir: narrator, voice_file: path.join(narrator, PINS.narrator.voiceFile), whisper_model: toolPaths().dictationModel,
-		respell: pronunciationsFor(script),
+		respell: n.respell ?? {},
 	});
-	check(await runSpeechPython(py(TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000 }), "Narration");
-	return JSON.parse(fs.readFileSync(paths.durations, "utf8")) as unknown;
+	check(await runSpeechPython(py(TTS_PROGRAM), { ...o, input, cwd: n.cwd, timeoutMs: n.timeoutMs }), "Narration");
+	return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ n.audioDir, "durations.json"), "utf8")) as unknown;
 }
 
 const slugOf = (paths: ProjectPaths) => path.basename(paths.sceneFile).replace(/^video_|\.py$/g, "");

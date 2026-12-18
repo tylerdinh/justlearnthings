@@ -88,6 +88,17 @@ export interface GraphStore {
 	}): void;
 }
 
+/** Walkthroughs as knowledge-graph sources. */
+export interface WalkthroughSourceStore {
+	/** Null when there's no such walkthrough. */
+	titleOf(id: string): string | null;
+	/** Every walkthrough, for the source directory. */
+	list(): { id: string; title: string; createdAt: string; updatedAt: string }[];
+	rename(id: string, title: string): void;
+	/** Idempotent per startedAt; a missing walkthrough is ignored. */
+	appendExtractionUsage(id: string, entry: ExtractionRunUsage): void;
+}
+
 export interface SourceOrganizationStore {
 	read(): import("./source-organization.ts").SourceOrganization;
 	write(state: import("./source-organization.ts").SourceOrganization): void;

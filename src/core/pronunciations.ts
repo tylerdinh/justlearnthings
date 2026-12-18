@@ -22,10 +22,15 @@ const hasWord = (text: string, word: string) => new RegExp(`(?<![\\p{L}\\p{N}])$
 
 /** {word: how to say it} for the words the narration uses: the built-in respellings, then the writer's. */
 export function pronunciationsFor(script: Pick<VideoScript, "scenes" | "pronunciations">): Record<string, string> {
-	const text = script.scenes.flatMap((s) => s.segments.map((g) => g.text.replace(CUE, " "))).join(" ");
+	return pronunciationsForText(script.scenes.flatMap((s) => s.segments.map((g) => g.text)), script.pronunciations);
+}
+
+/** The built-in respellings, then the given ones, for words that occur in `texts` (narration with {CUE} markers). */
+export function pronunciationsForText(texts: readonly string[], pronunciations?: VideoScript["pronunciations"]): Record<string, string> {
+	const text = texts.map((t) => t.replace(CUE, " ")).join(" ");
 	const respell: Record<string, string> = {};
 	for (const [word, said] of Object.entries(BUILTIN_RESPELLINGS)) if (hasWord(text, word)) respell[word] = said;
-	for (const p of script.pronunciations ?? []) {
+	for (const p of pronunciations ?? []) {
 		const word = p.word.trim();
 		if (word && !respell[word] && p.sayLike.trim() && hasWord(text, word)) respell[word] = p.sayLike.trim();
 	}

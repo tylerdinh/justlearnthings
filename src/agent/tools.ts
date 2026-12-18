@@ -16,7 +16,7 @@ import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
 import { createShowImageTool } from "./tools/show-image.ts";
 import { healToolRecord } from "./tools/heal.ts";
-import type { GraphStore } from "../core/ports.ts";
+import type { GraphStore, WalkthroughSourceStore } from "../core/ports.ts";
 
 export { jobTools };
 export type { ProbeDoneContext } from "./tools/probe.ts";
@@ -177,6 +177,7 @@ export interface ProberToolContext extends ProbeDoneContext {
 	searchAvailable?: () => boolean;
 	// Present only when the graph tools are enabled in settings; absent means no map tools.
 	graphStore?: GraphStore;
+	walkthroughStore?: WalkthroughSourceStore;
 }
 
 export function createProberTools(
@@ -209,7 +210,7 @@ export function createProberTools(
 				...(jobs.research ? { research: jobs.research } : {}),
 				pdf: jobs.pdf!,
 				...(ctx.graphStore
-					? proberGraphTools({ chatStore: ctx.chatStore, graphStore: ctx.graphStore })
+					? proberGraphTools({ chatStore: ctx.chatStore, graphStore: ctx.graphStore, walkthroughStore: ctx.walkthroughStore })
 					: {}),
 				...done,
 			},

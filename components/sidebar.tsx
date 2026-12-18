@@ -6,9 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteSessionDialog } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode } from "@/src/core";
-import { ClapperboardIcon, NotebookPenIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
+import { ClapperboardIcon, MonitorPlayIcon, NotebookPenIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { PracticeRows, usePracticeSummaries } from "@/components/practice/sidebar-practice";
 import { VideoRows, useVideoSummaries } from "@/components/videos/sidebar-videos";
+import { WalkthroughRows, useWalkthroughSummaries } from "@/components/walkthroughs/sidebar-walkthroughs";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { shortAgo } from "@/components/session-time";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
@@ -277,6 +278,7 @@ function SessionsSidebar() {
 	// Practice sets lead the Practice section; older conversational practice sessions follow.
 	const practiceSets = usePracticeSummaries(open);
 	const videos = useVideoSummaries(open);
+	const walkthroughs = useWalkthroughSummaries(open);
 
 	const refreshInFlightRef = useRef(false);
 	const refresh = useCallback(async () => {
@@ -457,6 +459,10 @@ function SessionsSidebar() {
 							<ClapperboardIcon className="size-4 shrink-0 text-jlt-mute" />
 							<span className="min-w-0 truncate">Videos</span>
 						</Link>
+						<Link href="/walkthroughs/new" data-testid="nav-walkthroughs" className={navClass}>
+							<MonitorPlayIcon className="size-4 shrink-0 text-jlt-mute" />
+							<span className="min-w-0 truncate">Walkthroughs</span>
+						</Link>
 					</div>
 				</div>
 
@@ -469,9 +475,10 @@ function SessionsSidebar() {
 						</SessionSection>
 					)}
 					{videos && videos.length > 0 && <SessionSection label="Videos"><VideoRows videos={videos} /></SessionSection>}
+					{walkthroughs && walkthroughs.length > 0 && <SessionSection label="Walkthroughs"><WalkthroughRows walkthroughs={walkthroughs} /></SessionSection>}
 					{shown === null ? (
 						<div className="px-3 py-4 text-xs text-jlt-faint">Loading</div>
-					) : shown.length === 0 && (practiceSets?.length ?? 0) === 0 && (videos?.length ?? 0) === 0 && (
+					) : shown.length === 0 && (practiceSets?.length ?? 0) === 0 && (videos?.length ?? 0) === 0 && (walkthroughs?.length ?? 0) === 0 && (
 						<div className="px-3 py-4 text-xs text-jlt-faint">No sessions yet</div>
 					)}
 				</OverlayScrollArea>

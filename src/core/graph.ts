@@ -17,11 +17,13 @@ import { MIN_CLUSTER_SIZE } from "./clusters.ts";
 import { formatChainLine } from "./chains.ts";
 import { attachImpToCommunities, birthSessionOf, birthSessionPartition } from "./session-clusters.ts";
 import { sourceFileLabel } from "./source-label.ts";
-import type { ChatStore, GraphStore } from "./ports.ts";
+import type { ChatStore, GraphStore, WalkthroughSourceStore } from "./ports.ts";
 
 export interface GraphDeps {
 	chatStore: ChatStore;
 	graphStore: GraphStore;
+	/** Absent where walkthrough sources don't matter. */
+	walkthroughStore?: WalkthroughSourceStore;
 }
 
 function newGraphNodeId(): string {
@@ -349,6 +351,7 @@ export function graphSnapshot(deps: GraphDeps, sourceNames: Readonly<Record<stri
 	}
 	const sessions: Record<string, string> = {};
 	const fileSources: Record<string, string> = {};
+	const walkthroughs: Record<string, string> = {};
 	// Read once: readSources() re-parses sources.json on every call.
 	const sourcePaths = new Map(deps.graphStore.readSources().map((s) => [s.id, s.filePath]));
 	for (const id of sourceIds) {
@@ -358,12 +361,17 @@ export function graphSnapshot(deps: GraphDeps, sourceNames: Readonly<Record<stri
 			continue;
 		}
 		const filePath = sourcePaths.get(id);
-		if (filePath !== undefined) fileSources[id] = filePath;
+		if (filePath !== undefined) {
+			fileSources[id] = filePath;
+			continue;
+		}
+		const title = deps.walkthroughStore?.titleOf(id);
+		if (title != null) walkthroughs[id] = title;
 	}
 
 	const nodeSessions: Record<string, string[]> = {};
 	for (const [nodeId, chats] of nodeChats) {
-		const ids = [...chats].filter((id) => sessions[id] !== undefined || fileSources[id] !== undefined);
+		const ids = [...chats].filter((id) => sessions[id] !== undefined || fileSources[id] !== undefined || walkthroughs[id] !== undefined);
 		if (ids.length > 0) nodeSessions[nodeId] = ids;
 	}
 
@@ -375,7 +383,7 @@ export function graphSnapshot(deps: GraphDeps, sourceNames: Readonly<Record<stri
 			const file = fileSources[community.id];
 			return {
 				id: community.id,
-				label: sessions[community.id] ?? (file === undefined ? null : sourceNames[community.id] ?? sourceFileLabel(file)),
+				label: sessions[community.id] ?? walkthroughs[community.id] ?? (file === undefined ? null : sourceNames[community.id] ?? sourceFileLabel(file)),
 				members: community.members,
 			};
 		});
@@ -394,6 +402,7 @@ export function graphSnapshot(deps: GraphDeps, sourceNames: Readonly<Record<stri
 		chains: graph.chains,
 		sessions,
 		fileSources,
+		walkthroughs,
 		nodeSessions,
 		clusters,
 		...(Object.keys(positions).length > 0 ? { positions } : {}),
@@ -401,10 +410,10 @@ export function graphSnapshot(deps: GraphDeps, sourceNames: Readonly<Record<stri
 }
 
 export interface GraphSessionEntry {
-	// chatId or notes source id ("src_…").
+	// chatId, notes source id ("src_…") or walkthrough id ("wt_…").
 	id: string;
 	name: string;
-	kind: "chat" | "file";
+	kind: "chat" | "file" | "walkthrough";
 	// null when no record can date it.
 	createdAt: string | null;
 	updatedAt: string | null;
@@ -421,6 +430,7 @@ export function graphSessionIndex(deps: GraphDeps): GraphSessionEntry[] {
 	}
 	const chats = new Map(deps.chatStore.listChats().map((chat) => [chat.id, chat]));
 	const sources = new Map(deps.graphStore.readSources().map((s) => [s.id, s]));
+	const walkthroughs = new Map((deps.walkthroughStore?.list() ?? []).map((w) => [w.id, w]));
 	const entries: GraphSessionEntry[] = [];
 	for (const [id, propositions] of counts) {
 		const chat = chats.get(id);		if (chat) {
@@ -430,6 +440,18 @@ export function graphSessionIndex(deps: GraphDeps): GraphSessionEntry[] {
 				kind: "chat",
 				createdAt: chat.createdAt,
 				updatedAt: chat.updatedAt,
+				propositions,
+			});
+			continue;
+		}
+		const walkthrough = walkthroughs.get(id);
+		if (walkthrough) {
+			entries.push({
+				id,
+				name: walkthrough.title,
+				kind: "walkthrough",
+				createdAt: walkthrough.createdAt,
+				updatedAt: walkthrough.updatedAt,
 				propositions,
 			});
 			continue;
