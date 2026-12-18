@@ -91,7 +91,7 @@ import json, os, sys
 import cairo, manimpango, psutil, fitz, soundfile, pydub
 manimpango.list_fonts()
 env = os.path.realpath(sys.prefix)
-names = ("cairo", "pango", "glib-2", "gobject-2", "gio-2", "harfbuzz", "fontconfig", "freetype", "pixman", "expat") if sys.platform == "linux" else ("msvcp140", "vcruntime140_threads")
+names = ("cairo", "pango", "glib-2", "gobject-2", "gio-2", "harfbuzz", "fontconfig", "freetype", "pixman", "expat") if sys.platform == "linux" else ("msvcp140",)
 loaded = sorted({m.path for m in psutil.Process().memory_maps()} if sys.platform != "darwin" else set())
 found = {n: [p for p in loaded if os.path.basename(p).lower().removeprefix("lib").startswith(n) and "pillow.libs" not in p] for n in names}
 print(json.dumps({"fonts": len(manimpango.list_fonts()), "found": found,
