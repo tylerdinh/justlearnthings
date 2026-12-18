@@ -18,6 +18,10 @@ _Avoid_: Long video, explainer (for this)
 A vertical narrated video of 1 minute that teaches one idea.
 _Avoid_: Reel, clip, 1-minute video
 
+**Narrator**:
+The one synthetic voice that speaks every video. The learner can't pick or change it.
+_Avoid_: Voice (in the prompts that means the teacher's writing tone), TTS voice, cloned voice
+
 ### Practice
 
 **Practice set**:

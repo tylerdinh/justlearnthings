@@ -61,7 +61,7 @@ const TOURS: Record<TourId, () => (DriveStep | null)[]> = {
 	videos: () => [
 		step(pick('[aria-label="Full video or short"]'), "Full video or short", "A full video runs 5 to 30 minutes. A short explains one idea in about a minute."),
 		step(pick('[data-testid="video-about"]'), "What it's about", "Add lessons, ideas from your graph, notes or slides, or type a concept."),
-		step(pick('[data-testid="video-options"]'), "Voice and script", "Pick a voice, or add your own in <b>Settings → Voice</b>. You can check the script before it renders.", "top"),
+		step(pick('[data-testid="video-options"]'), "Script review", "You can check the script before it renders.", "top"),
 	],
 	watch: () => [
 		step(pick('nav[aria-label="Video"]'), "Chapters and more", "Jump to a chapter, download the video, or make a short or a practice set from it.", "right"),

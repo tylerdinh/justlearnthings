@@ -15,7 +15,7 @@ export function whisperEnvPiece(pin: WhisperPin): Piece {
 	const lock = path.join(PYTHON_DIR, pin.lock);
 	return {
 		id: "whisper-env",
-		label: "Dictation Python",
+		label: "Speech Python",
 		version: `${pin.python}+${shortDigest(fs.readFileSync(lock))}`,
 		bytes: pin.envBytes,
 		needs: ["python"],
@@ -39,7 +39,7 @@ export function whisperModelPiece(pin: WhisperPin): Piece {
 	const names = model.files?.map(fileName) ?? ["config.json", "weights.safetensors"];
 	return {
 		id: "whisper-model",
-		label: "Dictation model",
+		label: "Speech model",
 		version: model.revision,
 		bytes: model.bytes,
 		needs: ["whisper-env"],

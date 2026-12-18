@@ -1,10 +1,10 @@
-"""Pace a finished narration to 150 words a minute, whatever the voice.
+"""Pace a finished narration to 150 words a minute.
 
     from video_utils.pace import apply_pace
-    timing = apply_pace(timing, audio_dir)   # after tts_kokoro / tts_zonos wrote durations.json
+    timing = apply_pace(timing, audio_dir)   # after tts_phonon wrote durations.json
 
-Pace = spoken words / (all scene audio, pauses included) x 60, the way the app measures it. The voices
-already speak at the rate that aims there (tts.py), because stretching flattens speech; what's left is
+Pace = spoken words / (all scene audio, pauses included) x 60, the way the app measures it. The narrator
+already speaks at the rate that aims there (tts.py), because stretching flattens speech; what's left is
 stretched only past STRETCH_BAND (8 %). Only speech is stretched (ffmpeg atempo, pitch kept); pauses keep
 their length. One factor for the whole narration, clamped to 0.80-1.25. The per-sentence files <seg>_s<i>.wav are left as
 they are: stretched copies <seg>_s<i>.paced.wav are what the segment and scene audio are rebuilt from.
@@ -12,7 +12,6 @@ Imports only the standard library at module level (the pure functions are tested
 """
 
 import json
-import re
 import subprocess
 import wave
 from pathlib import Path
@@ -20,15 +19,13 @@ from pathlib import Path
 WPM = 150
 MIN_FACTOR, MAX_FACTOR = 0.80, 1.25
 BAND = 0.02
-# The voice's own rate already aims at WPM (tts.py); stretching flattens speech, so only a bigger miss is stretched.
+# The narrator's own rate already aims at WPM (tts.py); stretching flattens speech, so only a bigger miss is stretched.
 STRETCH_BAND = 0.08
-# Kokoro's pronunciation markup: [Word](/sound/) is one spoken word.
-_MARK = re.compile(r"\[([^\]]+)\]\(/[^)]*/\)")
 
 
 def spoken_words(text: str) -> int:
-    """Words a narration speaks (a pronunciation mark is its one word)."""
-    return len(_MARK.sub(r"\1", text).split())
+    """Words a narration speaks."""
+    return len(text.split())
 
 
 def pace_factor(words: int, speech: float, pauses: float, wpm: float = WPM) -> float:

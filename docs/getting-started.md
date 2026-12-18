@@ -14,7 +14,6 @@ The app downloads the tools it needs (LaTeX first, video and dictation tools whe
 | Practice sets (PDF, made with LaTeX) | Yes | Yes | Yes |
 | Videos | Yes | Yes | Yes |
 | Dictation | Yes | Yes | Yes |
-| Cloned voices | Yes | Yes | Yes |
 
 ### Mac
 

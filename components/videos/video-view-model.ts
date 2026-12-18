@@ -1,4 +1,4 @@
-import { estimateSeconds, voiceLabel, type VideoKind, type VideoRecord, type VideoStep, type VideoVoice } from "@/src/core";
+import { estimateSeconds, type VideoKind, type VideoRecord, type VideoStep } from "@/src/core";
 import { spanMs, type FlowStep } from "@/components/flow/step-list";
 
 export type TextPiece = { kind: "text" | "cue"; value: string };
@@ -32,9 +32,9 @@ export function createButtonLabel(review: boolean, kind: VideoKind): string {
 }
 
 /** Words and estimated time against the target: over / under past 15 %. */
-export function reviewLength(words: number, target: number, voice: VideoVoice): { words: number; seconds: number; state: "ok" | "over" | "under" } {
+export function reviewLength(words: number, target: number): { words: number; seconds: number; state: "ok" | "over" | "under" } {
 	const state = words > target * 1.15 ? "over" : words < target * 0.85 ? "under" : "ok";
-	return { words, seconds: estimateSeconds(words, voice), state };
+	return { words, seconds: estimateSeconds(words), state };
 }
 
 export const isLive = (r: Pick<VideoRecord, "status">) => r.status === "writing" || r.status === "making" || r.status === "queued";
@@ -42,11 +42,11 @@ export const isLive = (r: Pick<VideoRecord, "status">) => r.status === "writing"
 /** Writing the script, or stopped or failed while writing it. */
 export const isWritingScript = (r: Pick<VideoRecord, "status" | "step">) => r.status === "writing" || ((r.status === "failed" || r.status === "stopped") && (r.step === "sources" || r.step === "script"));
 
-/** "Full video · 12 minutes · Kokoro, female", or while writing "… · from <what it's about>". */
+/** "Full video · 12 minutes", and while writing "… · from <what it's about>". */
 export function progressFacts(r: VideoRecord): (string | null)[] {
 	const full = r.kind === "full";
 	const about = r.settings.sources[0]?.label ?? r.settings.concept;
-	return [full ? "Full video" : "Short", full ? `${r.settings.minutes} minutes` : null, isWritingScript(r) ? (about ? `from ${about}` : null) : voiceLabel(r.settings)];
+	return [full ? "Full video" : "Short", full ? `${r.settings.minutes} minutes` : null, isWritingScript(r) && about ? `from ${about}` : null];
 }
 
 const LABELS: [VideoStep, string][] = [

@@ -1,19 +1,16 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
-import { VIDEO_FPS, cloneVoiceId, deletedVoiceMessage, inParallel, ttsScenes, type VideoScript, type VideoSettings } from "../core/videos.ts";
+import { VIDEO_FPS, inParallel, ttsScenes, type VideoScript, type VideoSettings } from "../core/videos.ts";
 import { pronunciationsFor } from "../core/pronunciations.ts";
 import { plainFileInside, type ProjectPaths } from "../store/videos.ts";
 import { HEADER_BLOCK, sceneHeader } from "../agent/video/coder.ts";
-import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimePaths } from "./runtime/paths.ts";
+import { PINS } from "./runtime/pins.ts";
 import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
-import { ownEspeakData, ownSandbox, ownVoiceHome, toolEnv, toolPaths } from "./own-tools.ts";
+import { ownSandbox, toolEnv, toolPaths } from "./own-tools.ts";
 import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
-import { narrationEngine } from "./voice-device.ts";
-import { getVoice, voiceTools } from "./voices.ts";
 
 // Old projects' headers point at a tools folder the app doesn't use. Only that exact block is
 // replaced, via rename, so a crash never leaves the model's code half-written.
@@ -66,7 +63,7 @@ function run(cmd: string, args: string[], o: RunOpts, env: NodeJS.ProcessEnv): P
 	});
 }
 
-// No secrets; Hugging Face offline so Kokoro loads its pinned snapshot and never fetches or moves refs.
+// No secrets; Hugging Face offline so nothing a model loads is ever fetched.
 // On Windows, UTF-8 as on the Mac, and no program is looked for in the working folder.
 const WINDOWS_ENV = process.platform === "win32" ? { PYTHONUTF8: "1", NoDefaultCurrentDirectoryInExePath: "1" } : {};
 export const serverEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1", ...WINDOWS_ENV });
@@ -74,26 +71,14 @@ export const serverEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(withoutSecrets(p
 // -I so nothing in the working folder is imported; -B and -X because -I ignores PYTHONDONTWRITEBYTECODE and PYTHONUTF8.
 const FLAGS = process.platform === "win32" ? ["-B", "-X", "utf8"] : ["-B"];
 const runAppPython = (args: string[], o: RunOpts): Promise<RunResult> => run(videoPython(), [...FLAGS, ...(args[0] === "-I" ? args : ["-I", ...args])], o, { ...serverEnv(), ...o.env });
-// ZONOS3 would otherwise write its tokenizer cache to ~/.cache/zonos3-mlx.
-const runZonosPython = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().zonosPython, [...FLAGS, ...args], o, { ...serverEnv(), ZONOS3_MLX_CACHE: path.join(/* turbopackIgnore: true */ runtimePaths().cache, "zonos3-mlx"), ...o.env });
+// Narration runs in the Speech Python, beside the Whisper that times its words.
+const runSpeechPython = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().dictationPython, [...FLAGS, ...args], o, { ...serverEnv(), ...o.env });
 export const runFfmpeg = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().ffmpeg, args, o, serverEnv());
 
 export async function mediaSeconds(file: string): Promise<number> {
 	const r = await run(toolPaths().ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file], { timeoutMs: 30_000 }, serverEnv());
 	const n = Number(r.stdout.trim());
 	return Number.isFinite(n) ? n : 0;
-}
-
-function espeakDataDir(): string {
-	if (toolPaths().own.videoPython) {
-		const data = ownEspeakData();
-		if (!data) throw new Error("Your Video Python no longer works: can't import espeakng_loader");
-		return data;
-	}
-	if (process.platform === "win32") return path.join(/* turbopackIgnore: true */ runtimePaths().videoEnv, "Lib", "site-packages", "espeakng_loader", "espeak-ng-data");
-	const lib = path.join(/* turbopackIgnore: true */ runtimePaths().videoEnv, "lib");
-	const py = fs.readdirSync(lib).find((n) => /^python3\.\d+$/.test(n)) ?? "python3.12";
-	return path.join(/* turbopackIgnore: true */ lib, py, "site-packages", "espeakng_loader", "espeak-ng-data");
 }
 
 function captionFontsDir(): string {
@@ -144,88 +129,23 @@ export function frameTimes(durations: unknown, scene: { name: string; segments: 
 }
 
 const TTS_PROGRAM = [
-	"import json, os, re, sys",
-	"cfg = json.load(sys.stdin)",
-	"sys.path.insert(0, cfg['root'])",
-	// misaki points espeak at the env's own data on import; point it at the short copy instead.
-	"import misaki.espeak",
-	"from phonemizer.backend.espeak.wrapper import EspeakWrapper",
-	"EspeakWrapper.set_data_path(cfg['espeak_data'])",
-	"from video_utils.tts import generate_and_save",
-	// Hard words: Kokoro reads [Word](/sound/) with that sound; respellings become sounds through Kokoro's own G2P.
-	"say = dict(cfg['phonemes'])",
-	"if cfg['respell']:",
-	"    from video_utils.tts_kokoro import respelled_sounds",
-	"    say.update(respelled_sounds(cfg['voice'], cfg['respell']))",
-	"def mark(text):",
-	"    for w in sorted(say, key=len, reverse=True):",
-	"        text = re.sub(r'(?<![\\w\\[])' + re.escape(w) + r'(?![\\w\\]])', lambda m, w=w: '[' + m.group(0) + '](/' + say[w] + '/)', text)",
-	"    return text",
-	"scenes = {n: {'segments': {k: mark(t) for k, t in s['segments'].items()}} for n, s in cfg['scenes'].items()}",
-	"generate_and_save(scenes, cfg['audio_dir'], short=cfg['short'], voice=cfg['voice'])",
-	// Captions read durations.json, so put the plain spelling back.
-	"MARK = re.compile(r'\\[([^\\]]+)\\]\\(/[^)]*/\\)')",
-	"def clean(v):",
-	"    if isinstance(v, str): return MARK.sub(r'\\1', v)",
-	"    if isinstance(v, list): return [clean(x) for x in v]",
-	"    if isinstance(v, dict): return {k: clean(x) for k, x in v.items()}",
-	"    return v",
-	"p = os.path.join(cfg['audio_dir'], 'durations.json')",
-	"d = clean(json.load(open(p)))",
-	"json.dump(d, open(p, 'w'), indent=2)",
-];
-
-// espeak-ng ignores a data path of 160+ characters and falls back to its build machine's path.
-// A copy, not a symlink, because phonemizer resolves the path. On APFS the copy is a clone.
-async function withShortEspeakData<T>(run: (data: string) => Promise<T>): Promise<T> {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jlt-espeak-"));
-	try {
-		const data = path.join(dir, "espeak-ng-data");
-		fs.cpSync(espeakDataDir(), data, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
-		return await run(data);
-	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-// Only respellings apply here; the sound codes are Kokoro's own.
-const CLONE_TTS_PROGRAM = [
 	"import json, sys",
 	"cfg = json.load(sys.stdin)",
 	"sys.path.insert(0, cfg['root'])",
 	"from video_utils.tts import generate_and_save",
-	"generate_and_save(cfg['scenes'], cfg['audio_dir'], short=cfg['short'], zonos=cfg['zonos'])",
+	"generate_and_save(cfg['scenes'], cfg['audio_dir'], short=cfg['short'], model_dir=cfg['model_dir'], voice_file=cfg['voice_file'], whisper_model=cfg['whisper_model'], respell=cfg['respell'])",
 ];
 
-function cloneVoice(id: string, settings: VideoSettings): number[] {
-	const voice = getVoice(id);
-	if (!voice) throw new Error(deletedVoiceMessage(settings.voiceName));
-	const tools = voiceTools();
-	if (tools === "unsupported") throw new Error(platformNeeds("Cloned voices", "voice"));
-	if (tools !== "ready") throw new Error("Voice tools aren't set up yet.");
-	return voice.embedding;
-}
-
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
-	const clone = cloneVoiceId(settings.voice);
-	const embedding = clone ? cloneVoice(clone, settings) : null;
 	removeWritten(paths.audio, paths.intermediate);
 	fs.mkdirSync(paths.audio, { recursive: true });
-	const base = { root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short" };
-	let r: RunResult;
-	if (embedding) {
-		const t = toolPaths();
-		const input = JSON.stringify({ ...base, zonos: { model_dir: t.zonosModel, embedding, whisper_model: t.dictationModel, respell: pronunciationsFor(script).respell, ...(await narrationEngine(o.signal)) } });
-		r = await runZonosPython(py(CLONE_TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000 });
-	} else {
-		const { phonemes, respell } = pronunciationsFor(script);
-		const voice = ownVoiceHome();
-		r = await withShortEspeakData((espeak_data) => {
-			const input = JSON.stringify({ ...base, voice: settings.voice, phonemes, respell, espeak_data });
-			return runAppPython(py(TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000, ...(voice ? { env: { HF_HOME: voice.home } } : {}) });
-		}).finally(() => voice?.cleanup());
-	}
-	check(r, "Narration");
+	const narrator = runtimePaths().narrator;
+	const input = JSON.stringify({
+		root: toolsRoot(), scenes: ttsScenes(script), audio_dir: paths.audio, short: settings.kind === "short",
+		model_dir: narrator, voice_file: path.join(narrator, PINS.narrator.voiceFile), whisper_model: toolPaths().dictationModel,
+		respell: pronunciationsFor(script),
+	});
+	check(await runSpeechPython(py(TTS_PROGRAM), { ...o, input, cwd: paths.root, timeoutMs: 3 * 60 * 60_000 }), "Narration");
 	return JSON.parse(fs.readFileSync(paths.durations, "utf8")) as unknown;
 }
 

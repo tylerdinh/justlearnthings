@@ -83,8 +83,19 @@ export const PINS = {
 	},
 	python: { version: "3.12.12", bytes: forPlatform({ "mac-arm64": 17_000_000, "linux-x64": 34_000_000, "win-x64": 22_000_000 }) },
 	// Bytes: what each platform's lock downloads.
-	videoEnv: { python: "3.12.12", bytes: { "mac-arm64": 400_000_000, "linux-x64": 575_000_000, "win-x64": 420_000_000 } },
-	kokoro: { repo: "hexgrad/Kokoro-82M", revision: "f3ff3571791e39611d31c381e3a41a3af07b4987", bytes: 363_323_757 },
+	videoEnv: { python: "3.12.12", bytes: { "mac-arm64": 190_000_000, "linux-x64": 233_000_000, "win-x64": 195_000_000 } },
+	// The narrator: Phonon 31m (gradium/phonon-31m-en, Apache 2.0) at the revision ptts 0.9.0 defaults to, and Preston's
+	// voice from its catalog (gradium/phonon-voices). Model files in f32, the weights ptts loads on every device.
+	narrator: {
+		revision: "92741c5b07d085ff840e26fea8ce43110b87852f",
+		voiceFile: "preston.safetensors",
+		files: [
+			{ url: "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/config.json", sha256: "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85", bytes: 4634 },
+			{ url: "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/model.safetensors", sha256: "8a04cf833cfe69b67c2ec968b2d31244655b9accc84ade9c0ebcc176f2074607", bytes: 102_823_920 },
+			{ url: "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/tokenizer.json", sha256: "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936", bytes: 277_967 },
+			{ url: "https://huggingface.co/gradium/phonon-voices/resolve/48cc4f312168a83651a71485b58640f09ad4bc36/voices/qIxlZ7Ei8KvWlyQH.safetensors", sha256: "6e04b84d3ae8751b22bca0a4f63936f9cb648f4f2182b2d0788071ea1c0b68a1", bytes: 256_136, as: "preston.safetensors" },
+		],
+	},
 	// Static release builds with libass, fontconfig and x264: Martin Riedl's, and Gyan Doshi's for Windows.
 	ffmpeg: {
 		version: "9.1",
@@ -131,46 +142,12 @@ export const PINS = {
 		"mac-arm64": {
 			python: "3.12.12",
 			lock: "whisper-requirements.lock",
-			envBytes: 250_000_000,
+			envBytes: 259_000_000,
 			model: { repo: "mlx-community/whisper-large-v3-turbo", revision: "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb", bytes: 1_613_979_758 },
 		},
-		"linux-x64": { python: "3.12.12", lock: "whisper-requirements-linux-x64.lock", envBytes: 121_000_000, model: WHISPER_CT2 },
-		"win-x64": { python: "3.12.12", lock: "whisper-requirements-win-x64.lock", envBytes: 94_000_000, model: WHISPER_CT2 },
+		"linux-x64": { python: "3.12.12", lock: "whisper-requirements-linux-x64.lock", envBytes: 166_000_000, model: WHISPER_CT2 },
+		"win-x64": { python: "3.12.12", lock: "whisper-requirements-win-x64.lock", envBytes: 139_000_000, model: WHISPER_CT2 },
 	}),
-	// Voice cloning: the env from python/zonos-requirements.lock (ZONOS3-Mini's packages at commit
-	// a50e14117d99181ba7f28047b451ba03ba1a09a9, built into python/wheels) and the three GGUFs
-	// embedding mode needs, from Zyphra/ZONOS3-Mini at a pinned commit (SHA-256: the files' LFS ids).
-	// Windows and Linux use the same GGUFs with our own build of its C++ engine, committed in voice-engine/
-	// (scripts/build-voice-engine.sh prints the numbers), and only SciPy beside the dictation env.
-	zonos: {
-		python: "3.12.12",
-		envBytes: forPlatform({ "mac-arm64": 325_000_000, "linux-x64": 35_344_199, "win-x64": 36_658_278 }),
-		engine: {
-			"mac-arm64": null,
-			"linux-x64": { archive: "linux-x64.tar.xz", sha256: "046ce4e9d1e741afc219945c7f631d75758efb38346e002be88693f5cd9203c9", bytes: 8_189_224 },
-			"win-x64": { archive: "win-x64.tar.xz", sha256: "0ad6d709b5633889b61effa419f2da19180370c92d8898f0c80dcf64ab85a94e", bytes: 7_840_120 },
-		},
-		model: {
-			revision: "2921b8821772b0bd10a04456863d21abf9d2f283",
-			files: [
-				{
-					url: "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/backbone-ptq.gguf",
-					sha256: "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec",
-					bytes: 663_150_624,
-				},
-				{
-					url: "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/spk-encoder.gguf",
-					sha256: "9539f340b70be246005403b9c254732e180e85e0b3c57fb1973f0d6bc6c59bdc",
-					bytes: 45_385_728,
-				},
-				{
-					url: "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/2921b8821772b0bd10a04456863d21abf9d2f283/gguf/zac-keep2.gguf",
-					sha256: "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd",
-					bytes: 452_325_440,
-				},
-			],
-		},
-	},
 } as const;
 
 // Beyond TinyTeX's own (fontenc and inputenc are LaTeX's base).

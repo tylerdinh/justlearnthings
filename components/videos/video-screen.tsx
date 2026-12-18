@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatClock, scriptWords, voiceLabel, wordTarget } from "@/src/core";
+import { formatClock, scriptWords, wordTarget } from "@/src/core";
 import { PageBar } from "@/components/flow/page-bar";
 import { button } from "@/components/flow/styles";
 import { StatsBar } from "@/components/stats-bar";
@@ -28,7 +28,7 @@ export function VideoScreen({ id, initial }: { id: string; initial?: VideoRespon
 		return ok;
 	};
 	const made = v?.steps.script?.startedAt && v.steps.captions?.endedAt ? Date.parse(v.steps.captions.endedAt) - Date.parse(v.steps.script.startedAt) : null;
-	const total = v?.status === "review" && v.script ? reviewLength(scriptWords(v.script), wordTarget(v.settings), v.settings.voice) : null;
+	const total = v?.status === "review" && v.script ? reviewLength(scriptWords(v.script), wordTarget(v.settings)) : null;
 	return (
 		<div className="flex h-dvh flex-col">
 			<PageBar section={{ label: "Videos", href: "/videos/new" }} title={v?.title ?? (missing ? "Not found" : "")} titleTestId="video-title" actions={v && <>
@@ -50,7 +50,6 @@ export function VideoScreen({ id, initial }: { id: string; initial?: VideoRespon
 			<StatsBar turns={[]} facts={[
 				v?.status === "ready" && made !== null && made > 0 && `Made in ${formatClock(made)}`,
 				shortModel(v?.models?.coder ?? v?.models?.writer),
-				v && voiceLabel(v.settings),
 				costLabel(data?.cost ?? null),
 			]} />
 		</div>

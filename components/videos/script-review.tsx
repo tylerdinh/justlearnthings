@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type ScenePart, type VideoRecord, type VideoVoice } from "@/src/core";
+import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type ScenePart, type VideoRecord } from "@/src/core";
 import { Tex } from "@/components/graph/claim-panel";
 import { DetailLabel, ListDetail, ListItem, ListSection, ListText } from "@/components/flow/list-detail";
 import { button, inputBox } from "@/components/flow/styles";
@@ -10,11 +10,10 @@ import { videoActions, type VideoAct } from "./video-api";
 
 const PART_LABEL: Record<ScenePart, string> = { question: "Question", build: "Build", example: "Worked example", wrap: "Wrap" };
 const CUE_TAG = "mx-0.5 rounded-[3px] border border-border px-1 align-[2px] font-mono text-[10.5px] text-jlt-mute";
-const spoken = (words: number, voice: VideoVoice) => formatClock(reviewLength(words, 1, voice).seconds * 1000);
+const spoken = (words: number) => formatClock(reviewLength(words, 1).seconds * 1000);
 
 export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; act: VideoAct; busy: boolean; error: string | null }) {
 	const script = video.script!;
-	const voice = video.settings.voice;
 	const [scene, setScene] = useState(0);
 	const [editing, setEditing] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
@@ -49,7 +48,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 			) : null}
 			<ListSection label="Scenes">
 				{script.scenes.map((s, i) => (
-					<ListItem key={s.name} active={i === scene} onClick={() => setScene(i)} meta={spoken(s.segments.reduce((n, x) => n + segmentWords(x.text), 0), voice)}>
+					<ListItem key={s.name} active={i === scene} onClick={() => setScene(i)} meta={spoken(s.segments.reduce((n, x) => n + segmentWords(x.text), 0))}>
 						<span className="block text-[11px] text-jlt-faint">{PART_LABEL[s.part]}</span>
 						<span className="block truncate">{`${i + 1}. ${s.title}`}</span>
 					</ListItem>
@@ -67,7 +66,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 			) : null}
 		</>}>
 			<h2 className="mb-1 font-ui text-xl tracking-[-0.3px] text-foreground">{`${scene + 1}. ${sc.title}`}</h2>
-			<p className={`${sc.visual ? "mb-1" : "mb-4"} font-ui text-[12.5px] text-jlt-faint`}>{`${sc.segments.length} segments · ${sceneWords} words · ~${spoken(sceneWords, voice)}`}</p>
+			<p className={`${sc.visual ? "mb-1" : "mb-4"} font-ui text-[12.5px] text-jlt-faint`}>{`${sc.segments.length} segments · ${sceneWords} words · ~${spoken(sceneWords)}`}</p>
 			{sc.visual && <p className="mb-4 font-ui text-[12.5px] text-jlt-mute">{`Visual: ${sc.visual}`}</p>}
 			{sc.segments.map((sg) => {
 				const words = segmentWords(sg.text);
@@ -75,7 +74,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 					<div key={sg.key} className="border-t border-border py-3.5">
 						<div className="mb-1.5 flex justify-between font-mono text-[11.5px] text-jlt-faint">
 							<span>{sg.key}{sg.edited ? " · edited" : ""}</span>
-							<span>{`${words} words · ${spoken(words, voice)}`}</span>
+							<span>{`${words} words · ${spoken(words)}`}</span>
 						</div>
 						{editing === sg.key ? (
 							<textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveEdit(sg.key)}

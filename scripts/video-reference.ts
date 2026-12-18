@@ -1,10 +1,10 @@
 /**
  * Make and check a reference short (src/agent/video/references/shorts/<topic>/), the way the app
- * makes a short: narrate its script with Kokoro, run the layout check on its scene code, render it.
+ * makes a short: narrate its script with the narrator, run the layout check on its scene code, render it.
  *
  *   npx tsx scripts/video-reference.ts <topic> [--narrate] [--validate] [--render]
  *
- * --narrate   writes durations.json (Kokoro af_heart) into the reference folder
+ * --narrate   writes durations.json into the reference folder
  * --validate  runs validate_scenes.py on the header + scene.py; exits 1 unless 0 issues
  * --render    renders at -qh, joins and captions it, and prints the captioned MP4's path
  *
@@ -30,7 +30,7 @@ if (!topic || !/^[a-z0-9-]+$/.test(topic) || flags.length === 0) {
 }
 const dir = path.join(ROOT, "src", "agent", "video", "references", "shorts", topic);
 const script = toScript(JSON.parse(fs.readFileSync(path.join(dir, "script.json"), "utf8")) as Raw);
-const settings = { kind: "short", minutes: 1, voice: "af_heart", sources: [], review: false } as unknown as VideoSettings;
+const settings: VideoSettings = { kind: "short", minutes: 1, sources: [], review: false, concept: "" };
 const slug = topic.replace(/-/g, "_");
 const root = path.join(os.tmpdir(), "jlt-reference");
 const paths = projectPaths(`ref_${slug}`.slice(0, 64), slug, root);

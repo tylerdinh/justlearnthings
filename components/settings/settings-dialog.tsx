@@ -25,7 +25,6 @@ export const SETTINGS_SECTIONS = [
 	{ id: "keys", label: "Providers and keys" },
 	{ id: "dictation", label: "Dictation" },
 	{ id: "tools", label: "Tools" },
-	{ id: "voice", label: "Voice" },
 	{ id: "usage", label: "Usage" },
 	{ id: "graph", label: "Knowledge graph" },
 	{ id: "prompts", label: "Prompts and tools" },
