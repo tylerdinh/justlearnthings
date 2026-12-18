@@ -18,12 +18,14 @@ const RATES = [0.85, 1, 1.15, 1.3] as const;
  * Plays a walkthrough: the art and board panes, captions, controls, the chapter list, and a
  * multiple-choice card at each predict pause. The engine (and MathJax) loads on mount.
  */
-export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAnswer, end }: {
+export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAnswer, onChapterEnd, end }: {
 	id: string;
 	walkthrough: Walkthrough;
 	/** Choices already made, keyed by `pauseKey`. */
 	answers: Record<string, number>;
 	onAnswer?: (chapter: number, line: number, choice: number) => void;
+	/** A chapter was played through to its end (0-based). */
+	onChapterEnd?: (chapter: number) => void;
 	/** Shown over the stage when the walkthrough ends; `replay` starts it again. */
 	end?: (replay: () => void) => ReactNode;
 }) {
@@ -42,6 +44,9 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 	// A walkthrough's content never changes once it's ready; the record around it does (saved answers),
 	// and a new object must not restart the engine mid-play.
 	const [mounted] = useState(walkthrough);
+	// The engine outlives renders, so it reads the latest callback through a ref.
+	const chapterEndRef = useRef(onChapterEnd);
+	useEffect(() => { chapterEndRef.current = onChapterEnd; }, [onChapterEnd]);
 
 	const refresh = useCallback(() => {
 		const p = engineRef.current?.player;
@@ -54,7 +59,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 			.then((m) => {
 				if (cancelled || !stageRef.current || !artRef.current || !boardRef.current) return;
 				unlockRef.current = m.unlockAudio;
-				const next = m.createEngine(id, mounted, { stage: stageRef.current, art: artRef.current, board: boardRef.current }, refresh);
+				const next = m.createEngine(id, mounted, { stage: stageRef.current, art: artRef.current, board: boardRef.current }, refresh, (chapter) => chapterEndRef.current?.(chapter));
 				engineRef.current = next;
 				setEngine(next);
 				refresh();

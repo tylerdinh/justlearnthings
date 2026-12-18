@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stores } from "./stores.ts";
-import type { ChatStore, GraphStore, SourceOrganizationStore } from "../core/ports.ts";
+import type { ChatStore, GraphStore, SourceOrganizationStore, WalkthroughSourceStore } from "../core/ports.ts";
 import { getGraph } from "../core/graph.ts";
 import { sourceFileLabel } from "../core/source-label.ts";
 import {
@@ -10,7 +10,7 @@ import {
 
 export class SourceOrganizationInputError extends Error {}
 
-export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: GraphStore; sourceOrganizationStore: SourceOrganizationStore }) {
+export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: GraphStore; sourceOrganizationStore: SourceOrganizationStore; walkthroughStore: WalkthroughSourceStore }) {
 	const freshFolder = () => ({ id: `folder_${randomUUID()}`, createdAt: new Date().toISOString() });
 	function read(): SourceDirectory {
 		const organization = deps.sourceOrganizationStore.read();
@@ -20,6 +20,11 @@ export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: 
 			id: s.id, kind: "notes", label: placementOf(organization, s.id)?.name ?? sourceFileLabel(s.filePath),
 			filePath: s.filePath, createdAt: s.importedAt,
 		});
+		// A walkthrough is a source once one of its chapters has been extracted.
+		const covered = new Set(deps.graphStore.readCoverage().map((c) => c.chatId));
+		for (const w of deps.walkthroughStore.list()) if (covered.has(w.id)) {
+			entries.set(w.id, { id: w.id, kind: "walkthrough", label: w.title, createdAt: w.createdAt });
+		}
 		// Keep graph groups whose naming record is gone, without resurrecting the chat.
 		for (const node of getGraph(deps.graphStore).nodes) for (const p of node.provenance) {
 			if (!entries.has(p.chatId)) entries.set(p.chatId, { id: p.chatId, kind: "missing", label: null, createdAt: null });
@@ -36,6 +41,7 @@ export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: 
 			const entry = directory.sources.find((s) => s.id === action.id);
 			if (!entry || entry.kind === "missing") throw new SourceOrganizationInputError("Source no longer exists.");
 			if (entry.kind === "chat") deps.chatStore.renameChat(entry.id, action.name);
+			else if (entry.kind === "walkthrough") deps.walkthroughStore.rename(entry.id, action.name);
 			else {
 				const state = directory.organization;
 				state.placements = { ...state.placements, [entry.id]: { folderId: null, ...placementOf(state, entry.id), name: action.name } };

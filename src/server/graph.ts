@@ -10,6 +10,7 @@ import {
 } from "../core/graph-deletion.ts";
 import { extractionStatuses } from "../agent/subagents/extraction.ts";
 import { stores } from "./stores.ts";
+import { listWalkthroughRecords } from "../store/walkthroughs.ts";
 import { callCost } from "./pricing.ts";
 
 export function graphView(): GraphSnapshot {
@@ -27,11 +28,12 @@ export function graphCosts(): GraphCostSummary {
 				? [{ title: record.title ?? summary.id, extractions: record.extractions }]
 				: [];
 		});
+	const walkthroughs = listWalkthroughRecords().flatMap((r) => r.extractions?.length ? [{ title: r.title, extractions: r.extractions }] : []);
 	const sources = stores.graphStore
 		.readSources()
 		.filter((s) => s.extractions?.length)
 		.map((s) => ({ filePath: s.filePath, extractions: s.extractions! }));
-	return graphCostSummary({ chats, sources }, callCost);
+	return graphCostSummary({ chats: [...chats, ...walkthroughs], sources }, callCost);
 }
 
 // Max mtime across graph data files: moves on any write, never on reads, with no bookkeeping.

@@ -3,12 +3,15 @@ import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PracticeFile } from "../core/practice.ts";
 import {
-	pauseKey, spokenText, validateWalkthrough, walkthroughSummary,
+	chapterGraphText, pauseKey, spokenText, validateWalkthrough, walkthroughSummary,
 	type WalkthroughConfig, type WalkthroughRecord, type WalkthroughStep, type WalkthroughSummary, type WtChapterAudio, type WtLineAudio,
 } from "../core/walkthroughs.ts";
 import { pronunciationsForText } from "../core/pronunciations.ts";
 import { accumulateJobUsage, piUsageToStep } from "../core/contracts/jobs.ts";
-import { resolveRoleSpec } from "../core/settings-resolution.ts";
+import { extractionEnabled, resolveRoleSpec } from "../core/settings-resolution.ts";
+import { ModelsNotConfiguredError, ProviderKeyMissingError } from "../core/settings.ts";
+import { deleteSourcesTraces, type ChatDeleteMode } from "../core/graph-deletion.ts";
+import { abortExtraction } from "../agent/subagents/extraction.ts";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { writeWalkthrough, type WriterClaim, type WriterSource } from "../agent/walkthrough/writer.ts";
 import { openPdfBytes, pdfExtract } from "../agent/subagents/pdf-ops.ts";
@@ -21,7 +24,8 @@ import { extractPptx } from "./video-sources.ts";
 import { narrateScenes } from "./video-media.ts";
 import { refreshRuntimeStatus, runtimeStatus } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
-import { stores } from "./stores.ts";
+import { effectiveSettings, stores } from "./stores.ts";
+import { extraction } from "./chat-handler.ts";
 
 export const WALKTHROUGH_SOURCE_CAP = 60_000;
 const MAX_LINKED_CLAIMS = 200;
@@ -32,9 +36,11 @@ const NO_MAIN = "Set a Main model in Settings → Models.";
 export class WalkthroughInputError extends Error {}
 
 // globalThis: Next dev gives each route its own module copy.
-type WalkthroughGlobal = { running: Map<string, AbortController>; audio: Map<string, Promise<WtChapterAudio>> };
+/** graph: each walkthrough's queue of played chapters waiting to be extracted. */
+type WalkthroughGlobal = { running: Map<string, AbortController>; audio: Map<string, Promise<WtChapterAudio>>; graph: Map<string, Promise<void>> };
 const g = globalThis as typeof globalThis & { __jltWalkthroughs?: WalkthroughGlobal };
-const W = (g.__jltWalkthroughs ??= { running: new Map(), audio: new Map() });
+const W = (g.__jltWalkthroughs ??= { running: new Map(), audio: new Map(), graph: new Map() });
+W.graph ??= new Map(); // a dev server's global from before the queue existed
 
 const read = (id: string) => readWalkthrough(id);
 const save = (r: WalkthroughRecord) => saveRecord(r);
@@ -89,10 +95,15 @@ export function walkthroughCost(r: Pick<WalkthroughRecord, "usage">): number | n
 	return r.usage.write ? jobCost({ usage: r.usage.write }) : null;
 }
 
-export function deleteWalkthrough(id: string): boolean {
+/** preserve-graph keeps what its chapters added to the graph; delete-nodes also removes it, keeping
+ *  knowledge other sources support. Either way its coverage goes. */
+export function deleteWalkthrough(id: string, mode: ChatDeleteMode): boolean {
 	W.running.get(id)?.abort();
 	W.running.delete(id);
-	return deleteWalkthroughRecord(id);
+	abortExtraction(id);
+	if (!deleteWalkthroughRecord(id)) return false;
+	deleteSourcesTraces(stores.graphStore, new Set([id]), mode);
+	return true;
 }
 
 // --- Uploads ---------------------------------------------------------------------------
@@ -203,6 +214,36 @@ export function answerWalkthroughPause(id: string, chapter: unknown, line: unkno
 	if (!pause) throw new WalkthroughInputError("There's no question there.");
 	if ((choice as number) < 0 || (choice as number) >= pause.choices.length) throw new WalkthroughInputError("That choice isn't one of the options.");
 	return save({ ...r, answers: { ...r.answers, [pauseKey(chapter as number, line as number)]: choice as number } });
+}
+
+// --- The knowledge graph ---------------------------------------------------------------
+
+/** The learner played a chapter through to its end: queue its extraction into the graph, unless
+ *  automatic extraction is off. Chapters already extracted are skipped by the pipeline. */
+export function walkthroughChapterPlayed(id: string, chapter: unknown): void {
+	const r = read(id);
+	if (!r?.walkthrough || r.status !== "ready") throw new WalkthroughInputError("That walkthrough isn't ready.");
+	if (!Number.isInteger(chapter) || (chapter as number) < 0 || (chapter as number) >= r.walkthrough.chapters.length) throw new WalkthroughInputError("There's no chapter there.");
+	if (!extractionEnabled(effectiveSettings().graph)) return;
+	const n = chapter as number;
+	const job = async () => {
+		const now = read(id);
+		if (!now?.walkthrough) return;
+		await extraction.extractWalkthroughChapter({
+			id, title: now.title, chapter: n, chapters: now.walkthrough.chapters.length,
+			chapterTitle: now.walkthrough.chapters[n]?.title ?? "", text: chapterGraphText(now.walkthrough, n),
+		});
+	};
+	const next = (W.graph.get(id) ?? Promise.resolve()).then(job).catch((err: unknown) => {
+		// Without a model or key the chapter stays uncovered, so playing it again retries.
+		if (err instanceof ModelsNotConfiguredError || err instanceof ProviderKeyMissingError) {
+			console.info(`[walkthrough ${id}] chapter ${n + 1} not extracted — ${err.message}`);
+			return;
+		}
+		console.error(`[walkthrough ${id}] chapter ${n + 1} extraction failed:`, err);
+	});
+	W.graph.set(id, next);
+	void next.finally(() => { if (W.graph.get(id) === next) W.graph.delete(id); });
 }
 
 // --- Narration -------------------------------------------------------------------------

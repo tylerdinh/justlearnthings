@@ -10,6 +10,8 @@ export type Claim = {
 	sessions: string[];
 	/** Imported notes source ids that touched the claim. */
 	files: string[];
+	/** Walkthrough ids whose played chapters touched the claim. */
+	walkthroughs: string[];
 };
 
 /** A stored argument: premises jointly imply the conclusion. */
@@ -29,21 +31,24 @@ export type GraphModel = {
 	groups: GroupNode[];
 	sessions: Record<string, string>;
 	fileSources: Record<string, string>;
+	walkthroughs: Record<string, string>;
 };
 
 export const groupKey = (path: readonly string[]) => path.join("\u0000");
 
 const basename = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
-type SnapshotPart = Pick<GraphSnapshot, "propositions" | "chains" | "sessions" | "fileSources" | "nodeSessions">;
+type SnapshotPart = Pick<GraphSnapshot, "propositions" | "chains" | "sessions" | "fileSources" | "walkthroughs" | "nodeSessions">;
 
-/** The default grouping: the claim's first lesson, else its first notes file. */
+/** The default grouping: the claim's first lesson, else its first notes file, else its first walkthrough. */
 export function lessonGroup(snap: SnapshotPart) {
-	return (claim: Pick<Claim, "sessions" | "files">): string[] => {
+	return (claim: Pick<Claim, "sessions" | "files" | "walkthroughs">): string[] => {
 		const session = claim.sessions[0];
 		if (session) return [snap.sessions[session] || "Untitled lesson"];
 		const file = claim.files[0];
 		if (file) return [basename(snap.fileSources[file] ?? file)];
+		const walkthrough = claim.walkthroughs[0];
+		if (walkthrough) return [snap.walkthroughs[walkthrough] || "Untitled walkthrough"];
 		return ["Unsorted"];
 	};
 }
@@ -58,6 +63,7 @@ export function buildGraphModel(snap: SnapshotPart, groupOf?: (claim: Omit<Claim
 			statement: p.statement,
 			sessions: touched.filter((id) => snap.sessions[id] !== undefined),
 			files: touched.filter((id) => snap.fileSources[id] !== undefined),
+			walkthroughs: touched.filter((id) => snap.walkthroughs[id] !== undefined),
 		};
 		return { ...base, group: pick(base) };
 	});
@@ -82,7 +88,7 @@ export function buildGraphModel(snap: SnapshotPart, groupOf?: (claim: Omit<Claim
 		}
 	}
 	const groups = [...groupMap.values()].sort((a, b) => a.depth - b.depth || b.members.length - a.members.length || a.name.localeCompare(b.name));
-	return { claims, byId, args, premisesOf, conclusionsOf, groups, sessions: snap.sessions, fileSources: snap.fileSources };
+	return { claims, byId, args, premisesOf, conclusionsOf, groups, sessions: snap.sessions, fileSources: snap.fileSources, walkthroughs: snap.walkthroughs };
 }
 
 /** Everything upstream (premises, transitively) and downstream

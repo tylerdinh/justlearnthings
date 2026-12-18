@@ -3,12 +3,14 @@ import { randomUUID } from "node:crypto";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import { getGraph, graphSessionIndex, graphSessionPropositions } from "../../core/graph.ts";
-import type { ChatStore, GraphStore } from "../../core/ports.ts";
+import type { ChatStore, GraphStore, WalkthroughSourceStore } from "../../core/ports.ts";
 import { createPropositionCandidateSearch, propositionCandidateBatch, type CandidateBatch, type CandidateProposition, type CandidateRequest } from "../../core/proposition-candidates.ts";
 
 export interface GraphToolContext {
 	chatStore: ChatStore;
 	graphStore: GraphStore;
+	/** Names walkthrough sessions; without it they're listed as files named by id. */
+	walkthroughStore?: WalkthroughSourceStore;
 }
 
 const listSessionsInput = Type.Object({});
@@ -16,21 +18,21 @@ const listSessionsInput = Type.Object({});
 const listPropositionsInput = Type.Object({
 	session: Type.String({
 		minLength: 1,
-		description: "The session's id exactly as list_sessions reported it (a chat id or a notes source id)",
+		description: "The session's id exactly as list_sessions reported it (a chat id, a notes source id or a walkthrough id)",
 	}),
 });
 
 // The prober sees names and dates only, never statement text: the map's organization is its
 // business, the prose is not.
 export function proberGraphTools(ctx: GraphToolContext): Record<string, AgentTool<any>> {
-	const deps = { chatStore: ctx.chatStore, graphStore: ctx.graphStore };
+	const deps = { chatStore: ctx.chatStore, graphStore: ctx.graphStore, walkthroughStore: ctx.walkthroughStore };
 	return {
 		list_sessions: {
 			name: "list_sessions",
 			label: "list_sessions",
 			description:
-				"List the sessions of the learner's persistent knowledge graph — every chat or imported-notes file that ever contributed a proposition, most recent first. The map is organized into birth-session clusters (propositions grouped by the session they were first learned in), and session names are those clusters' labels. " +
-				"Each line: the session's name, kind (chat/file), how many propositions were born in it, its dates, and its id — use that id with list_propositions. " +
+				"List the sessions of the learner's persistent knowledge graph — every chat, imported-notes file or walkthrough that ever contributed a proposition, most recent first. The map is organized into birth-session clusters (propositions grouped by the session they were first learned in), and session names are those clusters' labels. " +
+				"Each line: the session's name, kind (chat/file/walkthrough), how many propositions were born in it, its dates, and its id — use that id with list_propositions. " +
 				"Reading this first shows what he has already covered and when, before you probe anything.",
 			parameters: listSessionsInput,
 			execute: serverExecute("list_sessions", listSessionsInput, async (): Promise<string> => {
@@ -82,7 +84,7 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 	initialCandidates: AuditorCandidateBatch;
 	tools: Record<string, AgentTool<any>>;
 } {
-	const deps = { chatStore: ctx.chatStore, graphStore: ctx.graphStore };
+	const deps = { chatStore: ctx.chatStore, graphStore: ctx.graphStore, walkthroughStore: ctx.walkthroughStore };
 	const findInput = Type.Object({
 		propositions: Type.Array(Type.Object({
 			id: Type.String({ minLength: 1, description: "An id from the proposed findings. Its name, statement and aliases are searched automatically." }),
@@ -139,7 +141,7 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 			name: "list_sessions",
 			label: "list_sessions",
 			description:
-				"List the knowledge graph's birth sessions — every chat or imported-notes file that ever contributed a proposition. " +
+				"List the knowledge graph's birth sessions — every chat, imported-notes file or walkthrough that ever contributed a proposition. " +
 				"Each line: name, kind, proposition count, id. Use the id with list_propositions to see what a session covered.",
 			parameters: Type.Object({}),
 			execute: serverExecute("list_sessions", Type.Object({}), async (): Promise<string> => {

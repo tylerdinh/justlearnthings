@@ -115,6 +115,7 @@ export interface FolderDeletionScope {
 	parentId: string | null;
 	folderIds: string[];
 	chatIds: string[];
+	/** Imported notes and walkthroughs: they move to the folder's parent. */
 	noteIds: string[];
 }
 
@@ -131,7 +132,7 @@ export function folderDeletionScope(directory: SourceDirectory, folderId: string
 		const placed = placementOf(organization, source.id)?.folderId;
 		if (placed == null || !inside.has(placed)) continue;
 		if (source.kind === "chat") chatIds.push(source.id);
-		if (source.kind === "notes") noteIds.push(source.id);
+		if (source.kind === "notes" || source.kind === "walkthrough") noteIds.push(source.id);
 	}
 	return { parentId: folder.parentId, folderIds, chatIds: chatIds.sort(), noteIds: noteIds.sort() };
 }

@@ -46,7 +46,7 @@ export function GraphSourcesGroups() {
 					{sources.map((s) => {
 						const n = counts.get(s.id) ?? 0;
 						return (
-							<SettingsRow key={s.id} label={s.label ?? s.filePath ?? s.id} hint={`${s.kind === "notes" ? "Notes" : "Lesson"}, ${n} ${n === 1 ? "claim" : "claims"}`} testid={`source-row-${s.id}`}>
+							<SettingsRow key={s.id} label={s.label ?? s.filePath ?? s.id} hint={`${s.kind === "notes" ? "Notes" : s.kind === "walkthrough" ? "Walkthrough" : "Lesson"}, ${n} ${n === 1 ? "claim" : "claims"}`} testid={`source-row-${s.id}`}>
 								<button type="button" className={quiet} onClick={() => setDeleting(s)}>Delete</button>
 							</SettingsRow>
 						);

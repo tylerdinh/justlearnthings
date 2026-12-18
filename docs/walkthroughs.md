@@ -28,22 +28,30 @@ Each chapter is narrated the first time you reach it, and the next one starts in
 - To install the tools (about 2.3 GB), click **Download tools** on the New walkthrough form, or **Set up natural narration** next to "narrated by your browser's voice" in the player. New video offers the same download.
 - If the install finishes while you watch, the narrator takes over from the next chapter. The chapter playing keeps the browser's voice until you replay it.
 
+## Knowledge graph
+
+Each chapter you play through to its end is added to your knowledge graph in the background, as a lesson's steps are. Jumping around in the chapter list doesn't count, and replaying a chapter that's already been added does nothing.
+
+- The graph reads the chapter's narration, its board writing, and each pause's question with its right answer and explanation. Wrong choices aren't read.
+- Once a chapter has been added, the walkthrough is listed as a source, tagged "walkthrough", in the chains browser and in Settings → Knowledge graph. Its claims link back to it.
+- This follows the same automatic-extraction switch as lessons, and it needs an extractor and auditor model. If one is missing, the chapter is skipped and added the next time you play it.
+- To delete a walkthrough, use its row's context menu in the sidebar. The dialog asks whether to **Also remove its graph traces**. That's off by default, so its claims stay. Deleting it as a graph source removes its claims, and **Also delete…** removes the walkthrough too.
+
 ## Storage
 
 Each walkthrough lives in `<data>/walkthroughs/<id>/`:
 
-- `walkthrough.json`: the settings, chapters, your answers and usage;
+- `walkthrough.json`: the settings, chapters, your answers and usage, including the graph extraction runs;
 - `files/`: the notes it was written from;
 - `audio/ch<N>/`: one mp3 per line plus `durations.json` with cue times.
-
-Delete a walkthrough from its row's context menu in the sidebar.
 
 ## For developers
 
 - **Data model and validator**: `src/core/walkthroughs.ts`. It covers chapters, lines (`say` or `pause`), the board and art actions, and every rule the writer must meet.
 - **Writer**: `src/agent/walkthrough/writer.ts`, with the tool schema, the system prompt and an example.
 - **Prose versus math**: board text, table cells, choices, explanations and titles are plain text with `$...$` for math. A backslash belongs only inside `$...$` (`max_value`, not `max\_value`), and narration has none. The validator refuses a stray one (`strayBackslash`, `PROSE_RULE` in `src/core/walkthroughs.ts`), and the player shows an old `\_` or `\%` as the plain character. The board's MathJax loads `textmacros`, so the escapes `textTex` adds inside `\text{}` render as the characters.
-- **Server**: `src/server/walkthroughs.ts` (writing, answers, narration through `narrateScenes` in `src/server/video-media.ts`) and the routes under `app/api/walkthroughs/`.
+- **Server**: `src/server/walkthroughs.ts` (writing, answers, narration through `narrateScenes` in `src/server/video-media.ts`, and played chapters for the graph) and the routes under `app/api/walkthroughs/`.
+- **Knowledge graph**: the player's `onChapterEnd` posts to `/api/walkthroughs/<id>/chapter-played`. `walkthroughChapterPlayed` queues `extractWalkthroughChapter` (`src/agent/subagents/extraction.ts`) on `chapterGraphText`, and coverage is keyed by the walkthrough id. The graph, and the tutor's `list_sessions` tool, read walkthroughs through the `WalkthroughSourceStore` port. Plan: [docs/plans/2026-12-17-walkthrough-graph-contributions.md](plans/2026-12-17-walkthrough-graph-contributions.md).
 - **Player**: `components/walkthroughs/player/` (the engine, ported from the math tutor) and `components/walkthroughs/walkthrough-player.tsx`.
 - **Pages**: `app/walkthroughs/` and `components/walkthroughs/`.
 - **Plan**: [docs/plans/2026-12-07-walkthroughs.md](plans/2026-12-07-walkthroughs.md).

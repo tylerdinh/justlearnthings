@@ -7,6 +7,7 @@
 // equations in LaTeX that write on and transform part by part. The art pane (left) draws graphs,
 // plots, points and shapes that move as animation variables change; it is 480 units wide and
 // 360 tall with (0, 0) at the top left. Expressions use calculator notation (`expressionNames`).
+import type { ExtractionRunUsage } from "./contracts/chat.ts";
 import type { JobUsage } from "./contracts/jobs.ts";
 import type { PracticeFile, PracticeTopic, StepTime } from "./practice.ts";
 
@@ -422,6 +423,37 @@ export function predictionScore(record: Pick<WalkthroughRecord, "walkthrough" | 
 	return { right, total: pauses.length };
 }
 
+// --- The knowledge graph ---------------------------------------------------------------
+
+function boardLines(a: WtAction): string[] {
+	switch (a.op) {
+		case "heading": return [`## ${plainProse(a.text)}`];
+		case "text": return [plainProse(a.text)];
+		case "item": return [`- ${plainProse(a.text)}`];
+		case "math": return [`$$${a.parts.join(" ")}$$`];
+		case "transform": return [`$$${a.to.join(" ")}$$`];
+		case "table": {
+			const row = (cells: string[]) => `| ${cells.map((c) => plainProse(c).replace(/\|/g, "\\|")).join(" | ")} |`;
+			return [row(a.header), `|${a.header.map(() => " --- ").join("|")}|`, ...a.rows.map(row)];
+		}
+		default: return [];
+	}
+}
+
+/** What the graph's extractor reads of a chapter, in playing order: narration, board writing, and each
+ *  pause's question with its right answer and why (wrong choices and art labels left out). */
+export function chapterGraphText(w: Walkthrough, chapter: number): string {
+	const out: string[] = [];
+	for (const line of w.chapters[chapter]?.lines ?? []) {
+		if (line.pause) {
+			const p = line.pause;
+			out.push(`Question: ${spokenText(line)}`, `Answer: ${plainProse(p.choices[p.answer] ?? "")}`, `Why: ${plainProse(p.explain)}`);
+		} else if (line.say !== undefined) out.push(spokenText(line));
+		for (const a of line.do ?? []) out.push(...boardLines(a));
+	}
+	return out.filter((l) => l.trim() !== "").join("\n");
+}
+
 // --- The record ------------------------------------------------------------------------
 
 export type WalkthroughStatus = "writing" | "ready" | "failed";
@@ -460,6 +492,8 @@ export interface WalkthroughRecord {
 	usage: { write?: JobUsage };
 	/** provider:id */
 	models?: { write?: string };
+	/** Knowledge-graph extraction runs of played chapters. Append-only, idempotent per startedAt. */
+	extractions?: ExtractionRunUsage[];
 }
 
 /** A walkthrough in the sidebar and lists. */
