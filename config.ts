@@ -24,6 +24,8 @@ export const PRACTICE_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "pr
 
 export const VIDEOS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "videos");
 
+export const WALKTHROUGHS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "walkthroughs");
+
 export const ONBOARDING_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "onboarding.json");
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";

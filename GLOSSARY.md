@@ -19,7 +19,7 @@ A vertical narrated video of 1 minute that teaches one idea.
 _Avoid_: Reel, clip, 1-minute video
 
 **Narrator**:
-The one synthetic voice that speaks every video. The learner can't pick or change it.
+The one synthetic voice that speaks every video and walkthrough. The learner can't pick or change it.
 _Avoid_: Voice (in the prompts that means the teacher's writing tone), TTS voice, cloned voice
 
 ### Practice
@@ -51,3 +51,9 @@ A keyword whose questions scored 75% or more.
 
 **Growth area**:
 A keyword whose questions scored below 75%.
+
+### Walkthroughs
+
+**Walkthrough**:
+A narrated, animated explainer in chapters that plays in the app: math writes itself on, equations transform, graphs and shapes move with the voice, and multiple-choice predict pauses stop it until the learner answers. The Walkthroughs pages are about walkthroughs.
+_Avoid_: Interactive lesson, lesson (for this), video
