@@ -135,6 +135,7 @@ export function WalkthroughScreen({ id, initial }: { id: string; initial?: Walkt
 								answers={r.answers}
 								voiceLabel={voiceName(r)}
 								onAnswer={(chapter, line, choice) => { void walkthroughActions.answer(r.id, chapter, line, choice).then(setData).catch(() => {}); }}
+								onChapterEnd={(chapter) => { void walkthroughActions.chapterPlayed(r.id, chapter).catch(() => {}); }}
 								end={(replay) => <EndCard r={r} replay={replay} onPractice={practice} onDiscuss={discuss} />}
 							/>
 							{lesson.failed && <p role="alert" className="mt-3 font-ui text-[13px] text-error">Couldn&apos;t open the lesson. Try again.</p>}

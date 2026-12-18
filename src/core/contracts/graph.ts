@@ -142,6 +142,8 @@ export interface GraphSnapshot {
 	sessions: Record<string, string>;
 	/** Notes source id → file path. */
 	fileSources: Record<string, string>;
+	/** Walkthrough id → title. */
+	walkthroughs: Record<string, string>;
 	/** nodeId → chatIds. */
 	nodeSessions: Record<string, string[]>;
 	/** Propositions grouped by the session that created them; independent of layout. */

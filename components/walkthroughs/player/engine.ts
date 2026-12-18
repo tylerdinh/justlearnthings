@@ -29,7 +29,7 @@ export interface Engine {
 	destroy(): void;
 }
 
-export function createEngine(id: string, walkthrough: Walkthrough, els: EngineElements, onChange: () => void): Engine {
+export function createEngine(id: string, walkthrough: Walkthrough, els: EngineElements, onChange: () => void, onChapterEnd?: (chapter: number) => void): Engine {
 	const board = new Board(els.board);
 	const art = new Art(els.art);
 	const audio = new Map<number, (WtLineAudio | null)[] | null | "loading">();
@@ -88,6 +88,7 @@ export function createEngine(id: string, walkthrough: Walkthrough, els: EngineEl
 		narrate,
 		clips,
 		audioWait: AUDIO_WAIT_SECONDS,
+		onChapterEnd: (chapter) => { if (!destroyed) onChapterEnd?.(chapter); },
 		onChange: () => {
 			if (destroyed) return;
 			onChange();

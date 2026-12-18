@@ -3,6 +3,8 @@ import * as path from "node:path";
 import { randomBytes } from "node:crypto";
 import { WALKTHROUGHS_DIR } from "../../config.ts";
 import type { PracticeFile, PracticeFileKind } from "../core/practice.ts";
+import type { ExtractionRunUsage } from "../core/contracts.ts";
+import type { WalkthroughSourceStore } from "../core/ports.ts";
 import type { WalkthroughRecord } from "../core/walkthroughs.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 import { safeFileName } from "./practice.ts";
@@ -47,6 +49,25 @@ export function writeWalkthrough(record: WalkthroughRecord): WalkthroughRecord {
 	writeFileAtomicSync(recordFile(record.id), `${JSON.stringify(next, null, "\t")}\n`);
 	return next;
 }
+
+/** Writes without touching updatedAt, for bookkeeping the learner didn't do. */
+function writeQuietly(record: WalkthroughRecord): void {
+	writeFileAtomicSync(recordFile(record.id), `${JSON.stringify(record, null, "\t")}\n`);
+}
+
+export const walkthroughSourceStore: WalkthroughSourceStore = {
+	titleOf: (id) => readWalkthrough(id)?.title ?? null,
+	list: () => listWalkthroughRecords().map((r) => ({ id: r.id, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt })),
+	rename(id, title) {
+		const r = readWalkthrough(id);
+		if (r) writeWalkthrough({ ...r, title });
+	},
+	appendExtractionUsage(id: string, entry: ExtractionRunUsage) {
+		const r = readWalkthrough(id);
+		if (!r || r.extractions?.some((x) => x.startedAt === entry.startedAt)) return;
+		writeQuietly({ ...r, extractions: [...(r.extractions ?? []), entry] });
+	},
+};
 
 export function listWalkthroughRecords(): WalkthroughRecord[] {
 	let names: string[] = [];

@@ -27,6 +27,9 @@ export interface PlayerOptions {
 	/** A chapter's clips if they've arrived, else undefined (still coming) or null (none). */
 	clips: (chapter: number) => (LineAudio | null)[] | null | undefined;
 	onChange: () => void;
+	/** The learner played a chapter through to its end: its last line finished, or they continued past
+	 *  a pause that ends it. Jumping between chapters or lines never counts. */
+	onChapterEnd?: (chapter: number) => void;
 	/** Schedules the next tick while playing; tests call `tick` themselves. */
 	frame?: (cb: () => void) => void;
 	now?: () => number;
@@ -253,6 +256,7 @@ export class Player {
 		this.gapUntil = null;
 		this.stopNarration();
 		const lines = this.lesson.chapters[this.chapter]!.lines;
+		if (this.line + 1 >= lines.length) this.opts.onChapterEnd?.(this.chapter);
 		if (this.line + 1 < lines.length) {
 			this.line += 1;
 			this.startLine();

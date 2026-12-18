@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PracticeFile, WalkthroughConfig, WalkthroughRecord, WalkthroughSummary } from "@/src/core";
+import type { ChatDeleteMode, PracticeFile, WalkthroughConfig, WalkthroughRecord, WalkthroughSummary } from "@/src/core";
 
 export const WALKTHROUGHS_CHANGED = "jlt:walkthroughs-changed";
 export const notifyWalkthroughsChanged = () => window.dispatchEvent(new Event(WALKTHROUGHS_CHANGED));
@@ -41,8 +41,14 @@ export const walkthroughActions = {
 		notifyWalkthroughsChanged();
 		return out;
 	},
-	remove: async (id: string) => {
-		const res = await fetch(`/api/walkthroughs/${id}`, { method: "DELETE" });
+	/** Adds the chapter to the knowledge graph in the background. */
+	chapterPlayed: async (id: string, chapter: number) => {
+		const res = await post(`/api/walkthroughs/${id}/chapter-played`, { chapter });
+		if (!res.ok) await json(res);
+	},
+	/** delete-nodes also removes what its chapters added to the graph. */
+	remove: async (id: string, mode: ChatDeleteMode) => {
+		const res = await fetch(`/api/walkthroughs/${id}?mode=${mode}`, { method: "DELETE" });
 		if (!res.ok && res.status !== 404) throw new Error("Couldn't delete it.");
 		notifyWalkthroughsChanged();
 	},

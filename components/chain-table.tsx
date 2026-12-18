@@ -21,6 +21,7 @@ import { TopBar } from "@/components/top-bar";
 import { SearchField } from "@/components/ui/search-field";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
 import { DeleteSourceDialog } from "@/components/delete-source-dialog";
+import { notifyWalkthroughsChanged } from "@/components/walkthroughs/walkthrough-api";
 import { LatexGlyph } from "@/components/latex-glyph";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeSelectionSpacer, TreeSeparator, treeBranchLayout, treeColumnLayout, treeRowLayout } from "./tree-presentation";
@@ -36,7 +37,7 @@ interface ClusterGroup {
 	key: string;
 	birth: string | null;
 	label: string | null;
-	kind: "chat" | "notes" | null;
+	kind: "chat" | "notes" | "walkthrough" | null;
 	chains: ReturnType<typeof chainsForSelection>;
 	nodeIds: string[];
 	newestCreatedAt: string;
@@ -347,7 +348,7 @@ export function ChainTableBody({
 								{onOrganizationChange && group.birth && group.kind !== null
 									? <EditableSourceName name={group.label ?? ""} muted={empty} onSave={(name) => onOrganizationChange({ action: "rename-source", id: group.birth!, name })} />
 									: <span className={`min-w-0 flex-1 truncate text-sm font-medium${empty ? " text-muted-foreground/60" : ""}`}>{group.label ?? <span className="text-muted-foreground/60">unlabeled</span>}</span>}
-								{group.kind === "notes" && <span className="text-[11px] uppercase tracking-widest text-muted-foreground/60">notes</span>}
+								{(group.kind === "notes" || group.kind === "walkthrough") && <span className="text-[11px] uppercase tracking-widest text-muted-foreground/60">{group.kind}</span>}
 								<TreeCell widthClassName="w-14" align="right" className="text-xs tabular-nums text-muted-foreground">
 									{group.nodeIds.length}
 								</TreeCell>
@@ -631,6 +632,7 @@ export function ChainTableOverlay({
 				if (action.action === "rename-source") {
 					const entry = (body as SourceDirectory).sources.find((s) => s.id === action.id);
 					window.dispatchEvent(new CustomEvent(entry?.kind === "chat" ? "lh:chat-renamed" : "lh:source-renamed", { detail: { id: action.id, title: action.name } }));
+					if (entry?.kind === "walkthrough") notifyWalkthroughsChanged();
 				}
 				return typeof body.createdFolderId === "string" ? body.createdFolderId : undefined;
 			} catch (error) { setDirectoryFailure(error instanceof Error ? error.message : String(error)); throw error; }

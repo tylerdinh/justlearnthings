@@ -261,6 +261,12 @@ export const NOTES_PREAMBLE =
 	"author's personal notes, rendered in reading order — and report what it teaches as findings for the " +
 	"learner's global knowledge graph, building on everything already extracted from this source.";
 
+export const WALKTHROUGH_PREAMBLE =
+	"You are the extraction stage of a learning application. You read one chapter of a source — a narrated " +
+	"walkthrough the learner watched, rendered as its narration, board writing and predict questions in playing " +
+	"order — and report what it teaches as findings for the learner's global knowledge graph, building on " +
+	"everything already extracted from this source.";
+
 // Separate sections so each front door can own its goal and selection wording without changing
 // either assembled prompt.
 export const EXTRACTION_CORE = {
@@ -295,16 +301,19 @@ function composeExtractionInstructions(preamble: string, goal: string, selection
 	return `${preamble}\n\n${goal}\n${EXTRACTION_CORE.entailment}\n\n${EXTRACTION_CORE.knowledge}\n\n${selection} ${EXTRACTION_CORE.standalone}\n\n${EXTRACTION_CORE.continuation}\n\n${EXTRACTION_CORE.submission}`;
 }
 
-// Notes get their own goal and selection: they need not be a complete, argument-driven lesson.
-export const EXTRACTOR_INSTRUCTIONS = `${composeExtractionInstructions(
-	SESSION_PREAMBLE,
-	`THE GOAL: uncover the source's CORE IDEAS and show how everything derives from the foundations. The
+// A lesson's goal and selection; walkthroughs teach by arguing too, so they share them.
+const SESSION_GOAL = `THE GOAL: uncover the source's CORE IDEAS and show how everything derives from the foundations. The
 source teaches by arguing — ideas worked out from other ideas, down to a foundation the rest stands on.
-Your deliverable is twofold: the core ideas themselves, and the chains of reasoning that derive them.`,
-	`Extract the load-bearing ideas of the subject — what a reference on it would teach — not the full run
+Your deliverable is twofold: the core ideas themselves, and the chains of reasoning that derive them.`;
+const SESSION_SELECTION = `Extract the load-bearing ideas of the subject — what a reference on it would teach — not the full run
 of the discourse. An idea earns its place only when the source's arguments run through it — examples,
-notation glosses, and restatements that no argument needs are not core ideas.`,
-)}\n\n${SESSION_MESSAGE_ID_RULE}`;
+notation glosses, and restatements that no argument needs are not core ideas.`;
+
+// Notes get their own goal and selection: they need not be a complete, argument-driven lesson.
+export const EXTRACTOR_INSTRUCTIONS = `${composeExtractionInstructions(SESSION_PREAMBLE, SESSION_GOAL, SESSION_SELECTION)}\n\n${SESSION_MESSAGE_ID_RULE}`;
+
+// No message ids: a walkthrough chapter is one passage, so its findings carry source-level provenance.
+export const WALKTHROUGH_EXTRACTOR_INSTRUCTIONS = composeExtractionInstructions(WALKTHROUGH_PREAMBLE, SESSION_GOAL, SESSION_SELECTION);
 
 export const NOTES_EXTRACTOR_INSTRUCTIONS = composeExtractionInstructions(
 	NOTES_PREAMBLE,
@@ -375,6 +384,7 @@ function runNotesExtractor(
 	existingIds: ReadonlySet<string>,
 	signal: AbortSignal | undefined,
 	onStep: (usage: Usage, model: string, step: number, finishReason: string, tools: string) => void,
+	instructions = NOTES_EXTRACTOR_INSTRUCTIONS,
 ): Promise<NotesFindings> {
 	return runSubmitAgent<FindingsSubmit>({
 		role: "extractor",
@@ -385,7 +395,7 @@ function runNotesExtractor(
 		parameters: findingsSchema,
 		fill: fillNotesFindings,
 		validate: (value) => validateFindingsChains(value, existingIds),
-		systemPrompt: withFieldList(NOTES_EXTRACTOR_INSTRUCTIONS),
+		systemPrompt: withFieldList(instructions),
 		prompt,
 		engine,
 		signal,
@@ -450,15 +460,17 @@ function runAuditor(
 // compatibility (worker-request admission happens inside the model stream).
 export type ExtractionPhase = "queued" | "extracting" | "waiting" | "auditing" | "merging";
 
+export type ExtractionKind = "chat" | "notes" | "walkthrough";
+
 export interface RunningExtraction {
 	/** The source id, and the abort key. The registry key adds "#i" for chunk jobs, so this stays
 	 *  source-scoped. */
 	chatId: string;
 	/** Present only when the source fanned out (n > 1). */
 	part?: { i: number; n: number };
-	/** Chats bill their chat record; notes bill the source record. */
-	kind: "chat" | "notes";
-	/** The file path for notes imports; chat runs fall back to the chat store. */
+	/** Chats bill their chat record; notes bill the source record; walkthroughs bill the walkthrough. */
+	kind: ExtractionKind;
+	/** The file path for notes imports, "<title> · chapter N" for walkthroughs; chat runs fall back to the chat store. */
 	label?: string;
 	phase: ExtractionPhase;
 	startedAt: number;
@@ -532,6 +544,18 @@ export interface NotesImportInput {
 	text: string;
 }
 
+export interface WalkthroughChapterInput {
+	/** The walkthrough id: the source's identity and provenance. */
+	id: string;
+	title: string;
+	/** 0-based. */
+	chapter: number;
+	chapters: number;
+	chapterTitle: string;
+	/** `chapterGraphText`: also what the coverage fingerprint hashes. */
+	text: string;
+}
+
 /** A notes import did not finish. Earlier graph writes and billed usage are
  * retained; partialStats describe known merges, not an all-or-nothing result. */
 export class NotesImportError extends Error {
@@ -552,6 +576,9 @@ export interface ExtractionPipeline {
 	/** The source id is deterministic per file path, so re-importing a file re-runs against the
 	 *  same source identity. */
 	importNotes(input: NotesImportInput): Promise<EmissionStats>;
+	/** One played chapter of a walkthrough. A chapter whose text is already covered is a no-op;
+	 *  throws on failure, with no coverage written. */
+	extractWalkthroughChapter(input: WalkthroughChapterInput): Promise<EmissionStats>;
 }
 
 export function callUsage(usage: Usage): CallUsage {
@@ -600,7 +627,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 	function setPhase(
 		jobKey: string,
 		phase: ExtractionPhase,
-		kind: "chat" | "notes",
+		kind: ExtractionKind,
 		label?: string,
 		part?: { i: number; n: number },
 	): void {
@@ -636,7 +663,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 	// The auditor reads the live graph, so two concurrent audits could each mint the same duplicate
 	// node: audit+merge runs one job at a time, process-wide, FIFO. A waiter that aborts still
 	// resolves its link, so successors never hang.
-	async function withAuditLock<T>(jobKey: string, kind: "chat" | "notes", label: string | undefined, critical: () => Promise<T>): Promise<T> {
+	async function withAuditLock<T>(jobKey: string, kind: ExtractionKind, label: string | undefined, critical: () => Promise<T>): Promise<T> {
 		setPhase(jobKey, "waiting", kind, label);
 		const g = globalThis as typeof globalThis & LhExtractionGlobal;
 		const lock = (g.__lhAuditLock ??= { tail: Promise.resolve() });
@@ -712,7 +739,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		const t0 = performance.now();
 
 		// The auditor never sees the source or the passages, so messageId is left out.
-		const review = prepareAuditorReview({ chatStore, graphStore }, findings.propositions);
+		const review = prepareAuditorReview({ chatStore, graphStore, walkthroughStore: deps.walkthroughStore }, findings.propositions);
 		const auditResult = await runAuditor(
 			requireStageEngine("auditor"),
 			sourceId,
@@ -753,6 +780,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		// Usage ledgers key by source (run.chatId), not the job key. A chat deleted mid-run has no log
 		// to append to.
 		if (run.kind === "chat" && !chatStore.getChat(run.chatId)) return;
+		if (run.kind === "walkthrough" && deps.walkthroughStore?.titleOf(run.chatId) == null) return;
 		const entry: ExtractionRunUsage = {
 			startedAt: run.startedAt,
 			at: new Date().toISOString(),
@@ -764,11 +792,12 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 			},
 		};
 		if (run.kind === "notes") graphStore.appendSourceUsage(run.chatId, entry);
+		else if (run.kind === "walkthrough") deps.walkthroughStore?.appendExtractionUsage(run.chatId, entry);
 		else chatStore.appendExtractionUsage(run.chatId, entry);
 	}
 
 	async function runJob(
-		source: { id: string; kind: "chat" | "notes"; label?: string; part?: { i: number; n: number } },
+		source: { id: string; kind: ExtractionKind; label?: string; part?: { i: number; n: number } },
 		body: (jobKey: string) => Promise<EmissionStats>,
 	): Promise<EmissionStats> {
 		const jobKey = source.part ? `${source.id}#${source.part.i}` : source.id;
@@ -1075,6 +1104,91 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		}
 	}
 
-	return { runExtraction, importNotes };
+	async function walkthroughExtract(jobKey: string, sourceId: string, view: string): Promise<NotesFindings> {
+		const signal = runningExtractions.get(jobKey)?.controller.signal;
+		signal?.throwIfAborted(); // an abort during a sync gap ends the job here
+		const graph = getGraph(graphStore);
+		const digest = sourceDigest(graph, sourceId);
+		const prompt = digest === "" ? view : `${digest}\n\n${view}`;
+		console.info(`[extraction ${jobKey}] walkthrough extractor starting (${view.split("\n").length} lines${digest === "" ? "" : `, digest ${digest.split("\n").length} lines`})`);
+		const t0 = performance.now();
+		const findings = await runNotesExtractor(
+			requireStageEngine("extractor"),
+			sourceId,
+			prompt,
+			new Set(graph.nodes.map((n) => n.id)),
+			signal,
+			(usage, model, step, finishReason, tools) => {
+				recordStep(jobKey, "extractor", callUsage(usage), model);
+				console.info(`[extraction] extractor step ${step}: ${finishReason}, tools: ${tools}`);
+			},
+			WALKTHROUGH_EXTRACTOR_INSTRUCTIONS,
+		);
+		console.info(`[extraction ${jobKey}] walkthrough extractor done in ${Math.round(performance.now() - t0)}ms`);
+		return findings;
+	}
+
+	// Chunks run in order and the first failure ends the run. Coverage is written with the last chunk's
+	// merge, so a chapter that didn't finish stays uncovered and is extracted again when replayed.
+	async function extractWalkthroughChapter(input: WalkthroughChapterInput): Promise<EmissionStats> {
+		const { id } = input;
+		if (inFlight.has(id)) return { nodes: 0, chains: 0 };
+		inFlight.add(id);
+		const t0 = performance.now();
+		try {
+			const fp = crypto.createHash("sha256").update(input.text).digest("hex");
+			if (graphStore.readCoverage().some((e) => e.chatId === id && e.fp === fp)) {
+				console.info(`[extraction ${id}] chapter ${input.chapter + 1} already covered — no-op`);
+				return { nodes: 0, chains: 0 };
+			}
+			refuseIfStagesUnready();
+			const label = `${input.title} · chapter ${input.chapter + 1}`;
+			const chunks = chunkNotes(input.text, EXTRACTION_BATCH_TOKENS);
+			const stats: EmissionStats = { nodes: 0, chains: 0 };
+			for (const [chunkIndex, chunk] of chunks.entries()) {
+				const part = chunks.length > 1 ? { i: chunkIndex + 1, n: chunks.length } : undefined;
+				const last = chunkIndex === chunks.length - 1;
+				const head = `SOURCE (a narrated walkthrough the learner watched): ${input.title} — chapter ${input.chapter + 1} of ${input.chapters}: ${input.chapterTitle}`;
+				const view = `${head}${part ? ` (part ${part.i}/${part.n})` : ""}\n\n${chunk}`;
+				const merged = await runJob({ id, kind: "walkthrough", label, part }, async (jobKey) => {
+					setPhase(jobKey, "extracting", "walkthrough", label, part);
+					const findings = await walkthroughExtract(jobKey, id, view);
+					return withAuditLock(jobKey, "walkthrough", label, async () => {
+						setPhase(jobKey, "auditing", "walkthrough", label, part);
+						const auditResult = await audit(jobKey, id, findings);
+						setPhase(jobKey, "merging", "walkthrough", label, part);
+						// A walkthrough deleted mid-run must never merge.
+						if (deps.walkthroughStore?.titleOf(id) == null) {
+							const gone = new Error(`walkthrough deleted mid-run: ${id}`);
+							gone.name = "AbortError";
+							throw gone;
+						}
+						const foldedAt = new Date().toISOString();
+						const result = mergeFindings(id, findings, auditResult, { chatStore, graphStore }, {
+							foldedAt,
+							onResolved: tagResolved(findings),
+							...(last ? { coverage: [{ chatId: id, fp, tokens: Math.ceil(input.text.length / 4), foldedAt }] } : {}),
+						});
+						settleGraphLayout(graphStore);
+						console.info(`[extraction ${jobKey}] merged: ${result.nodes} nodes, ${result.chains ?? 0} chains`);
+						return result;
+					});
+				});
+				stats.nodes += merged.nodes;
+				stats.chains! += merged.chains ?? 0;
+				if (merged.droppedChains) stats.droppedChains = (stats.droppedChains ?? 0) + merged.droppedChains;
+			}
+			console.info(`[extraction ${id}] chapter ${input.chapter + 1} merged: ${stats.nodes} nodes, ${stats.chains ?? 0} chains (${Math.round(performance.now() - t0)}ms total, ${chunks.length} chunk job(s))`);
+			return stats;
+		} catch (err) {
+			console.error(`[extraction ${id}] walkthrough chapter ${input.chapter + 1} failed (${Math.round(performance.now() - t0)}ms):`, err);
+			throw err;
+		} finally {
+			inFlight.delete(id);
+			finishExtraction(id);
+		}
+	}
+
+	return { runExtraction, importNotes, extractWalkthroughChapter };
 }
 

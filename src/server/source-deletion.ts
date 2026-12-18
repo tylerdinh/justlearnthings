@@ -6,6 +6,7 @@ import { stores } from "./stores.ts";
 import { sourceDirectory } from "./source-organization.ts";
 import { deleteIdleChatRecord, runningWorkBlocker, settleChatsForDeletion } from "./chats.ts";
 import { graphRevision } from "./graph.ts";
+import { deleteWalkthrough } from "./walkthroughs.ts";
 
 export class SourceDeletionError extends Error {
 	constructor(message: string, public status = 400, public code = "invalid_source_deletion") { super(message); }
@@ -44,7 +45,11 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 			const outcome = deleteIdleChatRecord(entry.id);
 			if (!outcome.ok) throw new SourceDeletionError(outcome.error, outcome.status, outcome.code);
 			removed.add(entry.id);
-		} else if (entry.kind !== "chat") removed.add(entry.id);
+		} else if (entry.kind !== "chat") {
+			// Its traces are already gone, so either mode deletes the same.
+			if (entry.kind === "walkthrough" && request.deleteSessions) deleteWalkthrough(entry.id, "delete-nodes");
+			removed.add(entry.id);
+		}
 	}
 	const state = structuredClone(directory.organization);
 	state.placements = Object.fromEntries(Object.entries(state.placements).filter(([id]) => !removed.has(id)));

@@ -22,7 +22,8 @@ export interface SourceOrganization {
 }
 export interface SourceEntry {
 	id: string;
-	kind: "chat" | "notes" | "missing";
+	/** walkthrough: listed once a chapter has been extracted. */
+	kind: "chat" | "notes" | "walkthrough" | "missing";
 	/** Read projection only; session records remain the source of truth. */
 	chatKind?: ChatKind;
 	label: string | null;

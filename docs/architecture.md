@@ -113,14 +113,14 @@ The graph records objective propositions and jointly-entailing reasoning chains,
 
 ```mermaid
 flowchart LR
-    SOURCE[Teacher prose or imported notes] --> EXTRACT[Extractor]
+    SOURCE[Teacher prose, imported notes, or played walkthrough chapters] --> EXTRACT[Extractor]
     EXTRACT --> AUDIT[Identity auditor]
     AUDIT --> MERGE[Deterministic merge and simplification]
     MERGE --> LEDGERS[Graph and coverage ledgers]
     LEDGERS --> VIEW[Canvas and chains view]
 ```
 
-[`coverage.ts`](../src/core/coverage.ts) fingerprints teacher prose, including successful `send_to_user` text, by actual message ID. Learner text, thinking, questions, other tool results, and markers do not count. Automatic extraction is gated by `graph.enabled` and follows the lesson plan: when the learner answers a step's check (a `quiz` tagged with the step's `nodeId`) correctly, that step's teacher prose is extracted — the prose after the previous passed check (or the plan's presentation) up to that answer ([`stepSlots`](../src/core/coverage.ts)). Prose no passed check claims is extracted when the lesson ends: the plan's goal (sink) step is passed, or the learner submits in a different session. Practice never extracts. Rendering is a separate switch. Manual extraction/import routes do not themselves check the automatic-extraction switch.
+[`coverage.ts`](../src/core/coverage.ts) fingerprints teacher prose, including successful `send_to_user` text, by actual message ID. Learner text, thinking, questions, other tool results, and markers do not count. Automatic extraction is gated by `graph.enabled` and follows the lesson plan: when the learner answers a step's check (a `quiz` tagged with the step's `nodeId`) correctly, that step's teacher prose is extracted — the prose after the previous passed check (or the plan's presentation) up to that answer ([`stepSlots`](../src/core/coverage.ts)). Prose no passed check claims is extracted when the lesson ends: the plan's goal (sink) step is passed, or the learner submits in a different session. Practice never extracts. A walkthrough chapter is extracted when the learner plays it through to its end (`walkthroughChapterPlayed`, the same switch). Its text is `chapterGraphText`, extracted without message anchors, and its coverage is one fingerprint per chapter, keyed by the walkthrough id. Rendering is a separate switch. Manual extraction/import routes do not themselves check the automatic-extraction switch.
 
 The pipeline batches oldest uncovered messages without splitting one message. The batch budget is a fixed 4096 tokens. Each source's batches run serially; cross-source work can overlap under the shared request-level admission gate. A process-wide FIFO lock serializes audit through merge. These registries survive module entries through `globalThis`, not separate server processes.
 
