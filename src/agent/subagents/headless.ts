@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "../../../lib/svg-image-source";
+import { buildDemoSrcDoc } from "../../core/demo-document";
 
 export interface DemoRunResult {
 	consoleErrors: string[];
@@ -316,8 +317,11 @@ async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRun
 	return withBrowserPage(page => runDemoOnPage(page, html, opts));
 }
 
-// Exported for the demo runtime smoke script, which supplies its own page.
+// Exported for the demo runtime smoke script, which supplies its own page. Tests the document
+// the learner's frame runs (its CSP and network guards included), so a demo that depends on
+// something the frame blocks fails here, where the builder can fix it.
 export async function runDemoOnPage(page: import("puppeteer-core").Page, html: string, opts: RunDemoOptions = {}): Promise<DemoRunResult> {
+	const srcDoc = buildDemoSrcDoc(html);
 	const settleMs = opts.settleMs ?? 2000;
 	const consoleErrors: string[] = [];
 	const pageErrors: string[] = [];
@@ -336,7 +340,7 @@ export async function runDemoOnPage(page: import("puppeteer-core").Page, html: s
 	try {
 		let cleanup: (() => Promise<void>) | undefined;
 		try {
-			cleanup = await loadIsolatedPage(page, html);
+			cleanup = await loadIsolatedPage(page, srcDoc);
 			await new Promise((resolve) => setTimeout(resolve, settleMs));
 			if (opts.probe) {
 				try {

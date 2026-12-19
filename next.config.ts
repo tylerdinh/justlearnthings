@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 import { MAX_IMPORT_BODY_BYTES } from "./lib/notes-import-limits.ts";
 
 const nextConfig: NextConfig = {
+	// Sandboxed frames (walkthrough scenes, lesson demos) run model-written code; this stops them
+	// navigating themselves to another site (e.g. a fake login). Frames only: scripts are unaffected.
+	async headers() {
+		return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-src 'self'" }] }];
+	},
 	// The proxy limit is a buffer, not the real gate: the import route bounds its
 	// own reads. Without turbopackGc the Turbopack cache in .next only grows.
 	// Preloading every route at start holds up the desktop window's first page by

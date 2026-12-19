@@ -5,6 +5,7 @@ import { serverExecute } from "../tool-execute.ts";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 import type { DemoResult } from "../../core/contracts.ts";
+import { DEMO_CDN_HOSTS } from "../../core/demo-document.ts";
 import { getHeadless, type DemoRunResult, type HeadlessApi } from "./headless.ts";
 import { healToolRecord } from "../tools/heal.ts";
 
@@ -35,6 +36,10 @@ that runs it. You never see the lesson; the brief is everything you know.
 Runtime contract (the document runs in a sandboxed iframe, sandbox="allow-scripts", opaque origin):
 - Single file. Vanilla JS + Canvas 2D or SVG. CDN imports (e.g. a plotting or math library) are allowed
   when they genuinely help — but prefer dependency-free; you own the failure if a CDN import fails.
+- No network beyond those imports. Scripts, stylesheets, fonts and images load only from
+  ${DEMO_CDN_HOSTS.join(", ")}; fetch, XMLHttpRequest, WebSocket, WebRTC, form submission
+  and every other host are blocked, and the test reports a blocked request as a failure.
+- No nested frames: iframe, frame, object and embed elements are removed as soon as they're added.
 - NO localStorage, sessionStorage, or document.cookie — the sandbox makes them throw.
 - The parent sizes the iframe to the document height automatically; just build normal flowing layout.
   Make the demo fill the width and size its own height sensibly.

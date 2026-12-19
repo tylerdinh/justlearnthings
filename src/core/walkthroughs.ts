@@ -385,10 +385,36 @@ function chapterProblems(ch: WtChapter, c: number): string[] {
 	return out;
 }
 
+/** LaTeX commands that can attach links, styles or ids to math, or load code. The player also
+ *  filters them out; this keeps the writer from producing them. */
+const UNSAFE_TEX = /\\(mmlToken|href|url|class|cssId|style|data|require|unicode)(?![A-Za-z])/;
+
+/** Every string the player shows (a custom scene's html aside), checked for `UNSAFE_TEX`. */
+function unsafeTexProblems(w: Walkthrough): string[] {
+	const out: string[] = [];
+	const check = (value: unknown, where: string): void => {
+		if (typeof value === "string") {
+			const m = UNSAFE_TEX.exec(value);
+			if (m) out.push(`${where}: \\${m[1]} isn't allowed: it can attach links or styles to the math. Use ordinary LaTeX.`);
+		} else if (Array.isArray(value)) value.forEach((v) => check(v, where));
+		else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) if (k !== "html") check(v, where);
+	};
+	check(w.title, "title");
+	check(w.summary, "summary");
+	(Array.isArray(w.chapters) ? w.chapters : []).forEach((ch, c) => {
+		check(ch?.title, `chapter ${c + 1} title`);
+		(Array.isArray(ch?.lines) ? ch.lines : []).forEach((l, i) => {
+			check(l?.do, `chapter ${c + 1}, line ${i + 1}`);
+			check(l?.pause, `chapter ${c + 1}, line ${i + 1}, pause`);
+		});
+	});
+	return out;
+}
+
 /** Every problem at once, each naming its chapter and line, or null when the walkthrough is sound. */
 export function validateWalkthrough(w: Walkthrough, length: WalkthroughLength): string | null {
 	const L = WT_LIMITS;
-	const out: string[] = [];
+	const out: string[] = [...unsafeTexProblems(w)];
 	if (!isStr(w.title) || !w.title.trim()) out.push("Give the walkthrough a title.");
 	else if (w.title.length > L.title) out.push(`Keep the title under ${L.title} characters.`);
 	else out.push(...proseProblem(w.title, "title"));
