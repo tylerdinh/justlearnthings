@@ -165,6 +165,8 @@ Chats and graph-family files have separate version guards; absent stamps read as
 
 ## Host and providers
 
+Every page is served with `Content-Security-Policy: frame-src 'self'` (`next.config.ts`). It only restricts frames: it stops the sandboxed srcdoc frames that run model-written code (lesson demos, walkthrough scenes) from navigating themselves to another origin. It is not a script policy.
+
 Packaged Electron launches a private standalone Next child on loopback, sets data/auth paths, and loads a sandboxed renderer. Its navigation/permission and credential transport guards are desktop boundaries, not web multi-user authentication. [Desktop releases](desktop-release.md) covers tracing/packaging checks.
 
 [`models.ts`](../src/agent/models.ts) composes Pi providers and app bridges. Strong/Cheap/Vision slots have no factory model pins. Sessions retain explicit choices; background roles resolve independently. Missing configuration/readiness refuses rather than silently choosing another provider.

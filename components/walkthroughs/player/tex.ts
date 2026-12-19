@@ -6,17 +6,22 @@ import { mathjax } from "mathjax-full/js/mathjax.js";
 import { TeX } from "mathjax-full/js/input/tex.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
-import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
+import { HTMLHandler } from "mathjax-full/js/handlers/html/HTMLHandler.js";
+import { SafeHandler } from "mathjax-full/js/ui/safe/SafeHandler.js";
 import "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
 // \text{} reads \_ \% \& \# as the characters; without it MathJax shows them with their backslash.
 import "mathjax-full/js/input/tex/textmacros/TextMacrosConfiguration.js";
 
 const adaptor = liteAdaptor();
-RegisterHTMLHandler(adaptor);
+// \mmlToken (part of base, and behind \bmod and \pmod) can attach a javascript: link, a style, a class
+// or an id to math: an XSS in the app's origin. The safe filter drops all four.
+// See docs/plans/2026-12-18-walkthrough-xss.md.
+mathjax.handlers.register(SafeHandler(new HTMLHandler(adaptor)));
 const doc = mathjax.document("", {
 	InputJax: new TeX({ packages: ["base", "ams", "textmacros"] }),
 	OutputJax: new SVG({ fontCache: "none" }),
+	safeOptions: { allow: { URLs: "none", classes: "none", cssIDs: "none", styles: "none" } },
 });
 
 const cache = new Map<string, string>();
@@ -42,10 +47,40 @@ export function texMarkup(tex: string, display = false): string {
 
 let parser: DOMParser | null = null;
 
+// What MathJax's SVG output uses; anything else (a link, a script, an event handler) is dropped, in
+// case something gets past the safe filter.
+const SVG_TAGS = new Set(["svg", "g", "path", "rect", "text"]);
+const SVG_ATTRS = new Set(["fill", "stroke", "stroke-width", "transform", "d", "x", "y", "width", "height", "viewBox", "xmlns", "focusable", "role", "font-family", "font-size", "style"]);
+const STYLE_PROPS = new Set(["vertical-align", "font-family"]);
+
+function safeStyle(style: string): boolean {
+	return style.split(";").every((d) => !d.trim() || STYLE_PROPS.has(d.slice(0, d.indexOf(":")).trim().toLowerCase()));
+}
+
+/** Keeps only MathJax's own elements and attributes; a link is unwrapped to its contents. */
+export function cleanSvg(el: Element): void {
+	for (const attr of [...el.attributes]) {
+		const ok = attr.name.startsWith("data-") || (SVG_ATTRS.has(attr.name) && (attr.name !== "style" || safeStyle(attr.value)));
+		if (!ok) el.removeAttribute(attr.name);
+	}
+	for (const child of [...el.children]) cleanChild(child);
+}
+
+function cleanChild(el: Element): void {
+	if (el.localName === "a") {
+		const kids = [...el.childNodes];
+		el.replaceWith(...kids);
+		for (const k of kids) if (k.nodeType === Node.ELEMENT_NODE) cleanChild(k as Element);
+	} else if (!SVG_TAGS.has(el.localName)) el.remove();
+	else cleanSvg(el);
+}
+
 /** A fresh SVG element for a TeX string. */
 export function texSvg(tex: string, display = false): SVGSVGElement {
 	parser ??= new DOMParser();
-	const svg = parser.parseFromString(texMarkup(tex, display), "image/svg+xml").documentElement as unknown as SVGSVGElement;
+	let svg = parser.parseFromString(texMarkup(tex, display), "image/svg+xml").documentElement as unknown as SVGSVGElement;
+	if (svg.localName !== "svg") svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	cleanSvg(svg);
 	svg.classList.add("tex");
 	svg.setAttribute("aria-hidden", "true");
 	return document.importNode(svg, true);

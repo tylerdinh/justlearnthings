@@ -1,11 +1,13 @@
 // Custom scenes: writer-made HTML/JS for a picture the actions can't express. It runs in a
-// sandboxed frame (scripts only, an opaque origin: no access to the app, cookies or the network;
-// the validator also rejects URLs) and follows the narration through `lesson.on((line, cue) => ...)`.
+// sandboxed frame (scripts only, an opaque origin: no access to the app, cookies or the network)
+// and follows the narration through `lesson.on((line, cue) => ...)`. The sandbox, this CSP and the
+// app's `frame-src 'self'` header (next.config.ts, so it can't navigate away) are the protection;
+// the validator's URL check only steers the writer, since a script can build a URL it can't see.
 // Ported from the math tutor (math-tutor-plugin web/src/lesson/custom.ts).
 import type { WtCustom as Custom } from "@/src/core";
 
 /** Script placed before the scene's HTML: the `lesson` API and a strict CSP. */
-export const BOOTSTRAP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+export const BOOTSTRAP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:CanvasText;font:15px/1.4 system-ui,sans-serif}</style>
 <script>
 (function(){
