@@ -1,13 +1,21 @@
 // Custom scenes: writer-made HTML/JS for a picture the actions can't express. It runs in a
-// sandboxed frame (scripts only, an opaque origin: no access to the app, cookies or the network)
-// and follows the narration through `lesson.on((line, cue) => ...)`. The sandbox, this CSP and the
-// app's `frame-src 'self'` header (next.config.ts, so it can't navigate away) are the protection;
-// the validator's URL check only steers the writer, since a script can build a URL it can't see.
+// sandboxed frame (scripts only, an opaque origin: no access to the app or its cookies) and
+// follows the narration through `lesson.on((line, cue) => ...)`. The protection:
+// - the sandbox keeps the scene away from the app;
+// - the app's `frame-src 'self'` header (next.config.ts) stops it navigating away;
+// - this CSP blocks fetch, XHR, WebSocket and every remote load;
+// - the WebRTC constructors are removed, because CSP doesn't govern ICE (STUN/TURN) traffic, and
+//   nested frames are removed as they're inserted, because a fresh frame would have them back;
+// - the desktop app also turns WebRTC's direct UDP and DNS prefetch off (electron/main.cjs). In a
+//   plain browser, `<link rel=dns-prefetch>` and `preconnect` can still leak data in the names
+//   they look up: no page-level control stops them.
+// The validator's URL check only steers the writer, since a script can build a URL it can't see.
 // Ported from the math tutor (math-tutor-plugin web/src/lesson/custom.ts).
-import type { WtCustom as Custom } from "@/src/core";
+import { NO_NESTED_FRAMES_SCRIPT, NO_WEBRTC_SCRIPT, type WtCustom as Custom } from "@/src/core";
 
-/** Script placed before the scene's HTML: the `lesson` API and a strict CSP. */
+/** Placed before the scene's HTML: the network guards, a strict CSP and the `lesson` API. */
 export const BOOTSTRAP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+${NO_WEBRTC_SCRIPT}${NO_NESTED_FRAMES_SCRIPT}
 <style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:CanvasText;font:15px/1.4 system-ui,sans-serif}</style>
 <script>
 (function(){

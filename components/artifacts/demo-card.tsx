@@ -7,31 +7,8 @@ import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { ChatActionsContext } from "@/components/chat-actions-context";
 import { downloadFile, slugFilename } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
-import type { ArtifactPartProps, DemoResult } from "@/src/core";
-
-// The app injects this bridge into every demo; the model never writes it.
-export const DEMO_BRIDGE_SCRIPT = `<script>(function(){
-var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
-var post=function(){
-var b=document.body;
-if(!b){send({type:"demo-resize",height:document.documentElement.scrollHeight});return}
-var h=Math.max(b.scrollHeight,b.getBoundingClientRect().height);
-var cs=getComputedStyle(b);
-h+=(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
-send({type:"demo-resize",height:Math.ceil(h)})
-};
-new ResizeObserver(post).observe(document.documentElement);
-window.addEventListener("resize",post);
-window.addEventListener("load",post);
-window.addEventListener("error",function(e){send({type:"demo-error",message:e.message||String(e)})});
-setTimeout(post,50);
-setTimeout(post,400);
-})();</script>`;
-
-export function buildDemoSrcDoc(html: string): string {
-	if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${DEMO_BRIDGE_SCRIPT}</body>`);
-	return `${html}${DEMO_BRIDGE_SCRIPT}`;
-}
+// buildDemoSrcDoc adds the CSP, network guards and resize bridge; the builder's headless test uses it too.
+import { buildDemoSrcDoc, type ArtifactPartProps, type DemoResult } from "@/src/core";
 
 export interface DemoBridgeState {
 	height: number | null;

@@ -165,7 +165,7 @@ Chats and graph-family files have separate version guards; absent stamps read as
 
 ## Host and providers
 
-Every page is served with `Content-Security-Policy: frame-src 'self'` (`next.config.ts`). It only restricts frames: it stops the sandboxed srcdoc frames that run model-written code (lesson demos, walkthrough scenes) from navigating themselves to another origin. It is not a script policy.
+Every page is served with `Content-Security-Policy: frame-src 'self'` (`next.config.ts`). It only restricts frames: it stops the sandboxed srcdoc frames that run model-written code (lesson demos, walkthrough scenes) from navigating themselves to another origin. It is not a script policy. Each frame also carries its own CSP that keeps it off the network: walkthrough scenes allow no remote loads at all, and lesson demos (`src/core/demo-document.ts`, which the builder's headless test also uses) may load scripts, styles, fonts and images only from four CDNs, with fetch, XHR and WebSocket blocked. Both frames remove the WebRTC constructors, which CSP doesn't govern, and remove nested frames as they're inserted. The desktop app turns WebRTC's direct UDP off for every web contents and DNS prefetch off for the whole app (`electron/main.cjs`). In browser mode, `<link rel=dns-prefetch>` and `preconnect` in a frame can still leak data in the hostnames they look up; no page-level control stops them.
 
 Packaged Electron launches a private standalone Next child on loopback, sets data/auth paths, and loads a sandboxed renderer. Its navigation/permission and credential transport guards are desktop boundaries, not web multi-user authentication. [Desktop releases](desktop-release.md) covers tracing/packaging checks.
 

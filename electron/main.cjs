@@ -39,6 +39,19 @@ function serverEntry() {
 	return path.join(process.resourcesPath, "server", "standalone", "server.js");
 }
 
+// Lesson demos and walkthrough scenes run model-written code, and their CSP doesn't govern two
+// channels that can carry data out in the names they look up or the packets they send:
+// - WebRTC's ICE traffic (STUN/TURN). The frames remove the WebRTC constructors and nested
+//   frames, and as a backstop WebRTC's direct UDP is off for every web contents in every
+//   process. The app itself never uses WebRTC.
+// - `<link rel=dns-prefetch>`. Only this Blink setting stops it (the x-dns-prefetch-control meta
+//   and --dns-prefetch-disable don't); it must be set before app-ready. The app gives up DNS
+//   prefetch for its own links.
+app.commandLine.appendSwitch("blink-settings", "dnsPrefetchingEnabled=false");
+app.on("web-contents-created", (_event, contents) => {
+	contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+});
+
 // The server spawns this binary with --browser-service to drive demos over CDP;
 // it prints "BROWSER_SERVICE_CDP <port>" once ready and quits when the parent
 // IPC disconnects. A helper is a second instance of this binary, so it must
