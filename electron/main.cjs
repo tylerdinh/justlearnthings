@@ -58,6 +58,11 @@ app.on("web-contents-created", (_event, contents) => {
 // branch off before the single-instance lock.
 if (process.argv.includes("--browser-service")) {
 	const { waitForBrowserService } = require("./browser-service-readiness.cjs");
+	// Untrusted demos run here. A new window would escape the page's request guard
+	// (src/agent/subagents/headless.ts), so no web contents in the helper may open one.
+	app.on("web-contents-created", (_event, contents) => {
+		contents.setWindowOpenHandler(() => ({ action: "deny" }));
+	});
 	const lifetime = new AbortController();
 	const parentClosed = () => {
 		lifetime.abort(new Error("browser-service parent IPC disconnected"));
