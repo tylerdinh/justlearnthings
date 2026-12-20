@@ -203,6 +203,10 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 		`(allow file-read* (literal "/") ${read.map((p) => `(subpath ${q(p)})`).join(" ")})`,
 		...(o.listable?.length ? [`(allow file-read-data ${o.listable.map((p) => `(literal ${q(p)})`).join(" ")})`] : []),
 		`(allow file-read* file-write* ${o.writable.map((p) => `(subpath ${q(p)})`).join(" ")} (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper"))`,
+		// The app writes, reads and deletes in the writable folders outside the sandbox, so code in it may not
+		// plant a link there (or replace the folder itself with one) to steer those steps elsewhere.
+		"(deny file-write-create (vnode-type SYMLINK))",
+		"(deny file-link)",
 		...(o.closing ?? []),
 	].join("\n");
 }
