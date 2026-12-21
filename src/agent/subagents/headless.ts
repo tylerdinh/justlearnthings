@@ -262,11 +262,18 @@ async function withBrowserPage<T>(fn: (page: import("puppeteer-core").Page) => P
 	}
 }
 
-// Demo HTML is untrusted model output. It loads in memory on about:blank (an opaque
-// origin, like the learner's sandboxed iframe) because a file:// document could read
-// any local file. Requests for other schemes, file: included, are also aborted.
+// Demo HTML is untrusted model output. It is written in memory into an empty document that
+// the request guard serves itself, never from the network or a file (a file:// document
+// could read any local file). That document carries the learner frame's sandbox
+// (allow-scripts only), so it has an opaque origin and cannot open popups or new windows,
+// even from the probe. Requests for other schemes, file: included, are aborted, and so is
+// every navigation except to that document or about:blank: the demo CSP does not govern
+// navigation, which could carry data away or put the probe on another origin.
 
 const ISOLATED_PAGE_SCHEMES = new Set(["http:", "https:", "data:", "blob:", "about:"]);
+
+// The reserved .invalid TLD never resolves; the guard answers this URL itself.
+const ISOLATED_DOCUMENT_URL = "https://isolated-demo.invalid/";
 
 export function isIsolatedPageRequestAllowed(url: string): boolean {
 	try {
@@ -274,6 +281,11 @@ export function isIsolatedPageRequestAllowed(url: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+// Fragment navigations stay on the document.
+function isOnIsolatedDocument(url: string): boolean {
+	return url.split("#", 1)[0] === ISOLATED_DOCUMENT_URL;
 }
 
 type IsolatedPage = Pick<
@@ -287,7 +299,18 @@ class IsolatedPageCleanupError extends Error {}
 // If retirement fails, the guard stays installed and the helper must be discarded.
 export async function loadIsolatedPage(page: IsolatedPage, html: string): Promise<() => Promise<void>> {
 	const onRequest = (request: import("puppeteer-core").HTTPRequest) => {
-		const decision = isIsolatedPageRequestAllowed(request.url()) ? request.continue() : request.abort("accessdenied");
+		const url = request.url();
+		const decision = !request.isNavigationRequest()
+			? isIsolatedPageRequestAllowed(url) ? request.continue() : request.abort("accessdenied")
+			: url === ISOLATED_DOCUMENT_URL
+				? request.respond({
+					status: 200,
+					contentType: "text/html; charset=utf-8",
+					headers: { "Content-Security-Policy": "sandbox allow-scripts" },
+					body: "",
+				})
+				// "aborted" cancels the navigation without committing an error page.
+				: url === "about:blank" ? request.continue() : request.abort("aborted");
 		void decision.catch(() => {});
 	};
 	let retirement: Promise<void> | undefined;
@@ -303,8 +326,9 @@ export async function loadIsolatedPage(page: IsolatedPage, html: string): Promis
 	try {
 		page.on("request", onRequest);
 		await page.setRequestInterception(true);
-		// setContent retains the current origin; reset under the guard first.
-		if (page.url() !== "about:blank") await page.goto("about:blank", { timeout: 5_000 });
+		// setContent retains the current document's origin and sandbox; load the
+		// sandboxed empty document under the guard first.
+		await page.goto(ISOLATED_DOCUMENT_URL, { timeout: 5_000 });
 		await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
 		return cleanup;
 	} catch (err) {
@@ -344,6 +368,8 @@ export async function runDemoOnPage(page: import("puppeteer-core").Page, html: s
 			await new Promise((resolve) => setTimeout(resolve, settleMs));
 			if (opts.probe) {
 				try {
+					// The probe must only ever run in the demo's own sandboxed document.
+					if (!isOnIsolatedDocument(page.url())) throw new Error("the demo left its document");
 					probeResult = await page.evaluate(opts.probe);
 				} catch (err) {
 					pageErrors.push(`probe failed: ${err instanceof Error ? err.message : String(err)}`);
