@@ -236,6 +236,16 @@ async function browserProbe(puppeteer) {
 			assert.deepEqual(popups.probeResult, { demo: null, probe: null }, "window.open must be refused to the demo and the probe");
 			await new Promise(resolve => setTimeout(resolve, 200));
 			assert.equal(ownedHits, 0, "no demo navigation or new window may reach the owned server");
+			// The frame remover runs after the inserting script's turn; in that turn the sandbox must
+			// still keep the new frame's WebRTC constructors out of reach.
+			const grabbed = await runDemoOnPage(page, '<script>var f = document.createElement("iframe"); document.documentElement.appendChild(f); try { window.grab = typeof f.contentWindow.RTCPeerConnection; } catch (e) { window.grab = e.name; }</script>', { settleMs: 20, probe: "window.grab" });
+			assert.equal(grabbed.probeResult, "SecurityError", "a demo must not reach a nested frame's RTCPeerConnection, even before the frame is removed");
+			// The helper denies every permission (openExternal included) and stops external-scheme
+			// navigations; the page stays on its document.
+			const external = await runDemoOnPage(page, '<script>location.href = "jlt-smoke-no-such-scheme:probe";</script>', {
+				settleMs: 100, probe: '(async () => ({ document: location.href, geolocation: (await navigator.permissions.query({ name: "geolocation" })).state, midi: (await navigator.permissions.query({ name: "midi" })).state }))()',
+			});
+			assert.deepEqual(external.probeResult, { document: "https://isolated-demo.invalid/", geolocation: "denied", midi: "denied" }, "the helper must deny permissions and keep the demo on its document");
 			const broken = await runDemoOnPage(page, '<script>window.previous = 1; console.error("owned console failure"); throw new Error("owned page failure")</script>', { settleMs: 20, probe: '(() => { throw new Error("owned probe failure") })()' });
 			assert.equal(broken.ok, false);
 			assert.ok(broken.consoleErrors.some(value => value.includes("owned console failure")));
@@ -250,7 +260,7 @@ async function browserProbe(puppeteer) {
 			assert.equal((await good()).ok, true, "clean reuse after load/page/probe failure");
 			assert.deepEqual(["request", "console", "pageerror", "requestfailed"].map(event => page.listenerCount(event)), listeners, "no production listeners survive retirement");
 		} finally { await new Promise(resolve => owned.close(resolve)); }
-		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, frame policy (off-list script and fetch refused, WebRTC and nested frames removed), inline/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
+		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, frame policy (off-list script and fetch refused, WebRTC and nested frames removed, nested-frame grab refused), helper permissions denied and external schemes stopped, inline/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
 	} catch (err) {
 		failed = true;
 		throw new Error(`browser-service probe failed at local CDP/browser interaction\n--- browser-service output ---\n${output}\n${errors}`, { cause: err });

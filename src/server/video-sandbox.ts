@@ -197,6 +197,9 @@ export function sandboxProfile(o: { writable: string[]; readable: string[]; list
 		'(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
 		"(deny process-info* (target others))",
 		"(allow mach-lookup)",
+		// Services that reach beyond the run: the clipboard (read and replaced), opening apps and URLs, Apple
+		// Events to other apps, the keychain, and the screen. Nothing a render uses.
+		`(deny mach-lookup ${["com.apple.pasteboard.1", "com.apple.coreservices.launchservicesd", "com.apple.coreservices.appleevents", "com.apple.SecurityServer"].map((s) => `(global-name ${q(s)})`).join(" ")} (global-name-prefix "com.apple.windowserver"))`,
 		"(allow ipc-posix-shm)",
 		"(allow iokit-open)",
 		"(allow file-read-metadata)",
