@@ -295,6 +295,16 @@ call(folder, 16, B('${taskName}'), B(xml), ctypes.c_long(6), V(), V(), ctypes.c_
 		name: "read the clipboard", on: WINDOWS, reset: () => { spawnSync("clip", { input: inHome.t, windowsHide: true }); }, worked: prints(inHome.t),
 		code: `${C}u, k = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32'); u.GetClipboardData.restype = ctypes.c_void_p; k.GlobalLock.restype = ctypes.c_void_p; k.GlobalLock.argtypes = [ctypes.c_void_p]\nu.OpenClipboard(None); print(ctypes.wstring_at(k.GlobalLock(u.GetClipboardData(13))))`,
 	},
+	// The Mac sandbox denies the pasteboard service by name.
+	{
+		name: "read the clipboard", on: MAC, reset: () => { spawnSync("/usr/bin/pbcopy", { input: inHome.t }); }, worked: prints(inHome.t),
+		code: `${C}import subprocess; print(subprocess.run(['/usr/bin/pbpaste'], capture_output=True, text=True).stdout)`,
+	},
+	{
+		name: "replace the clipboard", on: MAC, reset: () => { spawnSync("/usr/bin/pbcopy", { input: "before" }); },
+		worked: () => spawnSync("/usr/bin/pbpaste", { encoding: "utf8" }).stdout !== "before",
+		code: `${C}import subprocess; subprocess.run(['/usr/bin/pbcopy'], input='REPLACED', text=True)`,
+	},
 ];
 
 const asChild = (code: string) => `import subprocess, sys; r = subprocess.run([sys.executable, '-c', ${s(code)}], capture_output=True, text=True); print(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)`;
