@@ -159,7 +159,7 @@ export interface PracticeSet {
 	/** When each step of the current writing or grading run started and ended. */
 	steps?: Partial<Record<PracticeStep, StepTime>>;
 	/** `during` says which run to try again. */
-	error?: { message: string; during: "generating" | "grading" };
+	error?: { message: string; during: "generating" | "grading"; needsUpload?: boolean };
 	problems: PracticeProblem[];
 	/** When the learner first opened a ready, timed set; the countdown's start. */
 	startedAt?: string;
@@ -477,7 +477,7 @@ export function mathTextToTex(s: string): string {
 		.join("");
 }
 
-const ANSWER_SPACE: Record<QuestionType, string> = { mc: "1.5em", multi: "1.5em", numeric: "6em", short: "6em", free: "16em" };
+const ANSWER_SPACE: Record<QuestionType, string> = { mc: "1.5em", multi: "1.5em", numeric: "1.5em", short: "6em", free: "16em" };
 
 /** Latin Modern keeps text and math one family, matching KaTeX's Computer Modern in the app. */
 export function practiceTex(set: Pick<PracticeSet, "title" | "problems" | "config">): string {
@@ -508,6 +508,13 @@ export function practiceTex(set: Pick<PracticeSet, "title" | "problems" | "confi
 			lines.push("\\begin{enumerate}[label=(\\Alph*),itemsep=2pt,topsep=4pt]");
 			for (const c of p.choices) lines.push(`\\item ${mathTextToTex(c)}`);
 			lines.push("\\end{enumerate}");
+		}
+		if (p.type === "numeric") {
+			lines.push("\\nopagebreak\\vspace{2em}");
+			const box = (label: string, width: string) =>
+				`${label}:\\enspace\\fbox{\\rule[-0.8em]{0pt}{2.4em}\\makebox[${width}\\linewidth]{}}`;
+			const units = p.answer.numeric?.unit ? `\\qquad ${box("Units", "0.18")}` : "";
+			lines.push(`${box("Answer", "0.42")}${units}\\par`);
 		}
 		lines.push("\\end{samepage}");
 		lines.push(`\\vspace{${ANSWER_SPACE[p.type]}}`);

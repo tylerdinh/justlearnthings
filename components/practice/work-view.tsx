@@ -42,11 +42,12 @@ function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange
 					<a href={`/api/practice/${set.id}/pdf?download=1`} className={button.quiet}>Download PDF</a>
 					<a href={`/api/practice/${set.id}/tex`} className={button.quiet}>Download .tex</a>
 					<span className="flex-1" />
-					<ChangeMode onClick={onChangeMode} />
+					{!set.error?.needsUpload && <ChangeMode onClick={onChangeMode} />}
 				</div>
 			</div>
 			<aside className="flex w-[22rem] shrink-0 flex-col gap-2 overflow-auto border-l border-border px-4 py-5">
 				<h3 className={sectionLabel}>Your work</h3>
+				{set.error?.needsUpload && <p role="alert" className="font-ui text-[13px] text-error">{set.error.message}</p>}
 				{files.map((f) => <FileRow key={f.id} file={f} onRemove={() => setFiles((list) => list.filter((x) => x.id !== f.id))} />)}
 				<FileDrop accept={WORK_ACCEPT} paste testid="work-drop" onAdded={(f) => setFiles((list) => [...list, f])} label="Drop a PDF or photos, or paste them" />
 				{error && <p role="alert" className="font-ui text-[13px] text-error">{error}</p>}
