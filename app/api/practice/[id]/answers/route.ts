@@ -7,7 +7,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 	try { body = await request.json(); } catch { /* empty */ }
 	try {
 		const set = submitPracticeAnswers((await params).id, body.answers);
-		return Response.json({ set, cost: practiceCost(set) }, { status: 202 });
+		return Response.json({ set, cost: practiceCost(set) }, { status: set.status === "grading" ? 202 : 200 });
 	} catch (error) {
 		if (error instanceof PracticeInputError) return Response.json({ error: error.message }, { status: 400 });
 		throw error;
