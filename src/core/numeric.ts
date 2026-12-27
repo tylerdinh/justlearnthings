@@ -120,3 +120,29 @@ export function checkNumeric(answer: NumericAnswer, input: string, symbol = ""):
 	}
 	return within(actual, key.expected, key.tolerance, key.kind === "relative") ? "correct" : "outside-tolerance";
 }
+
+export function numericExpectation(key: NumericAnswer): string {
+	const unit = key.unit ? ` ${key.unit}` : "";
+	const { kind, value } = key.tolerance;
+	const tolerance = kind === "absolute" ? `±${value}${unit}` : `relative tolerance ${value}`;
+	return `Expected ${key.value}${unit} (${tolerance}).`;
+}
+
+/** Keep the original ratio when a short decimal percentage would require rounding. */
+export function formatNumericTolerance(key: NumericAnswer): string {
+	const { kind, value } = key.tolerance;
+	const ratio = parseNumber(value);
+	if (!ratio) return value;
+	if (ratio.n === 0n) return "Exact match";
+	if (kind === "absolute") return `±${value}${key.unit ? " " + key.unit : ""}`;
+	const percent = ratio.n * 100n;
+	let digits = String(percent / ratio.d);
+	let remainder = percent % ratio.d;
+	if (remainder) digits += ".";
+	for (let i = 0; remainder && i < 8; i++) {
+		remainder *= 10n;
+		digits += String(remainder / ratio.d);
+		remainder %= ratio.d;
+	}
+	return remainder ? `Relative tolerance of ${value}` : `±${digits}%`;
+}

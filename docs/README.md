@@ -3,6 +3,7 @@
 ## User guides
 
 - [Getting started](getting-started.md) — connections, models, sessions, dictation, files, and notes imports.
+- [Practice sets](practice.md) — numeric answers, units, paper submissions and scoring.
 - [Videos](videos.md) — narrated explainer videos and shorts, script review, and the narrator.
 - [Walkthroughs](walkthroughs.md) — narrated, animated explainers that play in the app, with predict pauses.
 - [Keyboard shortcuts](keyboard.md) — defaults, rebinding, and navigation.

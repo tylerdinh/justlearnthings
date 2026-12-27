@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { checkNumeric, numericInputIssue, validateNumericAnswer, type NumericAnswer } from "../src/core/numeric.ts";
+import { checkNumeric, formatNumericTolerance, numericInputIssue, validateNumericAnswer, type NumericAnswer } from "../src/core/numeric.ts";
 
 function key(value: string, unit?: string, tolerance = "0", kind: "absolute" | "relative" = "absolute"): NumericAnswer {
 	return { value, unit, tolerance: { kind, value: tolerance } };
@@ -77,4 +77,12 @@ test("draft validation allows skipped questions and checks format without gradin
 	assert.equal(numericInputIssue("", "cm", true)?.field, "text");
 	assert.equal(numericInputIssue("42", "", true)?.field, "unit");
 	assert.equal(numericInputIssue("42", "unknown", true)?.field, "unit");
+});
+
+test("results display exact, absolute and relative tolerances without rounding", () => {
+	assert.equal(formatNumericTolerance(key("1")), "Exact match");
+	assert.equal(formatNumericTolerance(key("1", "m", "0.1")), "±0.1 m");
+	assert.equal(formatNumericTolerance(key("1", "m", "0.01", "relative")), "±1%");
+	assert.equal(formatNumericTolerance(key("1", undefined, "5e-3", "relative")), "±0.5%");
+	assert.equal(formatNumericTolerance(key("1", undefined, "1/3", "relative")), "Relative tolerance of 1/3");
 });

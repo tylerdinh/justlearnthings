@@ -1,15 +1,8 @@
 import type { PageItem } from "../agent/practice/grader.ts";
-import { checkNumeric, type NumericAnswer } from "../core/numeric.ts";
+import { checkNumeric, numericExpectation } from "../core/numeric.ts";
 import {
 	choiceLetter, scoreChoice, type InAppAnswer, type PracticeProblem, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
-
-function expectedAnswer(key: NumericAnswer): string {
-	const unit = key.unit ? ` ${key.unit}` : "";
-	const { kind, value } = key.tolerance;
-	const tolerance = kind === "absolute" ? `±${value}${unit}` : `relative tolerance ${value}`;
-	return `Expected ${key.value}${unit} (${tolerance}).`;
-}
 
 /** Partition before resolving a model. Only written responses need a grading request. */
 export function gradeInApp(problems: readonly PracticeProblem[], answers: Record<string, InAppAnswer>) {
@@ -36,7 +29,7 @@ export function gradeInApp(problems: readonly PracticeProblem[], answers: Record
 					"invalid-number": "The number could not be read.",
 					unanswered: "No answer given.",
 				};
-				local.set(n, { ...base, score: 0, wrong: `${reasons[outcome]} ${expectedAnswer(key)}` });
+				local.set(n, { ...base, score: 0, wrong: `${reasons[outcome]} ${numericExpectation(key)}` });
 			}
 		} else if (p.type === "mc" || p.type === "multi") {
 			const picked = a?.choices ?? [];

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { choiceLetter, questionScore, resultsSummary, type PracticeProblem, type PracticeSet, type QuestionResult, type WorkLocation } from "@/src/core";
+import { choiceLetter, numericExpectation, questionScore, resultsSummary, type PracticeProblem, type PracticeSet, type QuestionResult, type WorkLocation } from "@/src/core";
 import { buildGraphModel } from "@/components/graph/graph-model";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { MathInline, MathText } from "./math-text";
 import { useLessonStart, type LessonClaim } from "./use-lesson-start";
 import { ResultsSummaryPane } from "./results-summary";
+import { NumericResult } from "./numeric-result";
 import { ResultsRail, type RailEntry } from "./results-rail";
 import { Tour } from "@/components/tour";
 
@@ -190,6 +191,10 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 	tested: (LessonClaim & { field: string })[];
 	onLesson: (opening: string, claims: LessonClaim[]) => void;
 }) {
+	const numeric = problem.type === "numeric" ? problem.answer.numeric : undefined;
+	// Numeric feedback includes the key for lesson follow-ups. The comparison already shows it here.
+	const suffix = numeric && ` ${numericExpectation(numeric)}`;
+	const feedback = suffix && result?.wrong?.endsWith(suffix) ? result.wrong.slice(0, -suffix.length) : result?.wrong;
 	const lessonButton = cn(button.quiet, "h-10 px-4");
 	return (
 		<div data-testid="result-detail" className="my-auto w-full max-w-[44rem]">
@@ -207,14 +212,17 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 				</ol>
 			)}
 
-			<SlideLabel>Your work</SlideLabel>
-			{result?.where ? <WorkCrop setId={set.id} n={problem.n} where={result.where} />
-				: result?.work ? <MathText text={result.work} className="jlt-work-scan rounded-[2px] px-[22px] py-[18px] font-prose text-[16px]" />
-				: <p className="font-ui text-sm text-jlt-faint">No work found.</p>}
+			{(!numeric || result?.where) && <>
+				<SlideLabel>Your work</SlideLabel>
+				{result?.where ? <WorkCrop setId={set.id} n={problem.n} where={result.where} />
+					: result?.work ? <MathText text={result.work} className="jlt-work-scan rounded-[2px] px-[22px] py-[18px] font-prose text-[16px]" />
+					: <p className="font-ui text-sm text-jlt-faint">No work found.</p>}
+			</>}
+			{numeric && result && <NumericResult answer={numeric} result={result} />}
 
-			{result?.wrong && <>
+			{feedback && <>
 				<SlideLabel>Where it went wrong</SlideLabel>
-				<MathText text={result.wrong} className="border-l-2 border-foreground py-1.5 pl-[18px] font-prose text-[17px] leading-relaxed text-jlt-strong" />
+				<MathText text={feedback} className="border-l-2 border-foreground py-1.5 pl-[18px] font-prose text-[17px] leading-relaxed text-jlt-strong" />
 			</>}
 
 			<SlideLabel>Solution</SlideLabel>
