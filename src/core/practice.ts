@@ -109,7 +109,9 @@ export interface PracticeProblem {
 
 export interface InAppAnswer {
 	choices?: number[];
+	/** Written response or the original numeric input, including fractions and exponents. */
 	text?: string;
+	unit?: string;
 }
 
 export interface WorkLocation {

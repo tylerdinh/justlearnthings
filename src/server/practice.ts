@@ -1,3 +1,4 @@
+import { numericInputIssue } from "../core/numeric.ts";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
@@ -301,7 +302,12 @@ export function submitPracticeAnswers(id: string, raw: unknown): PracticeSet {
 		if (!a || typeof a !== "object") continue;
 		const choices = Array.isArray(a.choices) ? a.choices.filter((c) => Number.isInteger(c) && c >= 0 && c < (p.choices?.length ?? 0)) : undefined;
 		const text = typeof a.text === "string" ? a.text.slice(0, 20_000) : undefined;
-		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}) };
+		const unit = p.type === "numeric" && typeof a.unit === "string" ? a.unit.slice(0, 128) : undefined;
+		if (p.type === "numeric") {
+			const issue = numericInputIssue(text, unit, !!p.answer.numeric?.unit);
+			if (issue) throw new PracticeInputError(`Question ${p.n}: ${issue.message}`);
+		}
+		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}), ...(unit ? { unit } : {}) };
 	}
 	const submitted = { ...set, submission: { answers, at: new Date().toISOString() } };
 	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
@@ -431,7 +437,7 @@ async function grade(id: string): Promise<void> {
 					const w = choiceWork(p, a);
 					if (w) work.set(p.n, [w]);
 				} else if (a?.text?.trim()) {
-					work.set(p.n, [a.text.trim()]);
+					work.set(p.n, [[a.text.trim(), a.unit?.trim()].filter(Boolean).join(" ")]);
 				}
 			}
 		}

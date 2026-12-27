@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { button, inputBox, sectionLabel } from "@/components/flow/styles";
-import { choiceLetter, type InAppAnswer, type PracticeFile, type PracticeSet } from "@/src/core";
+import { choiceLetter, numericInputIssue, NUMERIC_UNITS, type InAppAnswer, type PracticeFile, type PracticeSet } from "@/src/core";
 import { PaperView } from "./paper-view";
 import { FileDrop, FileRow, WORK_ACCEPT } from "./file-drop";
 import { MathInline, MathText } from "./math-text";
@@ -13,7 +13,7 @@ import type { WorkMode } from "./mode-chooser";
 export function WorkView({ set, mode, onMode, onChange }: { set: PracticeSet; mode: WorkMode; onMode: (mode: WorkMode | null) => void; onChange: (next: SetResponse) => void }) {
 	return mode === "paper"
 		? <PaperWork set={set} onChange={onChange} onChangeMode={() => onMode(null)} />
-		: <AnswerForm set={set} onChange={onChange} onChangeMode={() => onMode(null)} />;
+		: <AnswerForm key={set.id} set={set} onChange={onChange} onChangeMode={() => onMode(null)} />;
 }
 
 function ChangeMode({ onClick }: { onClick: () => void }) {
@@ -64,19 +64,68 @@ function readDraft(id: string): Record<string, InAppAnswer> {
 	try { return JSON.parse(window.localStorage.getItem(draftKey(id)) ?? "{}") as Record<string, InAppAnswer>; } catch { return {}; }
 }
 
+function NumericFields({ n, answer, needsUnit, issue, onChange }: {
+	n: number;
+	answer: InAppAnswer;
+	needsUnit: boolean;
+	issue: ReturnType<typeof numericInputIssue>;
+	onChange: (a: InAppAnswer) => void;
+}) {
+	const hint = `numeric-hint-${n}`;
+	return (
+		<div className="font-ui text-[13px] text-jlt-mute">
+			<div className="flex flex-wrap gap-3">
+				<label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+					Answer
+					<input type="text" aria-label={`Answer to question ${n}`} aria-describedby={hint} aria-invalid={issue?.field === "text"}
+						autoComplete="off" spellCheck={false} value={answer.text ?? ""}
+						onChange={(e) => onChange({ ...answer, text: e.target.value })}
+						className={`${inputBox} w-full py-2 aria-invalid:border-error`} />
+				</label>
+				{needsUnit && (
+					<label className="flex w-32 max-w-full flex-col gap-1">
+						Units
+						<input type="text" aria-label={`Units for question ${n}`} aria-describedby={hint} aria-invalid={issue?.field === "unit"}
+							autoComplete="off" autoCapitalize="none" spellCheck={false} value={answer.unit ?? ""}
+							onChange={(e) => onChange({ ...answer, unit: e.target.value })}
+							className={`${inputBox} w-full py-2 aria-invalid:border-error`} />
+					</label>
+				)}
+			</div>
+			<p id={hint} aria-live="polite" className={`mt-1.5 ${issue ? "text-error" : ""}`}>
+				{issue?.message ?? "Use decimals, fractions or scientific notation, such as 0.5, 1/2 or 5e-3."}
+			</p>
+			{needsUnit && <details className="mt-1"><summary className="cursor-pointer">Supported units</summary>
+				<p className="mt-1">{NUMERIC_UNITS.join(", ")}. You can type ^2 for ² and ^3 for ³.</p>
+			</details>}
+		</div>
+	);
+}
+
 /** Drafts survive a reload. */
 function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChange: (next: SetResponse) => void; onChangeMode: () => void }) {
 	const sub = set.submission;
-	const [answers, setAnswers] = useState<Record<string, InAppAnswer>>(() => (sub && "answers" in sub ? sub.answers : {}));
+	const [answers, setAnswers] = useState<Record<string, InAppAnswer>>(() => (sub && "answers" in sub ? sub.answers : readDraft(set.id)));
 	const [error, setError] = useState<string | null>(null);
 	const [sending, setSending] = useState(false);
-	useEffect(() => { if (!(sub && "answers" in sub)) setAnswers(readDraft(set.id)); }, [set.id, sub]);
 	useEffect(() => { try { window.localStorage.setItem(draftKey(set.id), JSON.stringify(answers)); } catch { /* convenience only */ } }, [answers, set.id]);
 	const put = (n: number, a: InAppAnswer) => setAnswers((prev) => ({ ...prev, [String(n)]: a }));
-	const answered = set.problems.filter((p) => { const a = answers[String(p.n)]; return (a?.choices?.length ?? 0) > 0 || !!a?.text?.trim(); }).length;
+	const issues = new Map<number, ReturnType<typeof numericInputIssue>>();
+	let answered = 0;
+	for (const p of set.problems) {
+		const a = answers[String(p.n)];
+		if (p.type === "numeric") {
+			const issue = numericInputIssue(a?.text, a?.unit, !!p.answer.numeric?.unit);
+			if (issue) {
+				issues.set(p.n, issue);
+				continue;
+			}
+		}
+		if (a?.choices?.length || a?.text?.trim()) answered++;
+	}
 
 	const submit = async () => {
-		if (sending) return;
+		if (sending || issues.size || !answered) return;
 		setSending(true);
 		setError(null);
 		try { onChange(await practiceActions.answer(set.id, answers)); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't hand it in."); }
@@ -96,7 +145,10 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 						<section key={p.n} data-testid="answer-problem" className="mb-9">
 							<h2 className="mb-2 font-ui text-[13px] text-jlt-mute">{`Question ${p.n} · `}<MathInline text={p.title} className="text-jlt-strong" /></h2>
 							<MathText text={p.statement} className="mb-3 font-prose text-[17px] leading-7 text-foreground" />
-							{p.choices ? (
+							{p.type === "numeric" ? (
+								<NumericFields n={p.n} answer={a} needsUnit={!!p.answer.numeric?.unit}
+									issue={issues.get(p.n) ?? null} onChange={(next) => put(p.n, next)} />
+							) : p.choices ? (
 								<div role={p.type === "mc" ? "radiogroup" : "group"} aria-label={`Question ${p.n} options`} className="flex flex-col gap-1.5">
 									{p.type === "multi" && <p className="mb-0.5 font-ui text-[13px] text-jlt-mute">Select all that apply.</p>}
 									{p.choices.map((c, i) => {
@@ -125,7 +177,10 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 					);
 				})}
 				{error && <p role="alert" className="mb-3 font-ui text-[13px] text-error">{error}</p>}
-				<button type="button" data-testid="grade-answers" className={button.primary} disabled={sending || answered === 0} onClick={() => void submit()}>Grade my answers</button>
+				{issues.size > 0 && <p className="mb-3 font-ui text-[13px] text-error">
+					Fix or clear the highlighted fields before submitting. Check {issues.size === 1 ? "question" : "questions"} {[...issues.keys()].join(", ")}.
+				</p>}
+				<button type="button" data-testid="grade-answers" className={button.primary} disabled={sending || answered === 0 || issues.size > 0} onClick={() => void submit()}>Grade my answers</button>
 			</div>
 		</div>
 	);
