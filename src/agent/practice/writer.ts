@@ -1,8 +1,9 @@
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../models.ts";
 import { runSubmitAgent } from "../subagents/submit-agent.ts";
-import { QUESTION_TYPE_LABEL, mixRuns, runSpan, type PracticeConfig, type PracticeProblem, type QuestionType, validateProblems } from "../../core/practice.ts";
+import { NUMERIC_UNITS } from "../../core/numeric.ts";
+import { QUESTION_TYPE_LABEL, mixRuns, runSpan, type PracticeConfig, type PracticeProblem, validateProblems } from "../../core/practice.ts";
 
 export const MATH_TEXT_RULE =
 	"MATH TEXT: every statement, choice, answer and solution step is plain prose with inline math in $…$ and display math in $$…$$. " +
@@ -23,12 +24,20 @@ export const WRITER_SYSTEM = [
 ].join("\n\n");
 
 const problemSchema = Type.Object({
-	type: Type.Union([Type.Literal("mc"), Type.Literal("multi"), Type.Literal("short"), Type.Literal("free")]),
+	type: Type.Union([Type.Literal("mc"), Type.Literal("multi"), Type.Literal("numeric"), Type.Literal("short"), Type.Literal("free")]),
 	title: Type.String({ description: "2 to 5 words." }),
 	points: Type.Number({ description: "Points for this problem: always 1." }),
 	statement: Type.String({ description: "The problem, in math text." }),
 	choices: Type.Optional(Type.Array(Type.String(), { description: "mc and multi only: the options, in math text." })),
 	answer_choices: Type.Optional(Type.Array(Type.Number(), { description: "mc and multi only: 0-based indices of the right options." })),
+	answer_numeric: Type.Optional(Type.Object({
+		value: Type.String(),
+		tolerance: Type.Object({
+			kind: Type.Union([Type.Literal("absolute"), Type.Literal("relative")]),
+			value: Type.String(),
+		}),
+		unit: Type.Optional(Type.String()),
+	}, { description: "Numeric only. Plain numbers as strings, without math delimiters." })),
 	answer_text: Type.Optional(Type.String({ description: "short and free: the expected answer, in math text." })),
 	solution: Type.Array(Type.String(), { description: "The worked solution, one step per entry, in math text." }),
 	claims: Type.Optional(Type.Array(Type.String(), { description: "Ids from THE CLAIMS that this problem tests." })),
@@ -40,8 +49,7 @@ const schema = Type.Object({
 	problems: Type.Array(problemSchema),
 });
 
-type RawProblem = { type: QuestionType; title: string; points: number; statement: string; choices?: string[]; answer_choices?: number[]; answer_text?: string; solution: string[]; claims?: string[]; keywords?: string[] };
-type Raw = { title: string; problems: RawProblem[] };
+type Raw = Static<typeof schema>;
 
 export type WriterClaim = { id: string; name: string; statement: string };
 export type WriterSource = { name: string; text: string };
@@ -66,6 +74,17 @@ export function writerPrompt(input: WriterInput): string {
 		? `Write them in this order: ${mixRuns(c.mix).map((r) => `${runSpan(r)} ${r.type} (${QUESTION_TYPE_LABEL[r.type]})`).join(", then ")}.`
 		: `Use only these question types: ${c.types.map((t) => `${t} (${QUESTION_TYPE_LABEL[t]})`).join(", ")}. Use each of them at least once when there are enough problems.`);
 	parts.push(ask.join(" "));
+	if (c.types.includes("numeric")) {
+		parts.push([
+			c.mix
+				? "Keep the exact question counts and order above. Use the numeric slots for single numerical results."
+				: "Within the requested mix, prefer numeric over short whenever a single numerical result suffices. Reserve free response for grading reasoning.",
+			"Numeric (numeric): ask for one number. If units are required, say so in the statement. Give only answer_numeric as the key. Keep the worked solution and keywords.",
+			'Example: {"value":"9.8","tolerance":{"kind":"relative","value":"0.01"},"unit":"m/s²"}. Use plain decimals, fractions or scientific notation without math delimiters.',
+			"Choose a nonnegative tolerance consistent with the stated precision. Relative 0.01 means 1%. Absolute tolerance is in the answer unit. Use absolute for zero and absolute 0 for exact answers.",
+			`Omit unit for dimensionless answers. Supported symbols (case sensitive): ${NUMERIC_UNITS.join(", ")}.`,
+		].join(" "));
+	}
 	if (c.topics.length) parts.push(`TOPICS\n${c.topics.map((t) => `- ${t.label}`).join("\n")}`);
 	parts.push(input.claims.length
 		? `THE CLAIMS (from the learner's knowledge graph; what they were taught)\n${input.claims.map((cl) => `[${cl.id}] ${cl.name}: ${cl.statement}`).join("\n")}`
@@ -94,6 +113,7 @@ export function toProblems(raw: Raw): PracticeProblem[] {
 		statement: p.statement.trim(),
 		...(p.choices?.length ? { choices: p.choices.map((x) => x.trim()) } : {}),
 		answer: {
+			...(p.answer_numeric ? { numeric: p.answer_numeric } : {}),
 			...(p.answer_choices ? { choices: [...new Set(p.answer_choices.map((x) => Math.round(x)))].sort((a, b) => a - b) } : {}),
 			...(p.answer_text?.trim() ? { text: p.answer_text.trim() } : {}),
 		},
