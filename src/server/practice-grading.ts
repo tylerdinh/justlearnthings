@@ -1,6 +1,7 @@
+import type { PageItem } from "../agent/practice/grader.ts";
 import { checkNumeric, type NumericAnswer } from "../core/numeric.ts";
 import {
-	choiceLetter, scoreChoice, type InAppAnswer, type PracticeProblem, type QuestionResult,
+	choiceLetter, scoreChoice, type InAppAnswer, type PracticeProblem, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
 
 function expectedAnswer(key: NumericAnswer): string {
@@ -49,4 +50,37 @@ export function gradeInApp(problems: readonly PracticeProblem[], answers: Record
 		}
 	}
 	return { local, pending };
+}
+
+export class UnclearScanError extends Error {}
+
+export type ScannedItem = PageItem & { where: WorkLocation };
+
+/** Use the page containing the final answer, even when working starts on an earlier page. */
+export function gradeScans(problems: readonly PracticeProblem[], items: readonly ScannedItem[]) {
+	const answers: Record<string, InAppAnswer> = {};
+	const where = new Map<number, WorkLocation>();
+	const pending: ReturnType<typeof gradeInApp>["pending"] = [];
+	for (const problem of problems) {
+		const parts = items.filter(i => i.problem === problem.n);
+		if (parts[0]) where.set(problem.n, parts[0].where);
+		if (problem.type !== "numeric") {
+			pending.push({ problem, work: parts.map(i => i.text).join("\n\n") });
+			continue;
+		}
+		for (const item of parts) {
+			const reading = item.numeric;
+			if (reading?.status === "blank") continue;
+			const previous = answers[problem.n];
+			if (reading?.status !== "answer" || !reading.value.trim() || /\[illegible\]/i.test(reading.value + (reading.unit ?? "")) ||
+				(previous && (previous.text !== reading.value.trim() || previous.unit !== reading.unit?.trim()))) {
+				throw new UnclearScanError(`Question ${problem.n}: the final answer or units are unclear or conflicting. Replace the affected upload with a clear copy showing one final answer.`);
+			}
+			answers[problem.n] = { text: reading.value.trim(), unit: reading.unit?.trim() };
+			where.set(problem.n, item.where);
+		}
+	}
+	const { local } = gradeInApp(problems.filter(p => p.type === "numeric"), answers);
+	for (const [n, result] of local) result.where = where.get(n);
+	return { local, pending, where };
 }

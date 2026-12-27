@@ -142,13 +142,14 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 		setRetrying(false);
 	};
 
+	const needsUpload = set?.status === "failed" && set.error?.needsUpload;
 	const gradingRun = set?.status === "grading" || (set?.status === "failed" && set.error?.during === "grading");
 	const writingRun = set?.status === "generating" || (set?.status === "failed" && !gradingRun);
 	const model = shortModel(set?.status === "graded" || gradingRun ? set?.models?.grade ?? set?.models?.read : set?.models?.write);
 	const cost = costLabel(data?.cost ?? null);
 
 	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} />
-		: set?.status === "failed" ? <button type="button" className={button.primary} onClick={() => void retry()} disabled={retrying}>Try again</button>
+		: set?.status === "failed" && !needsUpload ? <button type="button" className={button.primary} onClick={() => void retry()} disabled={retrying}>Try again</button>
 		: null;
 
 	return (
@@ -158,7 +159,8 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 				{missing && <Centered>That practice set is gone. <Link href="/practice/new" className="text-foreground underline-offset-2 hover:underline">Start a new one</Link></Centered>}
 				{!set && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
 				{set && writingRun && <WritingScreen set={set} retryError={retryError} />}
-				{set && gradingRun && <GradingScreen set={set} retryError={retryError} />}
+				{set && needsUpload && <WorkView set={set} mode="paper" onMode={setPicked} onChange={setData} />}
+				{set && gradingRun && !needsUpload && <GradingScreen set={set} retryError={retryError} />}
 				{set?.status === "ready" && (
 					mode === null
 						? <ModeChooser set={set} onPick={setPicked} />
