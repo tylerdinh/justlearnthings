@@ -56,7 +56,7 @@ export * from "./keyboard.ts";
 export * from "./coverage.ts";
 export * from "./session-markdown.ts";
 export * from "./practice.ts";
-export { numericInputIssue, NUMERIC_UNITS } from "./numeric.ts";
+export { formatNumericTolerance, numericExpectation, numericInputIssue, NUMERIC_UNITS } from "./numeric.ts";
 export * from "./videos.ts";
 export * from "./walkthroughs.ts";
 export * from "./demo-document.ts";

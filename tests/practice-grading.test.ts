@@ -52,3 +52,30 @@ test("only written questions reach the grader, even if their answers look numeri
 test("a missing key fails grading instead of requesting a model or assigning zero", () => {
 	assert.throws(() => gradeInApp([{ ...numeric(1), answer: {} }], {}), /missing its numeric answer key/);
 });
+
+test("mixed results count questions once and group numeric and legacy keywords at 75%", () => {
+	const problems = [1, 2, 3].map(numeric);
+	problems.push({ ...numeric(4), type: "short", answer: { text: "1 m" }, points: 4, keywords: ["Distance", "estimation"] });
+	const { local, pending } = gradeInApp(problems, {
+		1: { text: "1", unit: "m" }, 2: { text: "100", unit: "cm" },
+		3: { text: "1e-3", unit: "km" }, 4: { text: "2 m" },
+	});
+	assert.equal(pending.length, 1);
+	const questions = [...local.values(), { n: 4, points: 4, score: 0 }];
+	const summary = resultsSummary(problems, { questions });
+	assert.equal(summary.share, 0.75);
+	assert.deepEqual(summary.strengths, [{ keyword: "distance", earned: 3, possible: 4, share: 0.75, questions: [1, 2, 3, 4] }]);
+	assert.deepEqual(summary.growth.map(g => g.keyword), ["estimation"]);
+});
+
+test("saved sets without keywords or numeric metadata retain title fallback and partial credit", () => {
+	const problem: PracticeProblem = {
+		n: 1, title: "Slope", statement: "Find the slope.", solution: ["Divide rise by run."],
+		type: "short", answer: { text: "2" }, points: 4, claims: [],
+	};
+	const { pending } = gradeInApp([problem], { 1: { text: "2" } });
+	assert.deepEqual(pending, [{ problem, work: "2" }]);
+	const summary = resultsSummary([problem], { questions: [{ n: 1, points: 4, score: 2 }] });
+	assert.equal(summary.share, 0.5);
+	assert.equal(summary.growth[0]?.keyword, "Slope");
+});
