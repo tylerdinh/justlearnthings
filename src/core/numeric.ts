@@ -66,6 +66,8 @@ for (const [family, row] of families.entries()) {
 	}
 }
 
+export const NUMERIC_UNITS: readonly string[] = [...units.keys()];
+
 function lookup(symbol: string) {
 	// Case matters, e.g. mW and MW.
 	return units.get(symbol.trim().replaceAll("µ", "μ").replaceAll("^2", "²").replaceAll("^3", "³"));

@@ -1,14 +1,16 @@
 // "Math text" is prose with `$…$` inline math, `$$…$$` display math, `**bold**`
 // and `*italic*`, paragraphs split by blank lines. Nothing else.
+import { validateNumericAnswer, type NumericAnswer } from "./numeric.ts";
 import type { JobUsage } from "./contracts/jobs.ts";
 
 /** Old records only: new practice sets have no kind (docs/adr/0001-practice-sets-have-no-quiz-exam-kind.md). */
 export type PracticeKind = "quiz" | "exam";
-export type QuestionType = "mc" | "multi" | "short" | "free";
-export const QUESTION_TYPES: readonly QuestionType[] = ["mc", "multi", "short", "free"];
+export type QuestionType = "mc" | "multi" | "numeric" | "short" | "free";
+export const QUESTION_TYPES: readonly QuestionType[] = ["mc", "multi", "numeric", "short", "free"];
 export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 	mc: "Multiple choice",
 	multi: "Select all that apply",
+	numeric: "Numeric answer",
 	short: "Short answer",
 	free: "Free response",
 };
@@ -96,8 +98,8 @@ export interface PracticeProblem {
 	statement: string;
 	/** mc and multi only; math text. */
 	choices?: string[];
-	/** 0-based choice indices (mc, multi) or the expected answer (short, free). */
-	answer: { choices?: number[]; text?: string };
+	/** 0-based choice indices (mc, multi), a numeric key, or the expected answer (short, free). */
+	answer: { choices?: number[]; text?: string; numeric?: NumericAnswer };
 	/** One step per entry, math text. */
 	solution: string[];
 	claims: string[];
@@ -309,7 +311,13 @@ export function validateProblems(problems: readonly PracticeProblem[], config: P
 		if (!p.statement.trim()) return `${at}: the statement is empty.`;
 		if (p.solution.length === 0) return `${at}: give the solution as steps.`;
 		if (!(p.points > 0)) return `${at}: points must be positive.`;
-		if (p.type === "mc" || p.type === "multi") {
+		if (p.type !== "numeric" && p.answer.numeric) return `${at}: answer_numeric is only for numeric problems.`;
+		if (p.type === "numeric") {
+			if (!p.answer.numeric) return `${at}: supply answer_numeric with value and tolerance.`;
+			if (p.choices || p.answer.choices || p.answer.text) return `${at}: use only answer_numeric, without choices or answer_text.`;
+			const error = validateNumericAnswer(p.answer.numeric);
+			if (error) return `${at}: ${error}`;
+		} else if (p.type === "mc" || p.type === "multi") {
 			const n = p.choices?.length ?? 0;
 			if (n < 3 || n > 6) return `${at}: give 3 to 6 choices.`;
 			const keys = p.answer.choices ?? [];
@@ -467,7 +475,7 @@ export function mathTextToTex(s: string): string {
 		.join("");
 }
 
-const ANSWER_SPACE: Record<QuestionType, string> = { mc: "1.5em", multi: "1.5em", short: "6em", free: "16em" };
+const ANSWER_SPACE: Record<QuestionType, string> = { mc: "1.5em", multi: "1.5em", numeric: "6em", short: "6em", free: "16em" };
 
 /** Latin Modern keeps text and math one family, matching KaTeX's Computer Modern in the app. */
 export function practiceTex(set: Pick<PracticeSet, "title" | "problems" | "config">): string {
