@@ -3,8 +3,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	choiceLetter, downloadName, practiceSummary, practiceTex, scoreChoice, totalPoints,
-	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeProblem, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
+	downloadName, practiceSummary, practiceTex, totalPoints,
+	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
 import { resolveRoleSpec } from "../core/settings-resolution.ts";
@@ -17,6 +17,7 @@ import {
 	MAX_UPLOAD_BYTES, claimFiles, deletePracticeSet, listPracticeSets, newPracticeId, practiceDir, practiceFilePath,
 	readPracticeSet, sniffFileKind, stageUpload, sweepStagedUploads, writePracticeSet,
 } from "../store/practice.ts";
+import { gradeInApp } from "./practice-grading.ts";
 import { compileTex } from "./latex.ts";
 import { extractPptx } from "./video-sources.ts";
 import { recheckOwnCopies } from "./own-tools.ts";
@@ -312,7 +313,8 @@ export function submitPracticeAnswers(id: string, raw: unknown): PracticeSet {
 	const submitted = { ...set, submission: { answers, at: new Date().toISOString() } };
 	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
 	run(id, () => grade(id));
-	return next;
+	// Local grading finishes before the first await. Return it without a polling delay.
+	return read(id) ?? next;
 }
 
 export function retryPractice(id: string): PracticeSet | null {
@@ -384,11 +386,6 @@ async function pageImage(id: string, fileIndex: number, page: number, crop?: Box
 	return { bytes: png, mimeType: "image/png" };
 }
 
-function choiceWork(p: PracticeProblem, a: InAppAnswer | undefined): string {
-	const picked = a?.choices ?? [];
-	return picked.length ? `Chose ${picked.map(choiceLetter).join(", ")}` : "";
-}
-
 async function grade(id: string): Promise<void> {
 	const started = Date.now();
 	try {
@@ -397,7 +394,7 @@ async function grade(id: string): Promise<void> {
 		const sub = set.submission;
 		const work = new Map<number, string[]>();
 		const where = new Map<number, WorkLocation>();
-		const local = new Map<number, number>(); // typed choices are scored locally
+		const typed = "answers" in sub ? gradeInApp(set.problems, sub.answers) : null;
 
 		if ("files" in sub) {
 			const vision = engineFor("pdfReader");
@@ -429,37 +426,25 @@ async function grade(id: string): Promise<void> {
 				}
 			}
 			if (!update(id, (s) => ({ ...s, steps: moveStep(s.steps, "read", "grade") }))) return;
-		} else {
-			for (const p of set.problems) {
-				const a = sub.answers[String(p.n)];
-				if (p.type === "mc" || p.type === "multi") {
-					local.set(p.n, scoreChoice(p, a?.choices ?? []));
-					const w = choiceWork(p, a);
-					if (w) work.set(p.n, [w]);
-				} else if (a?.text?.trim()) {
-					work.set(p.n, [[a.text.trim(), a.unit?.trim()].filter(Boolean).join(" ")]);
-				}
-			}
 		}
 
-		const toGrade = set.problems.filter((p) => !local.has(p.n));
+		const toGrade = typed?.pending ?? set.problems.map((problem) => ({
+			problem, work: (work.get(problem.n) ?? []).join("\n\n"),
+		}));
 		const grades = new Map<number, { score: number; wrong?: string; missedStep?: number }>();
 		if (toGrade.length > 0) {
 			if (!update(id, (s) => ({ ...s, progress: "Grading" }))) return;
 			const engine = engineFor("teacher");
 			if (!engine) throw new Error(NO_MAIN);
-			const out = await gradeWork({ items: toGrade.map((p) => ({ problem: p, work: (work.get(p.n) ?? []).join("\n\n") })), engine, onStep: onUsage(id, "grade") });
+			const out = await gradeWork({ items: toGrade, engine, onStep: onUsage(id, "grade") });
 			for (const g of out) grades.set(g.problem, g);
 		}
 
 		const questions: QuestionResult[] = set.problems.map((p) => {
-			const w = (work.get(p.n) ?? []).join("\n\n");
+			const local = typed?.local.get(p.n);
+			if (local) return local;
+			const w = toGrade.find((item) => item.problem.n === p.n)?.work;
 			const base = { n: p.n, points: p.points, ...(w ? { work: w } : {}), ...(where.has(p.n) ? { where: where.get(p.n) } : {}) };
-			if (local.has(p.n)) {
-				const score = local.get(p.n)!;
-				const right = (p.answer.choices ?? []).map(choiceLetter).join(", ");
-				return { ...base, score, ...(score < p.points ? { wrong: w ? `The right ${p.type === "mc" ? "answer is" : "answers are"} ${right}.` : "No answer given." } : {}) };
-			}
 			const g = grades.get(p.n);
 			return { ...base, score: g?.score ?? 0, ...(g?.wrong ? { wrong: g.wrong } : !g ? { wrong: "No work found for this problem." } : {}), ...(g?.missedStep ? { missedStep: g.missedStep } : {}) };
 		});

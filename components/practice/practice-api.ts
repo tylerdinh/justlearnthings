@@ -50,7 +50,11 @@ export const practiceActions = {
 		notifyPracticeChanged();
 	},
 	handIn: async (id: string, files: PracticeFile[]) => json<SetResponse>(await post(`/api/practice/${id}/work`, { files })),
-	answer: async (id: string, answers: Record<string, InAppAnswer>) => json<SetResponse>(await post(`/api/practice/${id}/answers`, { answers })),
+	answer: async (id: string, answers: Record<string, InAppAnswer>) => {
+		const out = await json<SetResponse>(await post(`/api/practice/${id}/answers`, { answers }));
+		if (out.set.status !== "grading") notifyPracticeChanged();
+		return out;
+	},
 	retry: async (id: string) => json<SetResponse>(await post(`/api/practice/${id}/retry`)),
 	retake: async (id: string) => {
 		const out = await json<{ set: PracticeSet }>(await post(`/api/practice/${id}/retake`));
