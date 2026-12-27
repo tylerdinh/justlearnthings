@@ -73,6 +73,15 @@ function lookup(symbol: string) {
 	return units.get(symbol.trim().replaceAll("µ", "μ").replaceAll("^2", "²").replaceAll("^3", "³"));
 }
 
+/** Check format only. Never compare with the key or reveal the expected unit family. */
+export function numericInputIssue(text = "", unit = "", needsUnit = false) {
+	if (!text.trim() && !unit.trim()) return null;
+	if (!parseNumber(text)) return { field: "text", message: "Enter a number, such as 0.5, 1/2 or 5e-3." } as const;
+	if (needsUnit && !unit.trim()) return { field: "unit", message: "Enter the units for your answer." } as const;
+	if (unit.trim() && !lookup(unit)) return { field: "unit", message: "Unknown unit. Check the symbol and capitalization." } as const;
+	return null;
+}
+
 function parseKey(answer: NumericAnswer) {
 	const expected = parseNumber(answer?.value);
 	if (!expected) return "Give a valid numeric answer.";

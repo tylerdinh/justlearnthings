@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { checkNumeric, validateNumericAnswer, type NumericAnswer } from "../src/core/numeric.ts";
+import { checkNumeric, numericInputIssue, validateNumericAnswer, type NumericAnswer } from "../src/core/numeric.ts";
 
 function key(value: string, unit?: string, tolerance = "0", kind: "absolute" | "relative" = "absolute"): NumericAnswer {
 	return { value, unit, tolerance: { kind, value: tolerance } };
@@ -65,4 +65,16 @@ test("invalid answer keys fail validation instead of penalizing learners", () =>
 		assert.ok(validateNumericAnswer(answer));
 		assert.throws(() => checkNumeric(answer, "1"));
 	}
+});
+
+test("draft validation allows skipped questions and checks format without grading", () => {
+	assert.equal(numericInputIssue(" ", " ", true), null);
+	assert.equal(numericInputIssue("0"), null);
+	assert.equal(numericInputIssue("1/2"), null);
+	assert.equal(numericInputIssue("3.2×10^4", "m/s^2", true), null);
+	assert.equal(numericInputIssue("5e-3", "kg", true), null);
+	assert.equal(numericInputIssue("1/0")?.field, "text");
+	assert.equal(numericInputIssue("", "cm", true)?.field, "text");
+	assert.equal(numericInputIssue("42", "", true)?.field, "unit");
+	assert.equal(numericInputIssue("42", "unknown", true)?.field, "unit");
 });
