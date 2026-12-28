@@ -16,30 +16,18 @@ CATEGORICAL = [CAT_BLUE, CAT_ORANGE, CAT_GREEN]
 GRID_COLOR = "#3a3d44"   # faint frame / grid lines
 POINT_COLOR = "#F2F2F2"  # unassigned data points
 
-# CMU Serif if installed, system default otherwise:
-#   Linux:   sudo apt install fonts-cmu
-#   macOS:   brew install --cask font-cmu-serif
-#   Windows: download from https://www.ctan.org/pkg/cm-unicode
-import subprocess, shutil, sys
-def _font_available(name):
-    """Check if a font is available on the system."""
-    if sys.platform != "darwin":  # what Text itself can use (TeX Live for Windows has an fc-list with other fonts)
-        import manimpango
-        return name in manimpango.list_fonts()
-    if shutil.which("fc-list"):  # macOS with fontconfig
-        try:
-            result = subprocess.run(["fc-list", f":family={name}"], capture_output=True, text=True, timeout=5)
-            return bool(result.stdout.strip())
-        except Exception:
-            return False
-    return False  # no fontconfig: use system default
+# Match walkthrough board text without requiring a system font installation.
+# Register before Manim caches its list of available fonts. MathTex uses TeX separately.
+import manimpango as _pango
 
-# The system default is Times on a Mac but a wider sans elsewhere, so there: Times (Windows) or the
-# fonts made to its widths (Linux), and text takes the same room everywhere.
-for _font in ("CMU Serif", *(() if sys.platform == "darwin" else ("Times New Roman", "Liberation Serif", "Nimbus Roman"))):
-    if _font_available(_font):
-        Text.set_default(font=_font)
-        break
+_fonts = Path(__file__).resolve().parent / "fonts"
+for _face in ("cmunrm", "cmunbx", "cmunti", "cmunbi"):
+    _path = _fonts / f"{_face}.otf"
+    if _path.is_file():
+        _pango.register_font(str(_path))
+if "CMU Serif" in _pango.list_fonts():
+    Text.set_default(font="CMU Serif")
+    MarkupText.set_default(font="CMU Serif")
 
 # Manim quotes the paths in the list of parts ffmpeg joins but doesn't escape a ' in them, so no
 # scene would render in C:\Users\O'Neil.

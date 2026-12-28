@@ -69,3 +69,23 @@ export function fieldBranches(view: FieldsView): { name: string; disciplines: Se
 		return { name: branch.name, disciplines };
 	});
 }
+
+/** Use the full field order so adding claims or changing zoom never reassigns hues. */
+export function disciplineColors(branches: ReturnType<typeof fieldBranches>): Map<string, string> {
+	const colors = new Map<string, string>();
+	for (const branch of branches) {
+		for (const name of branch.disciplines) {
+			if (name === UNSORTED || colors.has(name)) continue;
+			// The golden angle separates neighboring disciplines on the color wheel.
+			const hue = (15 + colors.size * 137.508) % 360;
+			colors.set(name, `hsl(${hue.toFixed(2)} 68% 84%)`);
+		}
+	}
+	const chemistry = colors.get("Chemistry");
+	const computing = colors.get("Computer science");
+	if (chemistry && computing) {
+		colors.set("Chemistry", computing);
+		colors.set("Computer science", chemistry);
+	}
+	return colors;
+}

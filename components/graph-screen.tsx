@@ -12,7 +12,7 @@ import { ClaimPanel, Tex } from "@/components/graph/claim-panel";
 import { GroupPanel } from "@/components/graph/group-panel";
 import { texPlain } from "@/components/graph/inline-tex";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
-import { fieldBranches, fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
+import { disciplineColors, fieldBranches, fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
 import { usePracticeLaunch } from "@/components/practice/use-practice-launch";
 import { seedVideo } from "@/components/videos/video-seed";
 import { seedWalkthrough } from "@/components/walkthroughs/walkthrough-seed";
@@ -34,6 +34,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 	const fields = useFieldTags();
 	const model = useMemo(() => (snapshot && (fields.view || fields.failed) ? buildGraphModel(snapshot, fields.view ? fieldGroupOf(fields.view) : undefined) : null), [snapshot, fields.view, fields.failed]);
 	const branches = useMemo(() => (fields.view ? fieldBranches(fields.view) : undefined), [fields.view]);
+	const colors = useMemo(() => branches && disciplineColors(branches), [branches]);
 	const api = useRef<GraphStageApi | null>(null);
 	const launch = usePracticeLaunch(initialConfigured);
 	const topicFor = (ids: string[], label: string) => [{ label, claimIds: ids }];
@@ -129,7 +130,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 			<div className="relative flex min-h-0 flex-1">
 				{fieldsShown && model && !empty && (
 					<div ref={groupRef} className="h-full">
-						<GroupPanel model={model} group={group} title={fields.view ? "Fields" : "Sources"} branches={branches} onSelectGroup={selectGroup} onOpenClaim={(id) => openClaim(id, true)}
+						<GroupPanel model={model} colors={colors} group={group} title={fields.view ? "Fields" : "Sources"} branches={branches} onSelectGroup={selectGroup} onOpenClaim={(id) => openClaim(id, true)}
 							onPractice={(ids) => launch.openForm(topicFor(ids, group?.name ?? "These claims"))}
 							onQuickSet={(ids) => void launch.quickPracticeSet(topicFor(ids, group?.name ?? "These claims"))}
 							onVideo={(ids) => makeVideo(ids, group?.name ?? "These claims")}
@@ -138,7 +139,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 				)}
 				<main data-testid="graph-main" className="relative min-w-0 flex-1">
 					{model && !empty && (
-						<GraphStage model={model} selected={selected} spotlight={spotlight} apiRef={api}
+						<GraphStage model={model} colors={colors} selected={selected} spotlight={spotlight} apiRef={api}
 							onSelect={(id) => setSelected(id)}
 							onGroupClick={goGroup}
 							onLevelChange={(level) => { if (level === 1) setCrumb([]); }} />

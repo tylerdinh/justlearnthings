@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
 import { choiceLetter, pauseKey, plainProse, type RuntimeStatus, type Walkthrough } from "@/src/core";
 import { MathInline } from "@/components/practice/math-text";
@@ -8,6 +8,7 @@ import { button } from "@/components/flow/styles";
 import { setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import type { Engine } from "./player/engine";
+import { sceneStyle } from "./player/palette";
 import "./player/walkthrough.css";
 
 type Snapshot = { chapter: number; line: number; state: Engine["player"]["state"]; caption: string; voiceOn: boolean };
@@ -134,7 +135,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 	const caption = !snap ? "" : snap.state === "loading" ? "Preparing the narration…" : started ? snap.caption : walkthrough.summary ?? "Press play to start.";
 
 	return (
-		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-testid="walkthrough-player" className="wt-player flex flex-col gap-3 outline-none">
+		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-testid="walkthrough-player" style={sceneStyle as CSSProperties} className="wt-player flex flex-col gap-3 outline-none">
 			<p className="font-ui text-[13px] text-jlt-mute">
 				{`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}${browserVoice ? " · narrated by your browser's voice" : ""}`}
 				{browserVoice && <NarrationSetup status={runtime} />}

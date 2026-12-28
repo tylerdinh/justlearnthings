@@ -39,7 +39,7 @@ const actionSchema = Type.Union([
 	op("text", {
 		text: Type.String({ description: `A sentence or two of plain text; $...$ for math, **bold**. ${PROSE_RULE}` }),
 		id: Type.Optional(Type.String({ description: "Name it to mark it later." })),
-		style: Type.Optional(Type.Union([Type.Literal("normal"), Type.Literal("key"), Type.Literal("aside")], { description: "key: emphasized; aside: a margin note in red." })),
+		style: Type.Optional(Type.Union([Type.Literal("normal"), Type.Literal("key"), Type.Literal("aside")], { description: "key: emphasized; aside: a muted margin note." })),
 	}),
 	op("math", { id: Type.String(), parts: Type.Array(Type.String(), { description: "LaTeX split into parts that can change separately: [\"3x\", \"+ 5\", \"=\", \"20\"]. Each part is valid LaTeX on its own." }) }),
 	op("transform", {
@@ -165,7 +165,7 @@ const EXAMPLE = {
 						{ op: "shape", id: "post", kind: "line", points: [["240", "120"], ["240", "300"]], style: "solid", color: "muted", at: "BALANCE" },
 						{ op: "shape", id: "beam", kind: "line", points: [["90", "120"], ["390", "120"]], style: "solid", color: "ink", at: "BALANCE" },
 						{ op: "shape", id: "left", kind: "label", points: [["90", "100"]], text: "3x + 5", color: "blue", at: "BALANCE" },
-						{ op: "shape", id: "right", kind: "label", points: [["390", "100"]], text: "20", color: "gold", at: "BALANCE" },
+						{ op: "shape", id: "right", kind: "label", points: [["390", "100"]], text: "20", color: "orange", at: "BALANCE" },
 					],
 				},
 				{
@@ -224,8 +224,8 @@ export const WALKTHROUGH_WRITER_SYSTEM = [
 	"THE ART PANE (left): graph {id, x: [min, max], y: [min, max], x_label?, y_label?, ticks?}; plot {graph, id, expr in x, color?, trace? seconds to draw, domain?}; point {graph, id, x, y or on: a plot id, label?}; tangent {graph, curve, x, label?}; shade {graph, curve, a, b}; guide {graph, x or y: a dashed line, label?}; param {name, to, start?, seconds?, loop?}; let {name, expr}: a value that follows params; shape {id, kind rect|polygon|line|arrow|circle|label, points, r?, text?, graph?, style solid|outline|dashed|soft, color?}; clear_art.",
 	"USE THE ART PANE FOR THE SUBJECT: graphs and plots when there are functions or quantities to draw; shapes, arrows and labels for diagrams, processes and structures; layout \"board\" for a chapter that is all derivation or text. Shape coordinates are pane units (480 wide, 360 tall, (0, 0) at the top left) unless `graph` is set.",
 	"EXPRESSIONS use calculator notation: numbers, x, animation-variable letters, + - * / ^ ( ), sqrt abs ln log exp sin cos tan, pi. Lowercase only. Anything that uses a param moves when the param changes: a point at x \"d\" slides along its curve as d animates; a plot of \"a*x^2\" morphs as a changes; a polygon whose corners use c folds. Set a param (or let) before an expression uses it. Labels can show live values: [[expr:digits]], e.g. \"V \\\\approx [[c*(12-2c)^2:0]]\".",
-	"Each chapter starts with clean panes and no params: set up what it needs; ids must be defined before they are used, within the chapter. Colors: red is the accent, for the one thing to look at; ink and muted are neutral; blue, green, gold, purple and teal are muted extras for a second curve or a diagram.",
-	"CUSTOM SCENES, rarely: custom {html, height?} puts your own HTML/JS (canvas or SVG) in the art pane, in a sandbox with no network, only when nothing above can draw the idea. Follow the narration with lesson.on((line, cue) => ...); lesson.playing and lesson.dark are available. No URLs, no external libraries.",
+	"Each chapter starts with clean panes and no params: set up what it needs; ids must be defined before they are used, within the chapter. Use the video palette. Keep each concept the same color throughout: blue, teal, green, red, pink, orange or purple. Reserve yellow for highlights. Use ink and muted for neutral text and guides.",
+	"CUSTOM SCENES, rarely: custom {html, height?} puts your own HTML/JS (canvas or SVG) in the art pane, in a sandbox with no network, only when nothing above can draw the idea. Follow the narration with lesson.on((line, cue) => ...); lesson.playing and lesson.dark are available. Use the same palette via CSS variables like var(--l-blue) and var(--l-ink) on a transparent background. No URLs, no external libraries.",
 	`EXAMPLE (a short walkthrough):\n${JSON.stringify(EXAMPLE)}`,
 	"Submit the whole walkthrough with one submit_walkthrough call. If it is refused, the error names the chapter, line and field: fix exactly that and submit again.",
 ].join("\n\n");
