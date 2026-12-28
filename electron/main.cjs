@@ -60,8 +60,14 @@ if (process.argv.includes("--browser-service")) {
 	const { waitForBrowserService } = require("./browser-service-readiness.cjs");
 	// Untrusted demos run here. A new window would escape the page's request guard
 	// (src/agent/subagents/headless.ts), so no web contents in the helper may open one.
+	// Nor may a page go to an external scheme (smb:, search-ms:, an app's deep link), which would hand
+	// its URL to the OS. Web navigations go on to the request guard, which refuses and reports them, so
+	// a demo that navigates fails its test as it would fail in the chat's frame.
 	app.on("web-contents-created", (_event, contents) => {
 		contents.setWindowOpenHandler(() => ({ action: "deny" }));
+		contents.on("will-navigate", (event, url) => {
+			if (!/^(https?|about):/i.test(url)) event.preventDefault();
+		});
 	});
 	const lifetime = new AbortController();
 	const parentClosed = () => {
@@ -79,6 +85,10 @@ if (process.argv.includes("--browser-service")) {
 			// Must land before app-ready for Chromium to pick it up.
 			app.commandLine.appendSwitch("remote-debugging-port", String(port));
 			await app.whenReady();
+			// Electron grants every permission by default, openExternal (an external scheme's handler) included.
+			// Demo pages get none, as in the chat's sandboxed frame.
+			session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+			session.defaultSession.setPermissionCheckHandler(() => false);
 			// A hidden window keeps the app lifecycle ordinary on every
 			// platform (no window-all-closed handler is installed here).
 			const win = new BrowserWindow({ show: false });

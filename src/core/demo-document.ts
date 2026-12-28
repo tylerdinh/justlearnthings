@@ -10,6 +10,8 @@
 //   fetch, XHR, WebSocket and beacons;
 // - the WebRTC constructors removed, since CSP doesn't govern WebRTC;
 // - nested frames removed as they're inserted, since a fresh frame would have the constructors.
+//   The removal runs a moment later, but the sandbox already keeps the demo out of a frame it
+//   makes: both are opaque origins, so reading the frame's window throws even in that moment.
 // The desktop app also turns WebRTC's direct UDP and DNS prefetch off (electron/main.cjs). In a
 // plain browser, `<link rel=dns-prefetch>` and `preconnect` can still leak data in the names
 // they look up: no page-level control stops them.
@@ -51,8 +53,9 @@ try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:
 
 /**
  * Removes nested frames (and object/embed) as they're inserted, before they load: a fresh frame
- * would get its own WebRTC constructors, and CSP's frame-src doesn't stop srcdoc frames. Shared
- * with walkthrough custom scenes.
+ * would get its own WebRTC constructors, and CSP's frame-src doesn't stop srcdoc frames. The
+ * observer runs after the inserting script's turn; in that turn only the sandbox (see above)
+ * keeps the frame's constructors out of reach. Shared with walkthrough custom scenes.
  */
 export const NO_NESTED_FRAMES_SCRIPT = `<script>(function(){
 var SEL="iframe,frame,object,embed,portal,fencedframe";
