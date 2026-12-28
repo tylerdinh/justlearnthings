@@ -36,7 +36,7 @@ export type RendererCallbacks = {
 };
 
 type LabelEl = { el: HTMLDivElement; name: string; w: number; h: number; measured: boolean; shown: boolean };
-type GroupEl = { el: HTMLElement; group: GroupNode; w: number; h: number; measured: boolean };
+type GroupEl = { el: HTMLButtonElement; group: GroupNode; w: number; h: number; measured: boolean };
 
 const easeCubicInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -69,6 +69,7 @@ export class GraphRenderer {
 	private spotlight: Set<string> | null = null;
 	private lit: { focus: string; hop: Map<string, number>; args: Map<string, number>; up: Set<string>; down: Set<string> } | null = null;
 
+	private groupColors = new Map<string, string>();
 	private nodeAlpha = new Float32Array(0);
 	private linkAlpha = new Float32Array(0);
 	/** 1 where a link crosses top-level groups (drawn fainter at rest). */
@@ -101,10 +102,17 @@ export class GraphRenderer {
 		});
 	}
 
-	setModel(model: GraphModel) {
+	setModel(model: GraphModel, colors?: ReadonlyMap<string, string>) {
 		const seed = new Map(this.nodes.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
 		const first = this.model === null;
 		this.model = model;
+		this.groupColors.clear();
+		if (colors && !this.opts.preview) {
+			for (const group of model.groups) {
+				const color = colors.get(group.path[0]!);
+				if (color) this.groupColors.set(group.key, color);
+			}
+		}
 		this.maxDepth = Math.max(1, ...model.groups.map((g) => g.depth));
 		this.degrees = new Map(model.claims.map((c) => [c.id, degree(model, c.id)]));
 		this.conclusionOf = new Map(model.args.map((a) => [a.id, a.conclusion]));
@@ -344,8 +352,9 @@ export class GraphRenderer {
 		for (const g of this.model?.groups ?? []) {
 			keep.add(g.key);
 			const prev = this.groupEls.get(g.key);
+			const el = prev?.el ?? document.createElement("button");
+			el.style.setProperty("--discipline-color", this.groupColors.get(g.key) ?? "");
 			if (prev) { prev.group = g; continue; }
-			const el = document.createElement("button");
 			el.type = "button";
 			el.tabIndex = -1;
 			el.className = `jlt-graph-group ${g.depth === 1 && this.maxDepth > 1 ? "jlt-graph-group-top" : ""}`;
@@ -575,7 +584,7 @@ export class GraphRenderer {
 			const a = this.nodeAlpha[i]!;
 			if (a < 0.01 || n.id === this.selected) continue;
 			ctx.globalAlpha = a;
-			ctx.fillStyle = lit && n.id === lit.focus ? COLORS.ink : lit && (lit.up.has(n.id) || lit.down.has(n.id)) ? COLORS.strong : this.spotlight?.has(n.id) ? COLORS.strong : base;
+			ctx.fillStyle = lit && n.id === lit.focus ? COLORS.ink : lit && (lit.up.has(n.id) || lit.down.has(n.id)) ? COLORS.strong : this.spotlight?.has(n.id) ? COLORS.strong : this.groupColors.get(n.group) ?? base;
 			ctx.beginPath();
 			ctx.arc(n.x ?? 0, n.y ?? 0, r, 0, Math.PI * 2);
 			ctx.fill();

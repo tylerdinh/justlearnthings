@@ -12,6 +12,7 @@ export type GraphStageApi = {
 
 export function GraphStage({
 	model,
+	colors,
 	selected = null,
 	spotlight = null,
 	preview = false,
@@ -22,6 +23,7 @@ export function GraphStage({
 	className,
 }: {
 	model: GraphModel;
+	colors?: ReadonlyMap<string, string>;
 	selected?: string | null;
 	spotlight?: Set<string> | null;
 	preview?: boolean;
@@ -58,7 +60,7 @@ export function GraphStage({
 		};
 	}, [preview, apiRef]);
 
-	useEffect(() => { rendererRef.current?.setModel(model); }, [model, preview]);
+	useEffect(() => { rendererRef.current?.setModel(model, colors); }, [model, colors, preview]);
 	useEffect(() => { rendererRef.current?.setSelected(selected); }, [selected, model, preview]);
 	useEffect(() => { rendererRef.current?.setSpotlight(spotlight); }, [spotlight, model, preview]);
 

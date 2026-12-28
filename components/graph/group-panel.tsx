@@ -6,6 +6,7 @@ import { Tex } from "./claim-panel";
 
 export function GroupPanel({
 	model,
+	colors,
 	group,
 	title = "Fields",
 	onSelectGroup,
@@ -17,6 +18,7 @@ export function GroupPanel({
 	branches,
 }: {
 	model: GraphModel;
+	colors?: ReadonlyMap<string, string>;
 	group: GroupNode | null;
 	onSelectGroup: (path: string[] | null) => void;
 	onOpenClaim: (id: string) => void;
@@ -32,7 +34,7 @@ export function GroupPanel({
 }) {
 	return (
 		<aside data-testid="group-panel" aria-label={title} className="jlt-slide-in-left flex h-full w-[280px] shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3.5 pb-6">
-			{group ? <GroupView model={model} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} onWalkthrough={onWalkthrough} /> : <GroupTree model={model} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
+			{group ? <GroupView model={model} colors={colors} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} onWalkthrough={onWalkthrough} /> : <GroupTree model={model} colors={colors} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
 		</aside>
 	);
 }
@@ -41,8 +43,9 @@ function Count({ n }: { n: number }) {
 	return <span className="font-mono text-[11px] leading-5 text-jlt-faint">{n}</span>;
 }
 
-function GroupTree({ model, title, branches, onSelectGroup }: {
+function GroupTree({ model, colors, title, branches, onSelectGroup }: {
 	model: GraphModel;
+	colors?: ReadonlyMap<string, string>;
 	title: string;
 	branches?: { name: string; disciplines: ReadonlySet<string> }[];
 	onSelectGroup: (path: string[]) => void;
@@ -53,12 +56,12 @@ function GroupTree({ model, title, branches, onSelectGroup }: {
 		<div key={g.key}>
 			<button type="button" data-testid={`group-row-${g.name}`} onClick={() => onSelectGroup(g.path)}
 				className="flex w-full items-center justify-between gap-2.5 rounded-sm px-2 py-1.5 text-left font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">
-				<span className="min-w-0 truncate">{g.name}</span><Count n={g.members.length} />
+				<span style={{ color: colors?.get(g.path[0]!) }} className="min-w-0 truncate">{g.name}</span><Count n={g.members.length} />
 			</button>
 			{childrenOf(g).map((c) => (
 				<button key={c.key} type="button" onClick={() => onSelectGroup(c.path)}
 					className="flex w-full items-center justify-between gap-2.5 rounded-sm py-1.5 pr-2 pl-5 text-left font-ui text-[13px] text-jlt-strong transition-colors hover:bg-jlt-hover">
-					<span className="min-w-0 truncate">{c.name}</span><Count n={c.members.length} />
+					<span style={{ color: colors?.get(c.path[0]!) }} className="min-w-0 truncate">{c.name}</span><Count n={c.members.length} />
 				</button>
 			))}
 		</div>
@@ -85,8 +88,9 @@ function GroupTree({ model, title, branches, onSelectGroup }: {
 	);
 }
 
-function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo, onWalkthrough }: {
+function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo, onWalkthrough }: {
 	model: GraphModel;
+	colors?: ReadonlyMap<string, string>;
 	title: string;
 	group: GroupNode;
 	onSelectGroup: (path: string[] | null) => void;
@@ -104,14 +108,14 @@ function GroupView({ model, group, title, onSelectGroup, onOpenClaim, onPractice
 	const linkRow = ([g, n]: [GroupNode, number]) => (
 		<button key={g.key} type="button" onClick={() => onSelectGroup(g.path)}
 			className="flex w-full items-center justify-between gap-2.5 rounded-sm px-2 py-1.5 text-left font-ui text-[13px] text-jlt-strong transition-colors hover:bg-jlt-hover">
-			<span className="min-w-0 truncate">{g.name}{g.depth > 1 && <span className="text-xs text-jlt-faint">{` ${g.path[0]}`}</span>}</span><Count n={n} />
+			<span style={{ color: colors?.get(g.path[0]!) }} className="min-w-0 truncate">{g.name}{g.depth > 1 && <span className="text-xs text-jlt-faint">{` ${g.path[0]}`}</span>}</span><Count n={n} />
 		</button>
 	);
 	return (
 		<>
 			<button type="button" onClick={() => onSelectGroup(null)} className="self-start px-2 pb-3 font-ui text-xs text-jlt-mute transition-colors hover:text-foreground">{`← All ${title.toLowerCase()}`}</button>
-			{group.depth > 1 && <p className="px-2 font-ui text-xs text-jlt-mute">{group.path.slice(0, -1).join(" / ")}</p>}
-			<h2 data-testid="group-title" className="px-2 pt-0.5 font-ui text-[22px] leading-[30px] font-normal tracking-[-0.4px] text-foreground">{group.name}</h2>
+			{group.depth > 1 && <p style={{ color: colors?.get(group.path[0]!) }} className="px-2 font-ui text-xs text-jlt-mute">{group.path.slice(0, -1).join(" / ")}</p>}
+			<h2 style={{ color: colors?.get(group.path[0]!) }} data-testid="group-title" className="px-2 pt-0.5 font-ui text-[22px] leading-[30px] font-normal tracking-[-0.4px] text-foreground">{group.name}</h2>
 			<p className="px-2 font-ui text-xs text-jlt-faint">
 				{`${claims.length} ${claims.length === 1 ? "claim" : "claims"}`}{lessons.length > 0 && ` from ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`}
 			</p>
