@@ -36,8 +36,11 @@ _Avoid_: Practice (on its own), quiz
 The first page of a graded practice set's results: the score by question, then its Strengths and Growth areas.
 
 **Question type**:
-The form a problem takes: Multiple choice, Select all that apply, Short answer or Free response. A practice set asks for one or more.
+The form a problem takes: Multiple choice, Select all that apply, Numeric answer, Short answer or Free response. A practice set asks for one or more.
 _Avoid_: Long answer (for Free response), question format
+
+**Numeric answer**:
+A single number, with units when requested. The app converts compatible units and checks the value against the answer key's tolerance for full or zero credit.
 
 **Question mix**:
 How many problems of each question type a practice set asks for, when the learner sets one. The set's problems then total its sum, grouped by type.

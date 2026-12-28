@@ -1,9 +1,10 @@
+import { numericInputIssue } from "../core/numeric.ts";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	choiceLetter, downloadName, practiceSummary, practiceTex, scoreChoice, totalPoints,
-	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeProblem, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
+	downloadName, practiceSummary, practiceTex, totalPoints,
+	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
 import { resolveRoleSpec } from "../core/settings-resolution.ts";
@@ -16,6 +17,7 @@ import {
 	MAX_UPLOAD_BYTES, claimFiles, deletePracticeSet, listPracticeSets, newPracticeId, practiceDir, practiceFilePath,
 	readPracticeSet, sniffFileKind, stageUpload, sweepStagedUploads, writePracticeSet,
 } from "../store/practice.ts";
+import { gradeInApp, gradeScans, UnclearScanError, type ScannedItem } from "./practice-grading.ts";
 import { compileTex } from "./latex.ts";
 import { extractPptx } from "./video-sources.ts";
 import { recheckOwnCopies } from "./own-tools.ts";
@@ -218,7 +220,7 @@ async function fileText(setId: string, file: PracticeFile): Promise<string> {
 
 function fail(id: string, during: "generating" | "grading", error: unknown) {
 	const message = error instanceof Error ? error.message : String(error);
-	update(id, (s) => ({ ...s, status: "failed", progress: undefined, error: { message, during } }));
+	update(id, (s) => ({ ...s, status: "failed", progress: undefined, error: { message, during, ...(error instanceof UnclearScanError ? { needsUpload: true } : {}) } }));
 }
 
 const NO_MAIN = "Set a Main model in Settings → Models.";
@@ -301,12 +303,18 @@ export function submitPracticeAnswers(id: string, raw: unknown): PracticeSet {
 		if (!a || typeof a !== "object") continue;
 		const choices = Array.isArray(a.choices) ? a.choices.filter((c) => Number.isInteger(c) && c >= 0 && c < (p.choices?.length ?? 0)) : undefined;
 		const text = typeof a.text === "string" ? a.text.slice(0, 20_000) : undefined;
-		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}) };
+		const unit = p.type === "numeric" && typeof a.unit === "string" ? a.unit.slice(0, 128) : undefined;
+		if (p.type === "numeric") {
+			const issue = numericInputIssue(text, unit, !!p.answer.numeric?.unit);
+			if (issue) throw new PracticeInputError(`Question ${p.n}: ${issue.message}`);
+		}
+		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}), ...(unit ? { unit } : {}) };
 	}
 	const submitted = { ...set, submission: { answers, at: new Date().toISOString() } };
 	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
 	run(id, () => grade(id));
-	return next;
+	// Local grading finishes before the first await. Return it without a polling delay.
+	return read(id) ?? next;
 }
 
 export function retryPractice(id: string): PracticeSet | null {
@@ -378,22 +386,17 @@ async function pageImage(id: string, fileIndex: number, page: number, crop?: Box
 	return { bytes: png, mimeType: "image/png" };
 }
 
-function choiceWork(p: PracticeProblem, a: InAppAnswer | undefined): string {
-	const picked = a?.choices ?? [];
-	return picked.length ? `Chose ${picked.map(choiceLetter).join(", ")}` : "";
-}
-
 async function grade(id: string): Promise<void> {
 	const started = Date.now();
 	try {
 		const set = read(id);
 		if (!set?.submission) return;
 		const sub = set.submission;
-		const work = new Map<number, string[]>();
-		const where = new Map<number, WorkLocation>();
-		const local = new Map<number, number>(); // typed choices are scored locally
-
-		if ("files" in sub) {
+		let partition: ReturnType<typeof gradeInApp>;
+		let where: Map<number, WorkLocation> | undefined;
+		if ("answers" in sub) {
+			partition = gradeInApp(set.problems, sub.answers);
+		} else {
 			const vision = engineFor("pdfReader");
 			if (!vision) throw new Error("Set a Vision model in Settings → Models to grade uploaded work.");
 			if (!vision.model.input.includes("image")) throw new Error("Your Vision model can't read images. Pick one that can in Settings → Models.");
@@ -404,10 +407,11 @@ async function grade(id: string): Promise<void> {
 			const found = await mapLimit(pages, PAGE_READS_AT_ONCE, async (at, i): Promise<PageItem[] | null> => {
 				if (stop.signal.aborted || !read(id)) return null;
 				const image = await pageImage(id, at.file, at.page);
-				const items = image ? await readPage({
+				if (!image) throw new UnclearScanError(`Could not read page ${i + 1}. Replace the affected upload and try again.`);
+				const items = await readPage({
 					problems: set.problems, image: { data: image.bytes.toString("base64"), mimeType: image.mimeType },
 					label: `page ${i + 1} of ${pages.length}`, engine: vision, signal: stop.signal, onStep: onUsage(id, "read"),
-				}) : [];
+				});
 				update(id, (s) => ({ ...s, progress: `Reading your work: ${++done} of ${pages.length} pages read` }));
 				return items;
 			}).catch((error: unknown) => {
@@ -415,45 +419,31 @@ async function grade(id: string): Promise<void> {
 				throw error;
 			});
 			if (found.includes(null)) return;
+			const scans: ScannedItem[] = [];
 			for (const [i, items] of found.entries()) {
-				const at = pages[i]!;
-				for (const item of items!) {
-					work.set(item.problem, [...(work.get(item.problem) ?? []), item.text]);
-					if (!where.has(item.problem)) where.set(item.problem, { file: at.file, page: at.page, box: item.box });
-				}
+				for (const item of items!) scans.push({ ...item, where: { ...pages[i]!, box: item.box } });
 			}
+			const scanned = gradeScans(set.problems, scans);
+			partition = scanned;
+			where = scanned.where;
 			if (!update(id, (s) => ({ ...s, steps: moveStep(s.steps, "read", "grade") }))) return;
-		} else {
-			for (const p of set.problems) {
-				const a = sub.answers[String(p.n)];
-				if (p.type === "mc" || p.type === "multi") {
-					local.set(p.n, scoreChoice(p, a?.choices ?? []));
-					const w = choiceWork(p, a);
-					if (w) work.set(p.n, [w]);
-				} else if (a?.text?.trim()) {
-					work.set(p.n, [a.text.trim()]);
-				}
-			}
 		}
 
-		const toGrade = set.problems.filter((p) => !local.has(p.n));
+		const toGrade = partition.pending;
 		const grades = new Map<number, { score: number; wrong?: string; missedStep?: number }>();
 		if (toGrade.length > 0) {
 			if (!update(id, (s) => ({ ...s, progress: "Grading" }))) return;
 			const engine = engineFor("teacher");
 			if (!engine) throw new Error(NO_MAIN);
-			const out = await gradeWork({ items: toGrade.map((p) => ({ problem: p, work: (work.get(p.n) ?? []).join("\n\n") })), engine, onStep: onUsage(id, "grade") });
+			const out = await gradeWork({ items: toGrade, engine, onStep: onUsage(id, "grade") });
 			for (const g of out) grades.set(g.problem, g);
 		}
 
 		const questions: QuestionResult[] = set.problems.map((p) => {
-			const w = (work.get(p.n) ?? []).join("\n\n");
-			const base = { n: p.n, points: p.points, ...(w ? { work: w } : {}), ...(where.has(p.n) ? { where: where.get(p.n) } : {}) };
-			if (local.has(p.n)) {
-				const score = local.get(p.n)!;
-				const right = (p.answer.choices ?? []).map(choiceLetter).join(", ");
-				return { ...base, score, ...(score < p.points ? { wrong: w ? `The right ${p.type === "mc" ? "answer is" : "answers are"} ${right}.` : "No answer given." } : {}) };
-			}
+			const local = partition.local.get(p.n);
+			if (local) return local;
+			const w = toGrade.find((item) => item.problem.n === p.n)?.work;
+			const base = { n: p.n, points: p.points, ...(w ? { work: w } : {}), ...(where?.has(p.n) ? { where: where.get(p.n) } : {}) };
 			const g = grades.get(p.n);
 			return { ...base, score: g?.score ?? 0, ...(g?.wrong ? { wrong: g.wrong } : !g ? { wrong: "No work found for this problem." } : {}), ...(g?.missedStep ? { missedStep: g.missedStep } : {}) };
 		});

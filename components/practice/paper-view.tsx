@@ -15,6 +15,12 @@ export function PaperView({ set }: { set: Pick<PracticeSet, "title" | "problems"
 						<div className="min-w-0 flex-1">
 							<MathText text={p.statement} />
 							{p.type === "multi" && <p className="mt-1 italic">Select all that apply.</p>}
+							{p.type === "numeric" && (
+								<div className="mt-6 flex flex-wrap items-center gap-4">
+									<span className="flex flex-1 items-center gap-2">Answer <span className="h-10 min-w-24 flex-1 border border-current" /></span>
+									{p.answer.numeric?.unit && <span className="flex items-center gap-2">Units <span className="h-10 w-24 border border-current" /></span>}
+								</div>
+							)}
 							{p.choices && (
 								<ol className="mt-1.5 flex flex-col gap-0.5">
 									{p.choices.map((c, i) => <li key={i} className="flex gap-2"><span>({choiceLetter(i)})</span><MathInline text={c} /></li>)}

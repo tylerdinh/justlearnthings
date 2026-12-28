@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { PiEngine } from "../models.ts";
@@ -15,9 +15,22 @@ export const READER_SYSTEM = [
 	"Submit with one submit_page call.",
 ].join("\n\n");
 
+const numericReading = Type.Union([
+	Type.Object({ status: Type.Literal("answer"), value: Type.String(), unit: Type.Optional(Type.String()) }),
+	Type.Object({ status: Type.Literal("blank") }),
+	Type.Object({ status: Type.Literal("unclear") }),
+]);
+
+const numericInstructions = [
+	"For each numeric item also give numeric.status. Use answer for a clear final answer, blank for an empty box or working without a final answer on this page, unclear for illegible or conflicting final answers or units.",
+	"Use the answer box or a clearly indicated final result. Do not guess, compute, round, correct, convert units or infer missing units. Ignore crossed-out answers.",
+	"For answer, transcribe value and optional unit separately as plain strings without math delimiters. Preserve signs and case. Write fractions as 1/2, scientific notation as 3.2e-4 and unit powers as m/s^2. Keep all working in text.",
+].join(" ");
+
 const pageSchema = Type.Object({
 	items: Type.Array(Type.Object({
 		problem: Type.Number({ description: "The problem number." }),
+		numeric: Type.Optional(numericReading),
 		text: Type.String({ description: "What they wrote for it, transcribed in math text." }),
 		box: Type.Object({
 			x: Type.Number(), y: Type.Number(), width: Type.Number(), height: Type.Number(),
@@ -25,7 +38,7 @@ const pageSchema = Type.Object({
 	})),
 });
 
-export type PageItem = { problem: number; text: string; box: { x: number; y: number; width: number; height: number } };
+export type PageItem = Static<typeof pageSchema>["items"][number];
 
 export function problemIndex(problems: readonly PracticeProblem[]): string {
 	return problems.map((p) => {
@@ -45,6 +58,7 @@ export async function readPage(opts: {
 	onStep?: (usage: Usage, model: string) => void;
 }): Promise<PageItem[]> {
 	const numbers = new Set(opts.problems.map((p) => p.n));
+	const numeric = new Set(opts.problems.filter((p) => p.type === "numeric").map((p) => p.n));
 	const messages: AgentMessage[] = [{
 		role: "user",
 		content: [
@@ -61,9 +75,11 @@ export async function readPage(opts: {
 		fill: (raw) => raw,
 		validate: (v) => {
 			const bad = v.items.find((i) => !numbers.has(Math.round(i.problem)));
-			return bad ? `items: problem ${bad.problem} does not exist; use the numbers in THE PROBLEMS.` : null;
+			if (bad) return `items: problem ${bad.problem} does not exist; use the numbers in THE PROBLEMS.`;
+			const missing = v.items.find(i => numeric.has(Math.round(i.problem)) && !i.numeric);
+			return missing ? `Problem ${missing.problem}: include numeric with status answer, blank or unclear.` : null;
 		},
-		systemPrompt: READER_SYSTEM,
+		systemPrompt: numeric.size ? `${READER_SYSTEM}\n\n${numericInstructions}` : READER_SYSTEM,
 		prompt: "",
 		messages,
 		engine: opts.engine,
@@ -74,7 +90,7 @@ export async function readPage(opts: {
 	});
 	return submitted.items.map((i) => {
 		const x = clamp01(i.box.x), y = clamp01(i.box.y);
-		return { problem: Math.round(i.problem), text: i.text.trim(), box: { x, y, width: Math.min(1 - x, clamp01(i.box.width)), height: Math.min(1 - y, clamp01(i.box.height)) } };
+		return { problem: Math.round(i.problem), text: i.text.trim(), numeric: i.numeric, box: { x, y, width: Math.min(1 - x, clamp01(i.box.width)), height: Math.min(1 - y, clamp01(i.box.height)) } };
 	});
 }
 
