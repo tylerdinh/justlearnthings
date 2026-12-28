@@ -48,7 +48,7 @@ The first starts the app with a throwaway profile: its window must load, API cal
 
 ## What ships
 
-The shell ships in `app.asar`; the server and its native renderers ship unpacked as `extraResources`, with the files preloaded into the server. Pi/PDF/canvas/resvg/Photon dynamic assets, `python/` and `src/server/whisper/` are explicitly traced in [`next.config.ts`](../next.config.ts), because nothing imports them. Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
+The shell ships in `app.asar`; the server and its native renderers ship unpacked as `extraResources`, with the files preloaded into the server. Pi/PDF/canvas/resvg/Photon dynamic assets, `python/` and `src/server/speech/` are explicitly traced in [`next.config.ts`](../next.config.ts), because nothing imports them. Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
 
 Each package gets only its own system's binaries: `build-server.mjs` goes by a wheel's platform tag.
 

@@ -11,5 +11,5 @@ Every video is spoken by one narrator, Preston from Gradium's Phonon 31m, and th
 
 - Phonon gives no word timings, so narration runs in the Speech Python and Whisper (dictation's model) times the words, prompted with the script. Videos now download the Speech Python and model too, and Phonon's Windows and Linux wheels need an AVX2 processor.
 - Kokoro's phoneme codes don't apply: hard names are respelled in plain syllables, and only the ten the narrator says wrong are built in.
-- Dictation stays on Whisper. Gradium's speech-to-text (Graphon) has no released weights, only a cloud API; switch to it if they release it.
+- Dictation stays on Whisper (until ADR 0005: Nano now runs dictation and times the words). Gradium's speech-to-text (Graphon) has no released weights, only a cloud API; switch to it if they release it.
 - The first start of this version deletes Kokoro's model, the voice clone tools and saved voice fingerprints. Videos made with them keep their files; narrating one again uses the narrator.

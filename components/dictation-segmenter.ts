@@ -1,5 +1,5 @@
 // Splits a live 16 kHz PCM stream at pauses or a hard maximum. Segments without
-// speech are dropped because Whisper invents words in silence.
+// speech are dropped because Nano invents words in silence.
 
 export type SegmenterOptions = {
 	sampleRate: number;

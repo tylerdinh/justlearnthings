@@ -6,7 +6,7 @@ export * from "./chats.ts";
 export * from "./graph.ts";
 export * from "./fields.ts";
 export * from "./field-backfill.ts";
-export * from "./whisper.ts";
+export * from "./speech.ts";
 export * from "./source-organization.ts";
 export * from "./source-deletion.ts";
 export { NotesImportError } from "../agent/subagents/extraction.ts";

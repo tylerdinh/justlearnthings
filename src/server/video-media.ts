@@ -8,7 +8,7 @@ import { HEADER_BLOCK, sceneHeader } from "../agent/video/coder.ts";
 import { runtimePaths } from "./runtime/paths.ts";
 import { PINS } from "./runtime/pins.ts";
 import { exe, killTree, OWN_GROUP } from "./runtime/platform.ts";
-import { ownSandbox, toolEnv, toolPaths } from "./own-tools.ts";
+import { ownSandbox, speechModelFile, toolEnv, toolPaths } from "./own-tools.ts";
 import { removeWritten, runSandboxed, toolsRoot, withoutSecrets, type SandboxResult } from "./video-sandbox.ts";
 import { videoPython } from "./video-tools.ts";
 
@@ -71,7 +71,7 @@ export const serverEnv = (): NodeJS.ProcessEnv => ({ ...toolEnv(withoutSecrets(p
 // -I so nothing in the working folder is imported; -B and -X because -I ignores PYTHONDONTWRITEBYTECODE and PYTHONUTF8.
 const FLAGS = process.platform === "win32" ? ["-B", "-X", "utf8"] : ["-B"];
 const runAppPython = (args: string[], o: RunOpts): Promise<RunResult> => run(videoPython(), [...FLAGS, ...(args[0] === "-I" ? args : ["-I", ...args])], o, { ...serverEnv(), ...o.env });
-// Narration runs in the Speech Python, beside the Whisper that times its words.
+// Narration runs in the Speech Python, beside the Nano that times its words.
 const runSpeechPython = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().dictationPython, [...FLAGS, ...args], o, { ...serverEnv(), ...o.env });
 export const runFfmpeg = (args: string[], o: RunOpts): Promise<RunResult> => run(toolPaths().ffmpeg, args, o, serverEnv());
 
@@ -133,7 +133,7 @@ const TTS_PROGRAM = [
 	"cfg = json.load(sys.stdin)",
 	"sys.path.insert(0, cfg['root'])",
 	"from video_utils.tts import generate_and_save",
-	"generate_and_save(cfg['scenes'], cfg['audio_dir'], short=cfg['short'], model_dir=cfg['model_dir'], voice_file=cfg['voice_file'], whisper_model=cfg['whisper_model'], respell=cfg['respell'])",
+	"generate_and_save(cfg['scenes'], cfg['audio_dir'], short=cfg['short'], model_dir=cfg['model_dir'], voice_file=cfg['voice_file'], speech_model=cfg['speech_model'], respell=cfg['respell'])",
 ];
 
 export async function generateNarration(script: Pick<VideoScript, "scenes" | "pronunciations">, paths: ProjectPaths, settings: VideoSettings, o: StepOpts = {}): Promise<unknown> {
@@ -146,7 +146,7 @@ export async function generateNarration(script: Pick<VideoScript, "scenes" | "pr
 /**
  * Speaks `scenes` (segment key → narration with {CUE} markers) into `audioDir`, which it empties first:
  * one `<segment key>.mp3` per segment and a durations.json with each segment's duration and cue times.
- * The narrator speaks in the Speech Python, where Whisper times its words. Videos and walkthroughs both narrate
+ * The narrator speaks in the Speech Python, where Nano times its words. Videos and walkthroughs both narrate
  * through this. `writtenIn`: the folder holding `audioDir` that sandboxed code writes (default `audioDir` itself).
  */
 export async function narrateScenes(n: {
@@ -158,7 +158,7 @@ export async function narrateScenes(n: {
 	const narrator = runtimePaths().narrator;
 	const input = JSON.stringify({
 		root: toolsRoot(), scenes: n.scenes, audio_dir: n.audioDir, short: n.short ?? false,
-		model_dir: narrator, voice_file: path.join(narrator, PINS.narrator.voiceFile), whisper_model: toolPaths().dictationModel,
+		model_dir: narrator, voice_file: path.join(narrator, PINS.narrator.voiceFile), speech_model: speechModelFile(),
 		respell: n.respell ?? {},
 	});
 	check(await runSpeechPython(py(TTS_PROGRAM), { ...o, input, cwd: n.cwd, timeoutMs: n.timeoutMs }), "Narration");

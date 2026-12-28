@@ -38,8 +38,9 @@ export type RuntimePaths = {
 	pythonInstalls: string;
 	videoEnv: string;
 	videoPython: string;
-	whisperEnv: string;
-	whisperPython: string;
+	speechEnv: string;
+	speechPython: string;
+	speechModel: string;
 	// Phonon 31m's files and the narrator's voice (pins.ts).
 	narrator: string;
 	hfHome: string;
@@ -54,7 +55,7 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 	const bin = path.join(root, "bin");
 	const texRoot = path.join(plainRoot(root), "tex");
 	const videoEnv = path.join(root, "envs", "video");
-	const whisperEnv = path.join(root, "envs", "whisper");
+	const speechEnv = path.join(root, "envs", "speech");
 	return {
 		root,
 		staging: path.join(root, "staging"),
@@ -66,8 +67,9 @@ export function runtimePaths(root = runtimeRoot()): RuntimePaths {
 		pythonInstalls: path.join(root, "python"),
 		videoEnv,
 		videoPython: venvPython(videoEnv),
-		whisperEnv,
-		whisperPython: venvPython(whisperEnv),
+		speechEnv,
+		speechPython: venvPython(speechEnv),
+		speechModel: path.join(root, "speech-model"),
 		narrator: path.join(root, "narrator"),
 		hfHome: path.join(root, "hf"),
 		cache: path.join(root, "cache"),
@@ -88,6 +90,8 @@ export function runtimeEnv(base: NodeJS.ProcessEnv, p = runtimePaths()): NodeJS.
 		PATH: [p.bin, p.texBin, rest].filter(Boolean).join(path.delimiter),
 		HF_HOME: p.hfHome,
 		HF_HUB_DISABLE_TELEMETRY: "1",
+		// ONNX Runtime reports to Microsoft from its import on; its API can only turn that off later.
+		ORT_DISABLE_TELEMETRY: "1",
 		UV_CACHE_DIR: p.uvCache,
 		XDG_CACHE_HOME: p.cache,
 		UV_PYTHON_INSTALL_DIR: p.pythonInstalls,

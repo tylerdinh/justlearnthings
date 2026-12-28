@@ -11,7 +11,6 @@ import { runtimeEnv, type RuntimePaths } from "../paths.ts";
 import { exe, forPlatform, removeTree, venvPython, whileHeld } from "../platform.ts";
 
 export type Download = { url: string; sha256: string; bytes: number };
-export type HfModel = { repo: string; revision: string; bytes: number };
 
 // Its message says what the user can do, so it is shown as it is and setup doesn't try again by itself.
 export class SetupError extends Error {}
@@ -124,7 +123,7 @@ export async function buildEnv(ctx: InstallCtx, o: { python: string; lock: strin
 	try { removeTree(ctx.paths.uvCache); } catch { /* held open (Windows): the next env empties it */ }
 }
 
-// For Windows: torch, CTranslate2 and others need Microsoft's C++ runtime, which Windows doesn't come with
+// For Windows: ONNX Runtime and others need Microsoft's C++ runtime, which Windows doesn't come with
 // and Python ships only part of. The msvc-runtime wheel puts it in the env's own folder; Python runs this
 // line at startup, so every extension finds it there.
 export function useOwnMsvcRuntime(env: string): void {
@@ -133,54 +132,4 @@ export function useOwnMsvcRuntime(env: string): void {
 
 export function hfModelDir(hub: string, repo: string): string {
 	return path.join(hub, `models--${repo.replaceAll("/", "--")}`);
-}
-
-export function hfSnapshot(p: RuntimePaths, model: HfModel): string {
-	return path.join(hfModelDir(path.join(p.hfHome, "hub"), model.repo), "snapshots", model.revision);
-}
-
-// No xet chunk cache, so the weights exist once; no shared blob store, so the model's folder
-// holds its own files and can move. Links need a privilege on Windows, so there the files are plain.
-const SNAPSHOT_PY = `
-import os, sys
-os.environ["HF_XET_CHUNK_CACHE_SIZE_BYTES"] = "0"
-os.environ["HF_HUB_DISABLE_SHARED_BLOBS"] = "1"
-os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
-if os.name == "nt":
-    os.environ["HF_HUB_DISABLE_SYMLINKS"] = "1"
-from huggingface_hub import snapshot_download
-snapshot_download(repo_id=sys.argv[1], revision=sys.argv[2], cache_dir=sys.argv[3])
-`;
-
-// Downloads into the stage so a killed download leaves nothing in the cache. `refs/main` names
-// the pinned commit, so loading the model by name offline finds this snapshot.
-export async function installSnapshot(ctx: InstallCtx, python: string, model: HfModel, doneBefore = 0): Promise<void> {
-	const hub = path.join(ctx.stage, "hub");
-	const dir = hfModelDir(hub, model.repo);
-	const timer = setInterval(() => ctx.progress(doneBefore + Math.min(folderBytes(dir), model.bytes)), 1000);
-	try {
-		await ctx.run(python, ["-I", "-c", SNAPSHOT_PY, model.repo, model.revision, hub]);
-	} finally {
-		clearInterval(timer);
-	}
-	fs.mkdirSync(path.join(dir, "refs"), { recursive: true });
-	fs.writeFileSync(path.join(dir, "refs", "main"), model.revision);
-	ctx.progress(doneBefore + model.bytes);
-	moveIntoPlace(dir, hfModelDir(path.join(ctx.paths.hfHome, "hub"), model.repo));
-}
-
-function folderBytes(dir: string): number {
-	let total = 0;
-	let entries: fs.Dirent[];
-	try {
-		entries = fs.readdirSync(dir, { withFileTypes: true });
-	} catch {
-		return 0;
-	}
-	for (const e of entries) {
-		const p = path.join(dir, e.name);
-		if (e.isDirectory()) total += folderBytes(p);
-		else if (e.isFile()) total += fs.statSync(p, { throwIfNoEntry: false })?.size ?? 0;
-	}
-	return total;
 }

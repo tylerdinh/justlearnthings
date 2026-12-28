@@ -5,10 +5,10 @@ import { PINS, TEX_PACKAGES } from "./pins.ts";
 import { ffmpegPiece } from "./pieces/ffmpeg.ts";
 import { narratorPiece } from "./pieces/narrator.ts";
 import { pythonPiece } from "./pieces/python.ts";
+import { speechEnvPiece, speechModelPiece } from "./pieces/speech.ts";
 import { texPiece } from "./pieces/tex.ts";
 import { uvPiece } from "./pieces/uv.ts";
 import { videoEnvPiece } from "./pieces/video-env.ts";
-import { whisperEnvPiece, whisperModelPiece } from "./pieces/whisper.ts";
 
 // `path`: folders to look in before PATH.
 export type RunIn = { cwd?: string; path?: string[]; env?: Record<string, string> };
@@ -40,8 +40,8 @@ export const REASON_LABELS: Record<PieceId, string> = {
 	python: "Python",
 	"video-env": "Video tools",
 	ffmpeg: "ffmpeg",
-	"whisper-env": "Speech Python",
-	"whisper-model": "Speech model",
+	"speech-env": "Speech Python",
+	"speech-model": "Speech model",
 	narrator: "Narrator model",
 };
 
@@ -54,7 +54,7 @@ export const PIECES: Piece[] = [
 	pythonPiece(PINS.python),
 	videoEnvPiece(PINS.videoEnv),
 	ffmpegPiece(PINS.ffmpeg),
-	whisperEnvPiece(PINS.whisper),
-	whisperModelPiece(PINS.whisper),
+	speechEnvPiece(PINS.speech),
+	speechModelPiece(PINS.speech),
 	narratorPiece(PINS.narrator),
 ];

@@ -6,55 +6,46 @@ import { randomUUID } from "node:crypto";
 import { ROOT } from "../../config.ts";
 import { platformNeeds } from "../core/runtime-status.ts";
 import { runtimeEnv } from "./runtime/paths.ts";
-import { featureSupported, forPlatform } from "./runtime/platform.ts";
-import { toolPaths } from "./own-tools.ts";
+import { featureSupported } from "./runtime/platform.ts";
+import { speechModelFile, toolPaths } from "./own-tools.ts";
 import { runtimeStatus } from "./runtime/setup.ts";
 import { withoutSecrets } from "./video-sandbox.ts";
 
 // One long-lived worker keeps the model loaded. Audio never leaves the machine.
 
-export const WHISPER_MODEL_LABEL = "Whisper Large v3 Turbo";
+export const SPEECH_MODEL_LABEL = "Cohere Transcribe 2 Nano";
 
-// The Mac's runs on its GPU (MLX), the others on the CPU (CTranslate2). Same model, same protocol.
-const WORKER = forPlatform({ "mac-arm64": "worker.py", "linux-x64": "worker_x64.py", "win-x64": "worker_x64.py" });
-
-export type WhisperState = (
+export type SpeechState =
 	| { state: "unsupported"; message: string }
 	| { state: "setting-up"; percent: number }
 	| { state: "idle" | "starting" | "ready" }
-	| { state: "failed"; message: string }
-) & {
-	// On a CPU every request takes seconds, whether it holds 3 or 30 s of speech, so the client sends
-	// the segments that are waiting as one.
-	joinSegments?: true;
-};
-const JOIN: Pick<WhisperState, "joinSegments"> = forPlatform({ "mac-arm64": {}, "linux-x64": { joinSegments: true }, "win-x64": { joinSegments: true } });
+	| { state: "failed"; message: string };
 
 type Pending = { resolve: (text: string) => void; reject: (error: Error) => void };
 
 function spawnWorker(): ChildProcessWithoutNullStreams {
 	const tools = toolPaths();
-	return spawn(tools.dictationPython, ["-I", path.join(/* turbopackIgnore: true */ ROOT, "src", "server", "whisper", WORKER), tools.dictationModel], {
-		env: { ...runtimeEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), HF_HUB_OFFLINE: "1", PYTHONUNBUFFERED: "1" },
+	return spawn(tools.dictationPython, ["-I", path.join(/* turbopackIgnore: true */ ROOT, "src", "server", "speech", "worker.py"), speechModelFile()], {
+		env: { ...runtimeEnv(withoutSecrets(process.env) as NodeJS.ProcessEnv), PYTHONUNBUFFERED: "1" },
 		stdio: ["pipe", "pipe", "pipe"],
 		windowsHide: true,
 	});
 }
 
 // globalThis: Next dev gives each route its own module copy, which would load the model twice.
-type WhisperGlobal = { worker: ChildProcessWithoutNullStreams | null; ready: Promise<void> | null; state: WhisperState; pending: Map<string, Pending> };
-const g = globalThis as typeof globalThis & { __jltWhisper?: WhisperGlobal };
-const W = (g.__jltWhisper ??= { worker: null, ready: null, state: { state: "idle" }, pending: new Map() });
+type SpeechGlobal = { worker: ChildProcessWithoutNullStreams | null; ready: Promise<void> | null; state: SpeechState; pending: Map<string, Pending> };
+const g = globalThis as typeof globalThis & { __jltSpeech?: SpeechGlobal };
+const W = (g.__jltSpeech ??= { worker: null, ready: null, state: { state: "idle" }, pending: new Map() });
 const pending = W.pending;
 
-export function whisperState(): WhisperState {
+export function speechState(): SpeechState {
 	// The dictation button knows this message by its first words.
 	if (!featureSupported("dictation")) return { state: "unsupported", message: platformNeeds("On-device dictation tools", "dictation") };
 	if (W.state.state === "idle") {
 		const s = runtimeStatus();
-		if (!s.ready.dictation) return { state: "setting-up", percent: s.percent.dictation, ...JOIN };
+		if (!s.ready.dictation) return { state: "setting-up", percent: s.percent.dictation };
 	}
-	return { ...W.state, ...JOIN };
+	return W.state;
 }
 
 function fail(message: string) {
@@ -65,8 +56,8 @@ function fail(message: string) {
 	W.ready = null;
 }
 
-export function warmWhisper(): Promise<void> {
-	const current = whisperState();
+export function warmSpeech(): Promise<void> {
+	const current = speechState();
 	if (current.state === "unsupported") return Promise.reject(new Error(current.message));
 	if (current.state === "setting-up") return Promise.reject(new Error(`Setting up… (${current.percent}%)`));
 	if (W.ready) return W.ready;
@@ -129,14 +120,14 @@ export function pcmToWav(pcm: Buffer, sampleRate = 16000): Buffer {
 }
 
 // "en-US" → "en"; "multi" → detect (null).
-export function whisperLanguage(language: string | null | undefined): string | null {
+export function speechLanguage(language: string | null | undefined): string | null {
 	if (!language || language === "multi") return null;
 	return language.split("-")[0]!.toLowerCase();
 }
 
 export async function transcribePcm(pcm: Buffer, language?: string | null): Promise<string> {
 	if (pcm.length < 3200) return ""; // under 0.1s: nothing to hear
-	await warmWhisper();
+	await warmSpeech();
 	const child = W.worker;
 	if (!child) throw new Error("The dictation worker is not running.");
 	const id = randomUUID();
@@ -145,7 +136,7 @@ export async function transcribePcm(pcm: Buffer, language?: string | null): Prom
 	try {
 		return await new Promise<string>((resolve, reject) => {
 			pending.set(id, { resolve, reject });
-			child.stdin.write(`${JSON.stringify({ id, path: file, language: whisperLanguage(language) })}\n`);
+			child.stdin.write(`${JSON.stringify({ id, path: file, language: speechLanguage(language) })}\n`);
 		});
 	} finally {
 		fs.rmSync(file, { force: true });
