@@ -192,7 +192,8 @@ async function browserProbe(puppeteer) {
 			const viaFetch = async () => { fetchAttempted = true; try { return (await (await fetch(url)).text()).includes("lh-demo-canary"); } catch { return false; } };
 			const viaXhr = () => { xhrAttempted = true; try { const xhr = new XMLHttpRequest(); xhr.open("GET", url, false); xhr.send(); return xhr.responseText.includes("lh-demo-canary"); } catch { return false; } };
 			const fetchRead = await viaFetch(), xhrRead = viaXhr();
-			return { origin: location.origin, fetchAttempted, xhrAttempted, fetch: fetchRead, xhr: xhrRead };
+			// self.origin is the security origin; location.origin reports the sandboxed document's URL host.
+			return { origin: self.origin, fetchAttempted, xhrAttempted, fetch: fetchRead, xhr: xhrRead };
 		}, pathToFileURL(canary).href);
 		assert.deepEqual(leaked, { origin: "null", fetchAttempted: true, xhrAttempted: true, fetch: false, xhr: false }, "active demo file-read attempts must be refused");
 		failures.length = 0; // the blocked reads above log expected errors
@@ -209,7 +210,7 @@ async function browserProbe(puppeteer) {
 		try {
 			const url = `http://127.0.0.1:${owned.address().port}/owned.js`;
 			const good = () => runDemoOnPage(page, '<button id="owned">owned</button>', {
-				settleMs: 20, probe: '({ origin: location.origin, button: !!document.querySelector("#owned"), previous: typeof window.previous })',
+				settleMs: 20, probe: '({ origin: self.origin, button: !!document.querySelector("#owned"), previous: typeof window.previous })',
 			});
 			assert.deepEqual(await good(), { consoleErrors: [], pageErrors: [], failedRequests: [], ok: true,
 				probeResult: { origin: "null", button: true, previous: "undefined" } });
@@ -223,6 +224,18 @@ async function browserProbe(puppeteer) {
 			assert.deepEqual(guarded.probeResult, { fetch: "refused", rtc: "undefined", frames: 0 }, "demo network guards: fetch refused, WebRTC removed, nested frame removed");
 			assert.ok(guarded.consoleErrors.some(value => value.includes("Content Security Policy")), "the fetch must be refused by the demo CSP");
 			assert.equal(ownedHits, 0, "no demo request may reach a host off the CDN allowlist");
+			// Navigation away is refused, and the document has the learner frame's sandbox:
+			// neither the demo nor the probe can open a new window.
+			const navigated = await runDemoOnPage(page, `<p>navigation</p><script>setTimeout(() => { location = ${JSON.stringify(`${url}?navigation`)}; }, 0);</script>`, { settleMs: 200, probe: "location.href" });
+			assert.equal(navigated.ok, false, "a demo navigation must fail the demo test");
+			assert.ok(navigated.failedRequests.some(value => value.includes("?navigation")), "the demo navigation must be aborted");
+			assert.ok(!String(navigated.probeResult).startsWith("http://127.0.0.1"), "the probe must never run on the navigation target");
+			const popups = await runDemoOnPage(page, `<a id="blank" target="_blank" href=${JSON.stringify(`${url}?link`)}>link</a><script>window.demoPopup = window.open(${JSON.stringify(`${url}?demo-popup`)});</script>`, {
+				settleMs: 50, probe: `(() => { document.querySelector("#blank").click(); return { demo: window.demoPopup, probe: window.open(${JSON.stringify(`${url}?probe-popup`)}) }; })()`,
+			});
+			assert.deepEqual(popups.probeResult, { demo: null, probe: null }, "window.open must be refused to the demo and the probe");
+			await new Promise(resolve => setTimeout(resolve, 200));
+			assert.equal(ownedHits, 0, "no demo navigation or new window may reach the owned server");
 			const broken = await runDemoOnPage(page, '<script>window.previous = 1; console.error("owned console failure"); throw new Error("owned page failure")</script>', { settleMs: 20, probe: '(() => { throw new Error("owned probe failure") })()' });
 			assert.equal(broken.ok, false);
 			assert.ok(broken.consoleErrors.some(value => value.includes("owned console failure")));
