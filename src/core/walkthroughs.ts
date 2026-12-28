@@ -13,9 +13,9 @@ import type { PracticeFile, PracticeTopic, StepTime } from "./practice.ts";
 
 // --- The walkthrough -------------------------------------------------------------------
 
-/** red is the accent; the others are muted, for second series and diagrams. */
-export type WtColor = "red" | "ink" | "muted" | "blue" | "green" | "gold" | "purple" | "teal";
-export const WT_COLORS: readonly WtColor[] = ["red", "ink", "muted", "blue", "green", "gold", "purple", "teal"];
+/** Gold is retained for saved walkthroughs and displayed as video orange. */
+export const WT_COLORS = ["red", "ink", "muted", "blue", "green", "gold", "purple", "teal", "orange", "pink", "yellow"] as const;
+export type WtColor = (typeof WT_COLORS)[number];
 
 /** Every action may wait for a cue: it runs when the narration reaches {AT} in its line's `say`. */
 type Cued = { at?: string };

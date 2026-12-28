@@ -92,6 +92,10 @@ export type LegendColor = (typeof LEGEND_COLORS)[number];
 export const LEGEND_HEX: Record<LegendColor, string> = {
 	BLUE: "#58C4DD", TEAL: "#5CD0B3", GREEN: "#83C167", RED: "#FC6255", PINK: "#D147BD", ORANGE: "#FF862F", PURPLE: "#9A72AC",
 };
+/** Scene colors shared with walkthroughs. Mirrors video_utils.beats and manim_helpers. */
+export const VIDEO_PALETTE = {
+	...LEGEND_HEX, BG: "#0c0c0f", WHITE: "#FFFFFF", GREY_B: "#BBBBBB", GRID: "#3a3d44", HIGHLIGHT: "#FFFF00",
+} as const;
 /** A colour holds for the whole video. */
 export interface LegendEntry { name: string; color: LegendColor; meaning: string }
 

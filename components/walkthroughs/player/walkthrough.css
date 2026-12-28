@@ -2,26 +2,47 @@
    (math-tutor-plugin web/src/lesson/lesson.css). Everything is scoped under .wt-player because the
    engine draws with generic class names (.board, .curve, .point, …).
 
-   COLORS: every player color is one of the --l-* variables below, built from the app's tokens
-   (app/globals.css; the app is dark only). Series colors are the math tutor's dark-mode palette;
-   red is the accent, kept for the one thing to look at. */
+   The player receives the video palette from palette.ts. */
 
-.wt-player {
-	--l-bg: var(--jlt-sunk);
-	--l-ink: var(--foreground);
-	--l-muted: var(--jlt-mute);
-	--l-faint: var(--border);
-	--l-accent: #e8696b;
-	--l-mark: rgb(232 105 107 / 0.2);
-	--l-aside: #e8696b;
-	--l-red: #e8696b;
-	--l-blue: #9fb4cb;
-	--l-green: #9fbca5;
-	--l-gold: #cdb48c;
-	--l-purple: #bba6c4;
-	--l-teal: #93bdba;
+/* Computer Modern Unicode Roman, shared with the video renderer. */
+@font-face {
+	font-family: "CMU Serif";
+	src: url("../../../python/video_utils/fonts/cmunrm.otf") format("opentype");
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: "CMU Serif";
+	src: url("../../../python/video_utils/fonts/cmunbx.otf") format("opentype");
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: "CMU Serif";
+	src: url("../../../python/video_utils/fonts/cmunti.otf") format("opentype");
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: "CMU Serif";
+	src: url("../../../python/video_utils/fonts/cmunbi.otf") format("opentype");
+	font-style: italic;
+	font-weight: 700;
+	font-display: swap;
 }
 
+.wt-player {
+	--l-accent: var(--l-yellow);
+	--l-mark: color-mix(in srgb, var(--l-yellow) 20%, transparent);
+	--l-aside: var(--l-muted);
+}
+
+.wt-player .c-yellow { --c: var(--l-yellow); color: var(--l-yellow); }
+.wt-player .c-orange { --c: var(--l-orange); color: var(--l-orange); }
+.wt-player .c-pink { --c: var(--l-pink); color: var(--l-pink); }
 .wt-player .c-blue { --c: var(--l-blue); color: var(--l-blue); }
 .wt-player .c-red { --c: var(--l-red); color: var(--l-red); }
 .wt-player .c-green { --c: var(--l-green); color: var(--l-green); }
@@ -53,7 +74,7 @@
 	background: var(--l-bg);
 	color: var(--l-ink);
 	overflow: hidden;
-	border: 1px solid var(--border);
+	border: 1px solid var(--l-faint);
 }
 /* One pane: the other is display: none, so it takes no grid cell, and the one left gets the only column. */
 .wt-player .wt-stage[data-layout="board"],
@@ -91,6 +112,7 @@
 /* --- Board ----------------------------------------------------------------------- */
 
 .wt-player .board {
+	font-family: "CMU Serif", KaTeX_Main, serif;
 	min-width: 0;
 	overflow-y: auto;
 	padding: 22px 26px 40px 10px;

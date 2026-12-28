@@ -296,7 +296,7 @@ export class Art {
 		if (!g) return;
 		const dynamic = usesVars([action.expr], this.names);
 		this.plots.set(action.id, { graph: action.graph, expr: action.expr, dynamic });
-		const path = el("path", { class: `curve c-${action.color ?? "red"}`, "clip-path": `url(#${g.clip})` }, g.layer);
+		const path = el("path", { class: `curve c-${action.color ?? "blue"}`, "clip-path": `url(#${g.clip})` }, g.layer);
 		const [x0, x1] = g.scale.x;
 		const a = Math.max(x0, action.domain?.[0] ?? x0);
 		const b = Math.min(x1, action.domain?.[1] ?? x1);
@@ -425,7 +425,7 @@ export class Art {
 	private shade(action: Shade, instant: boolean): void {
 		const g = this.graphs.get(action.graph);
 		if (!g) return;
-		const path = el("path", { class: `shade c-${action.color ?? "red"}`, "clip-path": `url(#${g.clip})` }, g.layer);
+		const path = el("path", { class: `shade c-${action.color ?? "blue"}`, "clip-path": `url(#${g.clip})` }, g.layer);
 		g.layer.insertBefore(path, g.layer.firstChild?.nextSibling ?? null);
 		if (!instant && !reducedMotion()) path.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
 		this.add({
