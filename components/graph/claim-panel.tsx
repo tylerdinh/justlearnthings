@@ -24,6 +24,7 @@ export function ClaimPanel({
 	onPractice,
 	onVideo,
 	onWalkthrough,
+	onFlashcards,
 }: {
 	model: GraphModel;
 	id: string;
@@ -33,6 +34,7 @@ export function ClaimPanel({
 	onPractice: (claimIds: string[]) => void;
 	onVideo?: (claimIds: string[]) => void;
 	onWalkthrough?: (claimIds: string[]) => void;
+	onFlashcards?: (claimIds: string[]) => void;
 }) {
 	const claim = model.byId.get(id);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -115,7 +117,7 @@ export function ClaimPanel({
 					</div>
 				</section>
 			)}
-			<div className="mt-6 flex gap-2">
+			<div className="mt-6 flex flex-wrap gap-2">
 				<button type="button" onClick={() => onPractice([id])}
 					className="rounded-sm bg-primary px-3 py-1.5 font-ui text-[13px] font-medium text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-[0.97]">Practice</button>
 				{lessons.length > 0 && (
@@ -126,6 +128,8 @@ export function ClaimPanel({
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a video</button>}
 				{onWalkthrough && <button type="button" data-testid="claim-make-walkthrough" onClick={() => onWalkthrough([id])}
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a walkthrough</button>}
+				{onFlashcards && <button type="button" data-testid="claim-make-flashcards" onClick={() => onFlashcards([id])}
+					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make flashcards</button>}
 			</div>
 			<DeleteNodeDialog
 				nodes={confirm ? [{ id, name: claim.name }] : null}

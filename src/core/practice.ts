@@ -447,6 +447,22 @@ export function splitMathText(s: string): MathTextPiece[] {
 	return out;
 }
 
+/** Where each `$…$` and `$$…$$` sits in math text, dollars included. */
+export function mathRanges(s: string): { start: number; end: number }[] {
+	const out: { start: number; end: number }[] = [];
+	for (let i = 0; i < s.length; i++) {
+		if (s[i] === "\\" && s[i + 1] === "$") { i++; continue; }
+		if (s[i] !== "$") continue;
+		const display = s[i + 1] === "$";
+		const close = findClose(s, i + (display ? 2 : 1), display);
+		if (close < 0) continue;
+		const end = close + (display ? 2 : 1);
+		out.push({ start: i, end });
+		i = end - 1;
+	}
+	return out;
+}
+
 function findClose(s: string, from: number, display: boolean): number {
 	for (let i = from; i < s.length; i++) {
 		if (s[i] === "\\") { i++; continue; }

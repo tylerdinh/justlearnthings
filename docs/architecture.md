@@ -144,6 +144,12 @@ Prober/practice graph tools require both graph and graph-tool switches; the teac
 
 Extraction is the construction writer, not the only mutation: source/session/node deletion, simplification, and position commits also write graph files. Deleting a proposition removes chains using it; preserving graph on session deletion retains provenance while removing extraction bookkeeping.
 
+## Flashcards
+
+[`server/flashcards.ts`](../src/server/flashcards.ts) turns claims into decks. The Main model writes cards in batches of 40 claims ([`writer.ts`](../src/agent/flashcards/writer.ts)). Each batch is saved as it lands, so a failed or interrupted run continues from the batch that failed. A deck remembers what it was made from and which claims it has written for, which is how it finds new claims.
+
+[`anki-package.ts`](../src/server/anki-package.ts) builds the `.apkg` with Node's `node:sqlite` and `zlib`. Card ids are the Anki note guids and each note carries its card's last edit time, so a second import updates notes instead of adding them. [ADR 0004](adr/0004-anki-exports-use-our-own-note-types.md) covers the note types.
+
 ## Storage and notifications
 
 [`config.ts`](../config.ts) anchors immutable prompt assets to the application root and mutable state to `LH_DATA_DIR` (default repo `data/`). Storage ports are semantic interfaces in [`ports.ts`](../src/core/ports.ts).
@@ -154,6 +160,7 @@ Extraction is the construction writer, not the only mutation: source/session/nod
 | Worker computation and delivery obligations | `jobs/*.json` |
 | Propositions, chains, checkpoints, coverage | `graph/{nodes,chains,sessions,coverage}.jsonl` |
 | Sources, organization, positions, render preferences | JSON maps under `graph/` |
+| Flashcard decks | `flashcards/<id>/deck.json` |
 | Preferences and prompt overrides | `settings.json`, `prompts/` |
 | Keys and custom-endpoint binding | Separate `auth.json`, selected by `LH_AUTH_FILE` |
 

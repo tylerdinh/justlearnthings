@@ -12,11 +12,12 @@ import { ClaimPanel, Tex } from "@/components/graph/claim-panel";
 import { GroupPanel } from "@/components/graph/group-panel";
 import { texPlain } from "@/components/graph/inline-tex";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
-import { disciplineColors, fieldBranches, fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
+import { UNSORTED, disciplineColors, fieldBranches, fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
 import { usePracticeLaunch } from "@/components/practice/use-practice-launch";
 import { seedVideo } from "@/components/videos/video-seed";
 import { seedWalkthrough } from "@/components/walkthroughs/walkthrough-seed";
-import { kbdEventForAction } from "@/src/core";
+import { seedDeck } from "@/components/flashcards/deck-seed";
+import { kbdEventForAction, type DeckOrigin } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
 import { SearchField } from "@/components/ui/search-field";
 import { Tour } from "@/components/tour";
@@ -46,6 +47,10 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 	const makeWalkthrough = (ids: string[], label: string) => {
 		seedWalkthrough({ topics: [{ label, claimIds: ids }] });
 		router.push("/walkthroughs/new");
+	};
+	const makeFlashcards = (origin: DeckOrigin) => {
+		seedDeck([origin]);
+		router.push("/flashcards/new");
 	};
 
 	const [panelOpen, setPanelOpen] = useState(true);
@@ -94,8 +99,8 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 	const linkedDone = useRef<string | null>(null);
 	useEffect(() => {
 		if (!linked || !model || linkedDone.current === linked || !model.byId.has(linked)) return;
-		linkedDone.current = linked;
-		const t = window.setTimeout(() => openClaim(linked, true), 300); // after the first layout settles
+		// After the first layout settles. Every render restarts the wait, so the link counts as done only once it opens.
+		const t = window.setTimeout(() => { linkedDone.current = linked; openClaim(linked, true); }, 300);
 		return () => window.clearTimeout(t);
 	});
 
@@ -134,7 +139,11 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							onPractice={(ids) => launch.openForm(topicFor(ids, group?.name ?? "These claims"))}
 							onQuickSet={(ids) => void launch.quickPracticeSet(topicFor(ids, group?.name ?? "These claims"))}
 							onVideo={(ids) => makeVideo(ids, group?.name ?? "These claims")}
-							onWalkthrough={(ids) => makeWalkthrough(ids, group?.name ?? "These claims")} />
+							onWalkthrough={(ids) => makeWalkthrough(ids, group?.name ?? "These claims")}
+							// A field keeps its path, so its deck can offer the claims it gains later.
+							onFlashcards={(ids) => makeFlashcards(fields.view && group && group.name !== UNSORTED
+								? { kind: "field", path: group.path, label: group.name }
+								: { kind: "claims", ids, label: group?.name ?? "These claims" })} />
 					</div>
 				)}
 				<main data-testid="graph-main" className="relative min-w-0 flex-1">
@@ -169,7 +178,8 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							onWalkthrough={(ids) => {
 								const name = texPlain(model.byId.get(ids[0]!)?.name ?? "This claim");
 								makeWalkthrough(ids, name);
-							}} />
+							}}
+							onFlashcards={(ids) => makeFlashcards({ kind: "claims", ids, label: texPlain(model.byId.get(ids[0]!)?.name ?? "This claim") })} />
 					</div>
 				)}
 			</div>

@@ -15,6 +15,7 @@ export function GroupPanel({
 	onQuickSet,
 	onVideo,
 	onWalkthrough,
+	onFlashcards,
 	branches,
 }: {
 	model: GraphModel;
@@ -27,6 +28,7 @@ export function GroupPanel({
 	onQuickSet: (ids: string[]) => void;
 	onVideo?: (ids: string[]) => void;
 	onWalkthrough?: (ids: string[]) => void;
+	onFlashcards?: (ids: string[]) => void;
 	/** What the groups are called ("Fields" once claims carry fields). */
 	title?: string;
 	/** Headings over the top-level groups, in order (Wikipedia's branches). */
@@ -34,7 +36,7 @@ export function GroupPanel({
 }) {
 	return (
 		<aside data-testid="group-panel" aria-label={title} className="jlt-slide-in-left flex h-full w-[280px] shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3.5 pb-6">
-			{group ? <GroupView model={model} colors={colors} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} onWalkthrough={onWalkthrough} /> : <GroupTree model={model} colors={colors} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
+			{group ? <GroupView model={model} colors={colors} group={group} title={title} onSelectGroup={onSelectGroup} onOpenClaim={onOpenClaim} onPractice={onPractice} onQuickSet={onQuickSet} onVideo={onVideo} onWalkthrough={onWalkthrough} onFlashcards={onFlashcards} /> : <GroupTree model={model} colors={colors} title={title} branches={branches} onSelectGroup={onSelectGroup} />}
 		</aside>
 	);
 }
@@ -88,7 +90,7 @@ function GroupTree({ model, colors, title, branches, onSelectGroup }: {
 	);
 }
 
-function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo, onWalkthrough }: {
+function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, onPractice, onQuickSet, onVideo, onWalkthrough, onFlashcards }: {
 	model: GraphModel;
 	colors?: ReadonlyMap<string, string>;
 	title: string;
@@ -100,6 +102,7 @@ function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, on
 	onQuickSet: (ids: string[]) => void;
 	onVideo?: (ids: string[]) => void;
 	onWalkthrough?: (ids: string[]) => void;
+	onFlashcards?: (ids: string[]) => void;
 }) {
 	const claims = group.members.map((id) => model.byId.get(id)!).filter(Boolean);
 	const lessons = [...new Set(claims.flatMap((c) => c.sessions))].filter((s) => model.sessions[s] !== undefined);
@@ -119,7 +122,7 @@ function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, on
 			<p className="px-2 font-ui text-xs text-jlt-faint">
 				{`${claims.length} ${claims.length === 1 ? "claim" : "claims"}`}{lessons.length > 0 && ` from ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`}
 			</p>
-			<div className="flex gap-2 px-2 pt-3.5">
+			<div className="flex flex-wrap gap-2 px-2 pt-3.5">
 				<button type="button" onClick={() => onPractice(group.members)}
 					className="rounded-sm bg-primary px-3 py-1.5 font-ui text-[13px] font-medium text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-[0.97]">Practice</button>
 				<button type="button" data-testid="group-make-quiz" onClick={() => onQuickSet(group.members)}
@@ -128,6 +131,8 @@ function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, on
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a video</button>}
 				{onWalkthrough && <button type="button" data-testid="group-make-walkthrough" onClick={() => onWalkthrough(group.members)}
 					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make a walkthrough</button>}
+				{onFlashcards && <button type="button" data-testid="group-make-flashcards" onClick={() => onFlashcards(group.members)}
+					className="rounded-sm border border-border px-3 py-1.5 font-ui text-[13px] text-foreground transition-colors hover:bg-jlt-hover">Make flashcards</button>}
 			</div>
 			<p className={section}>Claims</p>
 			<div className="flex flex-col gap-1.5 px-0.5">
