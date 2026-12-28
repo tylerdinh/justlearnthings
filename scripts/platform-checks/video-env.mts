@@ -63,7 +63,7 @@ class Check(Scene):
 // Each third of the last frame holds one of the scene's three things. The words must also look like the
 // ones Pillow draws from the same font's file: a broken font backend still draws something.
 const LOOK = `
-import glob, json, sys, av, numpy as np
+import json, sys, av, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 cfg = json.load(sys.stdin)
 with av.open(cfg["video"]) as c:
@@ -74,16 +74,15 @@ thirds = [int((last[a:b] > 100).sum()) for a, b in ((0, h // 3), (h // 3, 2 * h 
 def line(a):  # just the words, at one size
     ys, xs = np.where(a > 100)
     return np.asarray(Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)).resize((600, 60))).astype(float)
-font = next((f for g in cfg["fonts"] for f in glob.glob(g, recursive=True)), None)
 alike = None
-if font and thirds[0]:
+if thirds[0]:
     im = Image.new("L", (2000, 300))
-    ImageDraw.Draw(im).text((50, 50), cfg["words"], font=ImageFont.truetype(font, 120), fill=255)
+    ImageDraw.Draw(im).text((50, 50), cfg["words"], font=ImageFont.truetype(cfg["font"], 120), fill=255)
     alike = round(float(np.corrcoef(line(last[:h // 3]).ravel(), line(np.asarray(im)).ravel())[0, 1]), 3)
-print(json.dumps({"frames": len(frames), "size": list(last.shape), "thirds": thirds, "font": font, "alike": alike}))
+print(json.dumps({"frames": len(frames), "size": list(last.shape), "thirds": thirds, "alike": alike}))
 `;
-// The default text font's file on each system (manim_helpers.py chooses it).
-const FONT_FILES = ["/System/Library/Fonts/Times.ttc", "C:/Windows/Fonts/times.ttf", "/usr/share/fonts/**/LiberationSerif-Regular.ttf"];
+// Match the bundled Computer Modern Roman face registered by manim_helpers.py.
+const FONT_FILE = path.join(PYTHON_DIR, "video_utils", "fonts", "cmunrm.otf");
 
 // What the renderer loaded, and from where: nothing of the computer's own that it should bring along.
 const LIBRARIES = `
@@ -126,6 +125,7 @@ print(json.dumps({"events": events}))
 `;
 
 try {
+	if (!fs.statSync(FONT_FILE, { throwIfNoEntry: false })?.isFile()) throw new Error(`Missing bundled video font: ${FONT_FILE}`);
 	console.log(`${runtimePlatform() ?? "unsupported"} ${os.release()}, ${tmp}`);
 	const pieces = PIECES.filter((p) => ["tex", "uv", "python", "video-env", "ffmpeg"].includes(p.id));
 	const started = Date.now();
@@ -159,12 +159,11 @@ try {
 	fs.writeFileSync(file, `${sceneHeader({ toolsRoot: PYTHON_DIR, durations, kind: "full" })}${SCENE}`);
 	python("render a scene", ["-m", "manim", "render", "-ql", "--disable_caching", "--progress_bar", "none", "--media_dir", "media", "video_check.py", "Check"]);
 	const video = path.join(work, "media", "videos", "video_check", "480p15", "Check.mp4");
-	const seen = fs.existsSync(video) ? python("read the video back", ["-I", "-c", LOOK], { video, words: WORDS, fonts: FONT_FILES }) : null;
+	const seen = fs.existsSync(video) ? python("read the video back", ["-I", "-c", LOOK], { video, words: WORDS, font: FONT_FILE }) : null;
 	if (seen) {
-		const { thirds, size, frames, font, alike } = lastJson(seen) as { thirds: number[]; size: number[]; frames: number; font: string | null; alike: number | null };
+		const { thirds, size, frames, alike } = lastJson(seen) as { thirds: number[]; size: number[]; frames: number; alike: number | null };
 		["text", "maths", "shape"].forEach((what, i) => report((thirds[i] ?? 0) > 200, `the frame shows the ${what}`, `${thirds[i]} bright pixels of ${size.join("x")}, ${frames} frames`));
-		if (font) report((alike ?? 0) > 0.8, "the words are drawn right", `${alike} like ${font}`);
-		else console.log("     no font file to compare the words with");
+		report((alike ?? 0) > 0.8, "the words are drawn right", `${alike} like ${FONT_FILE}`);
 	} else report(false, "a rendered video");
 
 	writeTimings(durations);
