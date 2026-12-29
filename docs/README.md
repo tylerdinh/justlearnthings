@@ -6,6 +6,7 @@
 - [Practice sets](practice.md) — numeric answers, units, paper submissions and scoring.
 - [Videos](videos.md) — narrated explainer videos and shorts, script review, and the narrator.
 - [Walkthroughs](walkthroughs.md) — narrated, animated explainers that play in the app, with predict pauses.
+- [Flashcards](flashcards.md) — decks written from your knowledge graph, exported to Anki.
 - [Keyboard shortcuts](keyboard.md) — defaults, rebinding, and navigation.
 - [Claude Code](claude-code.md) — use an installed CLI and troubleshoot its connection.
 - [Custom and local models](custom-providers.md) — configure an OpenAI-compatible endpoint.

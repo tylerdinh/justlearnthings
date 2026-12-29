@@ -1,6 +1,6 @@
-import { formatClock, formatScore, fuzzyScore, type ChatListItem, type PracticeSummary, type VideoSummary, type WalkthroughSummary } from "@/src/core";
+import { formatClock, formatScore, fuzzyScore, type ChatListItem, type PracticeSummary, type DeckSummary, type VideoSummary, type WalkthroughSummary } from "@/src/core";
 
-export type PaletteGroup = "Actions" | "Go to" | "Lessons" | "Practice" | "Videos" | "Walkthroughs";
+export type PaletteGroup = "Actions" | "Go to" | "Lessons" | "Practice" | "Videos" | "Walkthroughs" | "Flashcards";
 
 export type PaletteEffect =
 	| { kind: "navigate"; href: string }
@@ -18,7 +18,7 @@ export type PaletteItem = {
 	effect: PaletteEffect;
 };
 
-export const PALETTE_GROUPS: readonly PaletteGroup[] = ["Actions", "Go to", "Lessons", "Practice", "Videos", "Walkthroughs"];
+export const PALETTE_GROUPS: readonly PaletteGroup[] = ["Actions", "Go to", "Lessons", "Practice", "Videos", "Walkthroughs", "Flashcards"];
 
 export function paletteItems(input: {
 	chats: readonly ChatListItem[];
@@ -28,6 +28,7 @@ export function paletteItems(input: {
 	practice?: readonly PracticeSummary[];
 	videos?: readonly VideoSummary[];
 	walkthroughs?: readonly WalkthroughSummary[];
+	decks?: readonly DeckSummary[];
 }): PaletteItem[] {
 	const chatId = /^\/chat\/([^/]+)$/.exec(input.pathname)?.[1];
 	const inSession = chatId !== undefined && chatId !== "new";
@@ -36,6 +37,7 @@ export function paletteItems(input: {
 		{ id: "new-practice", group: "Actions", label: "New practice set", effect: { kind: "navigate", href: "/practice/new" } },
 		{ id: "new-video", group: "Actions", label: "New video", effect: { kind: "navigate", href: "/videos/new" } },
 		{ id: "new-walkthrough", group: "Actions", label: "New walkthrough", effect: { kind: "navigate", href: "/walkthroughs/new" } },
+		{ id: "new-deck", group: "Actions", label: "New flashcard deck", effect: { kind: "navigate", href: "/flashcards/new" } },
 		...(inSession
 			? [{ id: "export-session", group: "Actions" as const, label: "Export this session as Markdown", effect: { kind: "download" as const, href: `/api/chats/${chatId}/markdown` } }]
 			: []),
@@ -71,6 +73,15 @@ export function paletteItems(input: {
 			label: w.title,
 			meta: w.right !== null && w.pauses > 0 ? `${w.right} / ${w.pauses}` : input.when?.(w.updatedAt),
 			effect: { kind: "navigate", href: `/walkthroughs/${w.id}` },
+		});
+	}
+	for (const d of input.decks ?? []) {
+		items.push({
+			id: `deck-${d.id}`,
+			group: "Flashcards",
+			label: d.title,
+			meta: d.status === "ready" ? `${d.cards} ${d.cards === 1 ? "card" : "cards"}` : input.when?.(d.updatedAt),
+			effect: { kind: "navigate", href: `/flashcards/${d.id}` },
 		});
 	}
 	for (const c of input.chats) {

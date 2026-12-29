@@ -31,6 +31,7 @@ const FEW_ON_SCREEN = 30;
 
 export type RendererCallbacks = {
 	onSelect?: (id: string | null) => void;
+	onToggleDeckClaim?: (id: string) => void;
 	onGroupClick?: (path: string[]) => void;
 	onLevelChange?: (level: number) => void;
 };
@@ -65,6 +66,8 @@ export class GraphRenderer {
 	private level = 1;
 
 	private selected: string | null = null;
+	private deckClaims?: ReadonlySet<string>;
+	private deckContext = new Set<string>();
 	private hover: string | null = null;
 	private spotlight: Set<string> | null = null;
 	private lit: { focus: string; hop: Map<string, number>; args: Map<string, number>; up: Set<string>; down: Set<string> } | null = null;
@@ -78,7 +81,7 @@ export class GraphRenderer {
 	private groupEls = new Map<string, GroupEl>();
 	private frame = 0;
 	private last = 0;
-	private drag: { node: LayoutNode; x: number; y: number; moved: boolean } | null = null;
+	private drag: { node: LayoutNode; x: number; y: number; moved: boolean; toggle: boolean } | null = null;
 	private resize: ResizeObserver;
 	private destroyed = false;
 
@@ -106,6 +109,7 @@ export class GraphRenderer {
 		const seed = new Map(this.nodes.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
 		const first = this.model === null;
 		this.model = model;
+		this.updateDeckContext();
 		this.groupColors.clear();
 		if (colors && !this.opts.preview) {
 			for (const group of model.groups) {
@@ -146,6 +150,12 @@ export class GraphRenderer {
 		if (id === this.selected) return;
 		this.selected = id;
 		this.recomputeLit();
+		this.schedule();
+	}
+
+	setDeckClaims(ids?: ReadonlySet<string>) {
+		this.deckClaims = ids;
+		this.updateDeckContext();
 		this.schedule();
 	}
 
@@ -208,9 +218,10 @@ export class GraphRenderer {
 			});
 		select(canvas).call(this.zoomer).on("dblclick.zoom", null);
 		canvas.addEventListener("pointerdown", (e) => {
+			if (e.button !== 0) return;
 			const n = this.pickEvent(e);
 			if (!n) return;
-			this.drag = { node: n, x: e.clientX, y: e.clientY, moved: false };
+			this.drag = { node: n, x: e.clientX, y: e.clientY, moved: false, toggle: e.metaKey || e.ctrlKey };
 			canvas.setPointerCapture?.(e.pointerId);
 		});
 		canvas.addEventListener("pointermove", (e) => {
@@ -239,7 +250,9 @@ export class GraphRenderer {
 			d.node.fy = null;
 			this.sim?.alphaTarget(0);
 			canvas.releasePointerCapture?.(e.pointerId);
-			if (!d.moved) this.opts.onSelect?.(d.node.id);
+			if (d.moved || e.type === "pointercancel") return;
+			if (d.toggle) this.opts.onToggleDeckClaim?.(d.node.id);
+			else this.opts.onSelect?.(d.node.id);
 		};
 		canvas.addEventListener("pointerup", release);
 		canvas.addEventListener("pointercancel", release);
@@ -250,7 +263,7 @@ export class GraphRenderer {
 			this.schedule();
 		});
 		canvas.addEventListener("click", (e) => {
-			if (!this.pickEvent(e)) this.opts.onSelect?.(null);
+			if (!e.metaKey && !e.ctrlKey && !this.pickEvent(e)) this.opts.onSelect?.(null);
 		});
 	}
 
@@ -259,7 +272,7 @@ export class GraphRenderer {
 		return this.tf.invert([e.clientX - r.left, e.clientY - r.top]);
 	}
 
-	private pickEvent(e: { clientX: number; clientY: number }): LayoutNode | null {
+	private pickEvent(e: MouseEvent): LayoutNode | null {
 		if (!this.model) return null;
 		const r = this.canvas.getBoundingClientRect();
 		const sx = e.clientX - r.left;
@@ -268,11 +281,24 @@ export class GraphRenderer {
 		let bestD = PICK_R;
 		for (let i = 0; i < this.nodes.length; i++) {
 			const n = this.nodes[i]!;
-			if (n.kind !== "claim" || this.nodeAlpha[i]! < 0.2) continue;
+			if (n.kind !== "claim") continue;
+			// Allow a deck to span fields even when an open claim dims unrelated nodes.
+			if (!e.metaKey && !e.ctrlKey && this.nodeAlpha[i]! < 0.2 && !this.deckClaims?.has(n.id)) continue;
 			const d = Math.hypot(this.tf.applyX(n.x ?? 0) - sx, this.tf.applyY(n.y ?? 0) - sy);
 			if (d < bestD) { bestD = d; best = n; }
 		}
 		return best;
+	}
+
+	private updateDeckContext() {
+		this.deckContext.clear();
+		if (!this.model || !this.deckClaims) return;
+		for (const id of this.deckClaims) {
+			const { up, down } = lineage(this.model, id);
+			this.deckContext.add(id);
+			for (const related of up) this.deckContext.add(related);
+			for (const related of down) this.deckContext.add(related);
+		}
 	}
 
 	private recomputeLit() {
@@ -413,8 +439,15 @@ export class GraphRenderer {
 
 		// Which claims want a label, how strongly, and at what opacity.
 		const want = new Map<string, { opacity: number; priority: number; force: boolean }>();
+		const picking = this.deckContext.size > 0;
 		if (!this.opts.preview) {
-			if (lit) {
+			if (picking) {
+				for (const { id } of onScreen) {
+					const force = id === lit?.focus;
+					const priority = force ? -1 : this.deckClaims?.has(id) ? 0 : this.deckContext.has(id) ? 1 : 2;
+					want.set(id, { opacity: 1, priority, force });
+				}
+			} else if (lit) {
 				for (const [id, h] of lit.hop) want.set(id, { opacity: fadeFor(h), priority: h, force: id === lit.focus });
 			} else if (this.spotlight) {
 				for (const id of this.spotlight) want.set(id, { opacity: 1, priority: -(this.degrees.get(id) ?? 0), force: false });
@@ -444,7 +477,7 @@ export class GraphRenderer {
 			if (n && l) items.push({ id: lit.focus, x: this.tf.applyX(n.x ?? 0), y: this.tf.applyY(n.y ?? 0), w: l.w || 60, h: l.h || 20, priority: -1, force: true });
 		}
 		// Faded points do not block labels; only what is visibly lit does.
-		const blocking = lit ? onScreen.filter((p) => lit.hop.has(p.id)) : this.spotlight ? onScreen.filter((p) => this.spotlight!.has(p.id)) : onScreen;
+		const blocking = picking ? onScreen : lit ? onScreen.filter((p) => lit.hop.has(p.id)) : this.spotlight ? onScreen.filter((p) => this.spotlight!.has(p.id)) : onScreen;
 		const placed = placeClaimLabels(items, obstacles, blocking, view);
 		for (const [id, l] of this.labels) {
 			const spot = placed.get(id);
@@ -452,6 +485,7 @@ export class GraphRenderer {
 				l.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
 				l.el.style.opacity = String(want.get(id)?.opacity ?? 1);
 				l.el.classList.toggle("jlt-graph-label-focus", lit?.focus === id);
+				l.el.classList.toggle("jlt-graph-label-muted", picking && !this.deckContext.has(id));
 				l.shown = true;
 			} else if (l.shown) {
 				l.el.style.opacity = "0";
@@ -583,12 +617,26 @@ export class GraphRenderer {
 			if (n.kind !== "claim") continue;
 			const a = this.nodeAlpha[i]!;
 			if (a < 0.01 || n.id === this.selected) continue;
-			ctx.globalAlpha = a;
+			ctx.globalAlpha = this.deckClaims?.has(n.id) ? 1 : a;
 			ctx.fillStyle = lit && n.id === lit.focus ? COLORS.ink : lit && (lit.up.has(n.id) || lit.down.has(n.id)) ? COLORS.strong : this.spotlight?.has(n.id) ? COLORS.strong : this.groupColors.get(n.group) ?? base;
 			ctx.beginPath();
 			ctx.arc(n.x ?? 0, n.y ?? 0, r, 0, Math.PI * 2);
 			ctx.fill();
 			ctx.stroke();
+		}
+
+		// Keep the discipline fill visible. The larger ring is independent of the open claim.
+		if (this.deckClaims?.size) {
+			ctx.globalAlpha = 1;
+			ctx.strokeStyle = COLORS.ink;
+			ctx.lineWidth = 1.5 / k;
+			for (const id of this.deckClaims) {
+				const node = this.nodeById.get(id);
+				if (!node) continue;
+				ctx.beginPath();
+				ctx.arc(node.x ?? 0, node.y ?? 0, PICK_R / k, 0, Math.PI * 2);
+				ctx.stroke();
+			}
 		}
 
 		const sel = this.selected ? this.nodeById.get(this.selected) : undefined;

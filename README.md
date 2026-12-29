@@ -15,7 +15,7 @@
   <a href="https://github.com/tylerdinh/justlearnthings/issues">Issues</a>
 </p>
 
-JustLearnThings uses AI agents to give you the freedom to learn anything. It plans and teaches lessons from your current understanding to your goal, keeps what you learn in a knowledge graph, tests it with practice sets, and explains it in narrated videos.
+JustLearnThings uses AI agents to give you the freedom to learn anything. It plans and teaches lessons from your current understanding to your goal, keeps what you learn in a knowledge graph, tests it with practice sets, explains it in narrated videos, and turns it into flashcards for Anki.
 
 <!-- ![Just Learn Things teaching session](docs/assets/teaching-session.png) -->
 
@@ -38,7 +38,7 @@ The agent can also research questions in the background, create visual explanati
 
 What you are taught accumulates as propositions and reasoning chains: individual claims and the premises that lead to them. The graph shows this structure, with links back to the source sessions. You can also import notes.
 
-Future teaching sessions can read the graph instead of starting from scratch. Practice sets and videos can draw their material from it. It stores the ideas and their connections, not ratings of your ability.
+Future teaching sessions can read the graph instead of starting from scratch. Practice sets and videos can draw their material from it, and [flashcards](docs/flashcards.md) are written from it. It stores the ideas and their connections, not ratings of your ability.
 
 ![The knowledge graph: an idea and the chain of reasoning it follows from](docs/assets/knowledge-graph.png)
 

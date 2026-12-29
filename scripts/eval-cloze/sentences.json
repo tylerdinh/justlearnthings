@@ -1,0 +1,190 @@
+{
+	"source": "Wikipedia, https://en.wikipedia.org/",
+	"license": "CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/",
+	"note": "One sentence from each article's introduction, by its contributors. A revision is at https://en.wikipedia.org/w/index.php?oldid=<revision>.",
+	"sentences": [
+		{
+			"area": "math",
+			"text": "The derivative of a function of a single variable at a chosen input value, when it exists, is the slope of the tangent line to the graph of the function at that point.",
+			"article": "Derivative",
+			"revision": 1382704127
+		},
+		{
+			"area": "math",
+			"text": "In mathematics, a Cauchy sequence is a sequence whose elements become arbitrarily close to each other as the sequence progresses.",
+			"article": "Cauchy sequence",
+			"revision": 1389976645
+		},
+		{
+			"area": "math",
+			"text": "More precisely, an eigenvector $\\mathbf{v}$ of a linear transformation $T$ is scaled by a constant factor $\\lambda$ when the linear transformation is applied to it: $T\\mathbf{v}=\\lambda\\mathbf{v}$.",
+			"article": "Eigenvalues and eigenvectors",
+			"revision": 1391556562,
+			"changed": "Formulas written as $…$."
+		},
+		{
+			"area": "math",
+			"text": "The theorem was developed in the 18th century by Bayes and independently by Pierre-Simon Laplace.",
+			"article": "Bayes' theorem",
+			"revision": 1381079899
+		},
+		{
+			"area": "math",
+			"text": "Conversely, the second part of the theorem, the second fundamental theorem of calculus, states that the integral of a function f over a fixed interval is equal to the change of any antiderivative F between the ends of the interval.",
+			"article": "Fundamental theorem of calculus",
+			"revision": 1390899126
+		},
+		{
+			"area": "math",
+			"text": "A natural number greater than 1 that is not prime is called a composite number.",
+			"article": "Prime number",
+			"revision": 1389647489
+		},
+		{
+			"area": "math",
+			"text": "The following conditions must hold: the operation is associative, it has an identity element, and every element of the set has an inverse element.",
+			"article": "Group (mathematics)",
+			"revision": 1390045354
+		},
+		{
+			"area": "math",
+			"text": "The theorem can be written as an equation relating the lengths of the sides $a$, $b$ and the hypotenuse $c$, sometimes called the Pythagorean equation: $a^2+b^2=c^2$.",
+			"article": "Pythagorean theorem",
+			"revision": 1391156204,
+			"changed": "Formulas written as $…$."
+		},
+		{
+			"area": "math",
+			"text": "In probability theory, the central limit theorem (CLT) states that, under appropriate conditions, the distribution of a normalized version of the sample mean converges to a standard normal distribution.",
+			"article": "Central limit theorem",
+			"revision": 1391484950
+		},
+		{
+			"area": "math",
+			"text": "In linear algebra, a set of vectors is said to be linearly independent if there exists no vector in the set that is equal to a linear combination of the other vectors in the set.",
+			"article": "Linear independence",
+			"revision": 1388359860
+		},
+		{
+			"area": "science",
+			"text": "A covalent bond is a chemical bond that involves the sharing of electrons to form electron pairs between atoms.",
+			"article": "Covalent bond",
+			"revision": 1385699165
+		},
+		{
+			"area": "science",
+			"text": "The molecules on which enzymes act are called substrates, which are converted into products.",
+			"article": "Enzyme",
+			"revision": 1393434453
+		},
+		{
+			"area": "science",
+			"text": "Entropy is a thermodynamic state variable that quantifies the probabilistic distribution of accessible microstates in a system.",
+			"article": "Entropy",
+			"revision": 1389938329
+		},
+		{
+			"area": "science",
+			"text": "Half-life (symbol t½) is the time required for a quantity (of substance) to reduce to half of its initial value.",
+			"article": "Half-life",
+			"revision": 1392345382
+		},
+		{
+			"area": "science",
+			"text": "They were discovered by Albert von Kölliker in 1857 in the voluntary muscles of insects.",
+			"article": "Mitochondria",
+			"revision": 1393426169
+		},
+		{
+			"area": "science",
+			"text": "Charles Darwin popularised the term \"natural selection\", contrasting it with artificial selection, which is intentional, whereas natural selection is not.",
+			"article": "Natural selection",
+			"revision": 1393650321
+		},
+		{
+			"area": "science",
+			"text": "The term photosynthesis usually refers to oxygenic photosynthesis, a process that releases oxygen as a byproduct of water splitting.",
+			"article": "Photosynthesis",
+			"revision": 1393658225
+		},
+		{
+			"area": "science",
+			"text": "The model builds on the concept of continental drift, an idea developed during the first decades of the 20th century.",
+			"article": "Plate tectonics",
+			"revision": 1390066015
+		},
+		{
+			"area": "science",
+			"text": "Similarly, Ohm's law states that the voltage $V$ between the ends of a conductor is directly proportional to the current $I$ flowing in the conductor: $V=IR$.",
+			"article": "Ohm's law",
+			"revision": 1387779407,
+			"changed": "Formulas written as $…$."
+		},
+		{
+			"area": "science",
+			"text": "An action potential (also known as a nerve impulse or \"spike\" when in a neuron) is a series of quick changes in voltage across a cell membrane.",
+			"article": "Action potential",
+			"revision": 1382261549
+		},
+		{
+			"area": "humanities",
+			"text": "Impressionism originated with a group of Paris-based artists whose independent exhibitions brought them to prominence during the 1870s and 1880s.",
+			"article": "Impressionism",
+			"revision": 1391983050
+		},
+		{
+			"area": "humanities",
+			"text": "Magna Carta (Medieval Latin for \"Great Charter\"), sometimes spelled Magna Charta, is a royal charter of rights sealed by King John of England at Runnymede, near Windsor, on 15 June 1215.",
+			"article": "Magna Carta",
+			"revision": 1393714121
+		},
+		{
+			"area": "humanities",
+			"text": "They ended the Thirty Years' War (1618–1648) and brought peace to the Holy Roman Empire, closing a calamitous period of European history that killed between 4.5 and 8 million people.",
+			"article": "Peace of Westphalia",
+			"revision": 1390444372
+		},
+		{
+			"area": "humanities",
+			"text": "It was characterized by the European rediscovery and revival of the literary, philosophical, and artistic achievements of classical antiquity, which also inspired new such achievements.",
+			"article": "Renaissance",
+			"revision": 1393565463
+		},
+		{
+			"area": "humanities",
+			"text": "The top and middle texts are in Ancient Egyptian using hieroglyphic and Demotic scripts, respectively, while the bottom is in Ancient Greek.",
+			"article": "Rosetta Stone",
+			"revision": 1391495145
+		},
+		{
+			"area": "humanities",
+			"text": "Utilitarian ideas encourage actions that lead to the greatest good for the greatest number.",
+			"article": "Utilitarianism",
+			"revision": 1391930469
+		},
+		{
+			"area": "humanities",
+			"text": "The term takes its name from The Social Contract (French: Du contrat social ou Principes du droit politique), a 1762 book by Jean-Jacques Rousseau that discussed this concept.",
+			"article": "Social contract",
+			"revision": 1390736945
+		},
+		{
+			"area": "humanities",
+			"text": "The Silk Road was a network of Asian trade routes active from the second century BCE until the mid-15th century.",
+			"article": "Silk Road",
+			"revision": 1392650112
+		},
+		{
+			"area": "humanities",
+			"text": "Introduced in Kant's 1785 Groundwork of the Metaphysics of Morals, it is a way of evaluating motivations for action.",
+			"article": "Categorical imperative",
+			"revision": 1384168325
+		},
+		{
+			"area": "humanities",
+			"text": "It refers to the major defect or inherent weakness of disposition that leads a character to a (potential) downfall.",
+			"article": "Hamartia",
+			"revision": 1379818273
+		}
+	]
+}

@@ -59,5 +59,6 @@ export * from "./practice.ts";
 export { formatNumericTolerance, numericExpectation, numericInputIssue, NUMERIC_UNITS } from "./numeric.ts";
 export * from "./videos.ts";
 export * from "./walkthroughs.ts";
+export * from "./flashcards.ts";
 export * from "./demo-document.ts";
 export * from "./pronunciations.ts";

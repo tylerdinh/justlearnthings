@@ -47,7 +47,7 @@ export function PracticeRows({ sets }: { sets: PracticeSummary[] }) {
 	return (
 		<>
 			{sets.map((s) => renaming === s.id ? (
-				<RenameInput key={s.id} title={s.title} onDone={(title) => {
+				<RenameInput key={s.id} title={s.title} label="Rename practice set" onDone={(title) => {
 					setRenaming(null);
 					if (title && title !== s.title) void practiceActions.rename(s.id, title).catch(() => {});
 				}} />
@@ -87,13 +87,13 @@ export function PracticeRows({ sets }: { sets: PracticeSummary[] }) {
 	);
 }
 
-function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+export function RenameInput({ title, label, onDone }: { title: string; label: string; onDone: (title: string | null) => void }) {
 	const [draft, setDraft] = useState(title);
 	const ref = useRef<HTMLInputElement>(null);
 	useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
 	return (
 		<div className="flex w-full items-center rounded-sm bg-jlt-active px-2 py-1.5">
-			<input ref={ref} value={draft} aria-label="Rename practice set" onChange={(e) => setDraft(e.target.value)}
+			<input ref={ref} value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)}
 				onBlur={() => onDone(draft.trim() || null)}
 				onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); onDone(null); } }}
 				className="w-full min-w-0 border-0 border-b border-border bg-transparent px-0 text-sm text-foreground outline-none" />

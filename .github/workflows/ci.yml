@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
 
   # main's branch protection requires these three by name, so a renamed or removed one blocks every merge.
   standalone:

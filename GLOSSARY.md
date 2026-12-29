@@ -55,6 +55,20 @@ A keyword whose questions scored 75% or more.
 **Growth area**:
 A keyword whose questions scored below 75%.
 
+### Flashcards
+
+**Flashcard**:
+One idea to review in Anki, written from claims in the knowledge graph or added by the learner. It's either front/back or a cloze card. "Card" is fine where the meaning is clear.
+_Avoid_: Note (Anki's word for it), question
+
+**Deck**:
+The flashcards made from one choice of fields, lessons, notes, walkthroughs or claims. A deck is exported to Anki as one file.
+_Avoid_: Card set, practice set (for this)
+
+**Cloze card**:
+A flashcard that shows a full sentence with one blank to fill in, and sometimes a hint.
+_Avoid_: Fill-in card, gap card
+
 ### Walkthroughs
 
 **Walkthrough**:

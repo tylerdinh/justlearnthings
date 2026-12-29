@@ -110,6 +110,7 @@ For frontend failures, inspect the actual UI, requests, console, and state. A st
 ```sh
 npm run typecheck      # tsc --noEmit
 npm run lint           # ESLint, including import restrictions
+npm test               # unit tests in tests/, no model or network
 npm run build          # Next production build
 ```
 
@@ -123,6 +124,7 @@ Additional runtime gates have prerequisites:
 | `node scripts/smoke-quit.mjs` | None; quitting, hanging or killing the desktop app leaves no process behind. |
 | `node scripts/smoke-app.mjs <app binary>` | A [packaged app](desktop-release.md); its window loads, a second start hands over, and quitting leaves nothing running. Uses a throwaway profile. |
 | `npx tsx scripts/platform-checks/<area>.mts` | Several GB of downloads into a temporary folder; installs and runs the real tools of one area (`runtime`, `video-env`, `sandbox`, `speech`, `narration`). |
+| `npm run eval:cloze` | A Main model with an API key or custom endpoint; **costs tokens**. Writes cloze cards for 30 bundled sentences, or your own notes with `-- --notes <path>`, and grades every blank. Add `--list` to see the sentences without calling a model. |
 | Other `scripts/smoke-*.mjs` | Standalone/native renderers, image workers, demo helper, compression. Read each script and the [release guide](desktop-release.md) before running. |
 
 Run checks proportionate to the change. Offline gates prove exercised contracts, not live entitlements or model-authored lesson quality.
