@@ -1,6 +1,6 @@
 # Flashcards
 
-A deck of flashcards written from claims in your knowledge graph. You make and edit the deck here, then export it to [Anki](https://apps.ankiweb.net/), where you review it.
+A deck of flashcards written from claims in your knowledge graph. You make and edit the deck here, then practice in JLT or export to [Anki](https://apps.ankiweb.net/).
 
 ## Making a deck
 
@@ -20,6 +20,12 @@ Your Main model writes the cards. Every claim gets at least one, and more only i
 - The names under a card open the claims it came from.
 - When the fields, lessons or notes behind a deck gain claims, the deck offers to write cards for just those. A card you deleted isn't offered again.
 - Right-click a deck in the sidebar to rename or delete it. Deleting a deck doesn't change your graph.
+
+## Practicing in JLT
+
+Choose **Practice this set** beside **Export to Anki**. Click the card or press Space to flip it. Use the arrow keys or **Previous** and **Next** to browse. A cloze card shows a blank and any hint before revealing the highlighted answer.
+
+**Shuffle** starts a new order. **Restart** returns to the beginning of the current order. Choose **Back to deck** or press Escape to exit. Practice uses the cards available when you start and leaves the saved deck and Anki review history unchanged.
 
 ## Exporting to Anki
 

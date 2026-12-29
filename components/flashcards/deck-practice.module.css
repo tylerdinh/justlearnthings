@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+	.face {
+		animation: reveal 180ms ease-out;
+	}
+}
+
+@keyframes reveal {
+	from { transform: perspective(900px) rotateX(-75deg); opacity: 0; }
+	to { transform: perspective(900px) rotateX(0); opacity: 1; }
+}
