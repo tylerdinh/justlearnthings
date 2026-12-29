@@ -144,7 +144,7 @@ function VideoSetupCard({ testid = "video-setup-card", className = "mt-5", child
 export function VideoSetupNote({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status)) return null;
 	if (!status.supports.videos) return <p role="alert" className={NOTE}>{platformNeeds("Videos", "videos")}</p>;
-	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need about 2.3 GB of tools<br />(Python, Manim, ffmpeg, the narrator, Whisper).</VideoSetupCard>;
+	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need about 1.1 GB of tools<br />(Python, Manim, ffmpeg, the narrator, the speech model).</VideoSetupCard>;
 	return <SetupNote status={status} feature="videos" />;
 }
 
@@ -154,7 +154,7 @@ export function WalkthroughSetupNote({ status }: { status: RuntimeStatus | null 
 	if (status.stage.videos === "needs-choice") {
 		return (
 			<VideoSetupCard testid="walkthrough-setup-card" className="">
-				Narration in a natural voice needs the video tools, about 2.3 GB (Python, ffmpeg, the narrator, Whisper). Until they&apos;re in, your browser&apos;s voice reads it.
+				Narration in a natural voice needs the video tools, about 1.1 GB (Python, ffmpeg, the narrator, the speech model). Until they&apos;re in, your browser&apos;s voice reads it.
 			</VideoSetupCard>
 		);
 	}

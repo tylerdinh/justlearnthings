@@ -1,0 +1,11 @@
+# Speech env (Python 3.12), the same for every system: dictation (Nano, in transcribe.cpp), and narration (Phonon,
+# timed by Nano). Re-lock: see README.md.
+transcribe-cpp==0.6.0
+# Runs the speech detector (src/server/speech/silero_vad_v6.onnx).
+onnxruntime==1.32.0
+# The narrator. Its Windows and Linux wheels need a processor with AVX2 (pieces/narrator.ts checks).
+ptts==0.9.0
+# Narration's loudness filter (video_utils/loudness.py), and resampling for Nano.
+scipy==1.18.1
+# Microsoft's C++ library, which ONNX Runtime needs and neither it nor Windows brings.
+msvc-runtime==14.51.36231 ; sys_platform == "win32"

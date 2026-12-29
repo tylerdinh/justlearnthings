@@ -1,7 +1,8 @@
 /**
  * Installs the narrator for real in a temp folder (the Speech Python and model, Phonon and its voice, ffmpeg) and
  * narrates a short script through the app's own code: every word timed, the cues and the {PAUSE} placed, the pace
- * near 150 words a minute, and Whisper hearing the right words in the result. Downloads about 2 GB.
+ * near 150 words a minute, words starting on their sound after a pause, and Nano hearing the right words in the result. The
+ * narrator then dictates a sentence with fillers, which dictation leaves out. Downloads about 0.9 GB.
  *
  *   npx tsx scripts/platform-checks/narration.mts
  */
@@ -21,11 +22,13 @@ process.env.LH_AUTH_FILE = path.join(home, "auth.json");
 for (const k of ["TMPDIR", "TEMP", "TMP"]) process.env[k] = tmp;
 
 const { scriptWords } = await import("../../src/core/videos.ts");
-const { toolPaths } = await import("../../src/server/own-tools.ts");
+const { speechModelFile, toolPaths } = await import("../../src/server/own-tools.ts");
 const { runPieces } = await import("../../src/server/runtime/engine.ts");
 const { PIECES } = await import("../../src/server/runtime/manifest.ts");
 const { runtimeEnv, runtimePaths } = await import("../../src/server/runtime/paths.ts");
 const { runtimePlatform } = await import("../../src/server/runtime/platform.ts");
+const { refreshRuntimeStatus } = await import("../../src/server/runtime/setup.ts");
+const { transcribePcm } = await import("../../src/server/speech.ts");
 const { generateNarration } = await import("../../src/server/video-media.ts");
 const { newVideoId, projectPaths } = await import("../../src/store/videos.ts");
 
@@ -69,11 +72,23 @@ const SCRIPT = {
 type Word = { text: string; start: number; end: number };
 type Durations = Record<string, { scene_file: string; scene_duration: number; segments: Record<string, { duration: number; cues: Record<string, number>; sentences: { text: string; start: number; end: number; duration: number; words: Word[] }[] }> }> & { meta: { voice: string; wpm: number } };
 
+// Every word's start in the scene's audio, where segments follow each other a gap apart.
+function sceneStarts(d: Durations): number[] {
+	const segments = Object.values(d.Scene1_Slope!.segments);
+	const gap = (d.Scene1_Slope!.scene_duration - segments.reduce((n, s) => n + s.duration, 0)) / Math.max(1, segments.length - 1);
+	let at = 0;
+	return segments.flatMap((seg) => {
+		const starts = seg.sentences.flatMap((s) => s.words.map((w) => at + s.start + w.start));
+		at += seg.duration + gap;
+		return starts;
+	});
+}
+
 console.log(`${platform}, ${os.cpus()[0]?.model} x${os.cpus().length}, ${Math.round(os.totalmem() / 2 ** 30)} GB, Node ${process.version}, in ${home}`);
 
 try {
 	const installed = await check("the narrator installs", async () => {
-		const statuses = await runPieces(PIECES.filter((p) => ["uv", "python", "ffmpeg", "whisper-env", "whisper-model", "narrator"].includes(p.id)), {
+		const statuses = await runPieces(PIECES.filter((p) => ["uv", "python", "ffmpeg", "speech-env", "speech-model", "narrator"].includes(p.id)), {
 			paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {},
 		});
 		const bad = statuses.filter((s) => s.state !== "ready");
@@ -124,19 +139,56 @@ try {
 				assert(Math.abs(timing.meta.wpm - 150) <= 12, `${timing.meta.wpm} words a minute`);
 				return `${timing.meta.wpm} words a minute`;
 			});
-			await check("Whisper hears the narration", async () => {
+			await check("words after a pause start on their sound", async () => {
+				// Each word against the nearest end of a quiet stretch in the narration itself.
+				const out = python([
+					"import json, subprocess, sys, numpy as np",
+					"sys.path.insert(0, sys.argv[1])",
+					"from video_utils import tts_phonon as t",
+					"pcm = np.frombuffer(subprocess.run([sys.argv[2], '-v', 'error', '-i', sys.argv[3], '-f', 'f32le', '-ac', '1', '-ar', str(t.SR), 'pipe:1'], capture_output=True, check=True).stdout, dtype='<f4')",
+					"starts = json.loads(sys.argv[4])",
+					"print(json.dumps([round(min((s - end for s in starts), key=abs) * 1000) for begin, end in t._quiet_runs(pcm) if begin > 0 and end < len(pcm) / t.SR - 0.1]))",
+				].join("\n"), path.resolve("python"), toolPaths().ffmpeg, timing.Scene1_Slope!.scene_file, JSON.stringify(sceneStarts(timing)));
+				const off = JSON.parse(out) as number[];
+				assert(off.length >= 3, `only ${off.length} pauses`);
+				assert(off.every((ms) => Math.abs(ms) <= 150), `${off.join(", ")} ms off`);
+				return `${off.join(", ")} ms off`;
+			});
+			await check("Nano hears the narration", async () => {
 				const file = timing.Scene1_Slope!.scene_file;
-				const heard = python(platform === "mac-arm64"
-					? "import sys, mlx_whisper; print(mlx_whisper.transcribe(sys.argv[1], path_or_hf_repo=sys.argv[2], language='en', verbose=None)['text'])"
-					: "import sys; from faster_whisper import WhisperModel; s, _ = WhisperModel(sys.argv[2], device='cpu', compute_type='int8').transcribe(sys.argv[1], language='en'); print(' '.join(x.text for x in s))",
-				file, toolPaths().dictationModel).trim();
+				const heard = python([
+					"import subprocess, sys, numpy as np, transcribe_cpp",
+					"pcm = np.frombuffer(subprocess.run([sys.argv[1], '-v', 'error', '-i', sys.argv[2], '-f', 'f32le', '-ac', '1', '-ar', '16000', 'pipe:1'], capture_output=True, check=True).stdout, dtype='<f4')",
+					"print(transcribe_cpp.Model(sys.argv[3]).session().run(pcm, language='en', timestamps='none').text)",
+				].join("\n"), toolPaths().ffmpeg, file, speechModelFile()).trim();
 				const missing = [/steep/i, /curve/i, /quarter/i, /slope/i, /derivative/i].filter((w) => !w.test(heard));
 				assert(missing.length === 0, `heard "${heard}", without ${missing.join(", ")}`);
 				return heard;
 			});
 		}
+		await check("dictation leaves out fillers and stuttered words", async () => {
+			const pcm = execFileSync(toolPaths().dictationPython, ["-I", "-X", "utf8", "-c", [
+				"import sys, numpy as np, ptts",
+				"from scipy.signal import resample_poly",
+				"tts = ptts.TTS(sys.argv[1], lang='en'); tts.add_voice('Preston', sys.argv[2])",
+				"said = tts.synth('Um, so the, the Krebs cycle makes energy, and uh then the cell uses it.', voice='Preston')",
+				"pcm = resample_poly(np.asarray(said, dtype=np.float32).reshape(-1), 2, 3)",
+				"sys.stdout.buffer.write((np.clip(pcm, -1, 1) * 32767).astype('<i2').tobytes())",
+			].join("\n"), runtimePaths().narrator, path.join(runtimePaths().narrator, "preston.safetensors")], { env: runtimeEnv(process.env), maxBuffer: 64e6, windowsHide: true });
+			await refreshRuntimeStatus();
+			const text = await transcribePcm(pcm, "en");
+			assert(/so the krebs cycle/i.test(text) && !/\b(um|uh)\b/i.test(text), `heard "${text}"`);
+			return text;
+		});
 	}
 } finally {
+	// Windows can't delete the env while dictation's worker runs in it.
+	const worker = (globalThis as { __jltSpeech?: { worker: import("node:child_process").ChildProcess | null } }).__jltSpeech?.worker;
+	if (worker) {
+		const gone = new Promise((resolve) => worker.once("exit", resolve));
+		worker.stdin!.end();
+		await gone;
+	}
 	fs.rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }
 console.log(failures ? `${failures} failed` : "all passed");

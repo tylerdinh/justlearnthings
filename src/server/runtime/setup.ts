@@ -17,23 +17,23 @@ import { ownPieces, refreshOwnChecks } from "../own-tools.ts";
 
 
 
-// Videos also need TeX, which practice brings. Narration runs in the Speech Python, where Whisper times the
+// Videos also need TeX, which practice brings. Narration runs in the Speech Python, where Nano times the
 // narrator's words, so videos bring dictation's env and model too.
 const FEATURES: Record<Feature, PieceId[]> = {
 	practice: ["tex"],
-	videos: ["uv", "python", "video-env", "ffmpeg", "whisper-env", "whisper-model", "narrator"],
-	dictation: ["uv", "python", "whisper-env", "whisper-model"],
+	videos: ["uv", "python", "video-env", "ffmpeg", "speech-env", "speech-model", "narrator"],
+	dictation: ["uv", "python", "speech-env", "speech-model"],
 };
 // Excludes uv, Python, ffmpeg and the Speech model, which other features install too. The Speech Python still
 // implies dictation: videos install it as well, but dictation needs nothing more.
 const IMPLIED_BY: Record<Feature, PieceId[]> = {
 	practice: [],
 	videos: ["video-env", "narrator"],
-	dictation: ["whisper-env"],
+	dictation: ["speech-env"],
 };
 const REQUESTABLE = ["videos", "dictation"] as const;
 export type RequestableFeature = (typeof REQUESTABLE)[number];
-const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env", "whisper-env"], dictation: ["whisper-env"] };
+const ENVS_OF: Partial<Record<Feature, PieceId[]>> = { videos: ["video-env", "speech-env"], dictation: ["speech-env"] };
 const BUILDERS: PieceId[] = ["uv", "python"];
 
 type OwnPieces = ReadonlyMap<PieceId, string | null>;

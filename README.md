@@ -44,7 +44,7 @@ Future teaching sessions can read the graph instead of starting from scratch. Pr
 
 ## Videos
 
-Turn a lesson, ideas from your graph, or your own notes, slides, and papers into a narrated, animated explainer: a landscape **full video** of 5 to 30 minutes, or a vertical **short** of about a minute on one idea. You can review and edit the script before it renders. Rendering runs on your computer, with a one-time download of about 2 GB; only the model calls leave it. The table below says which systems can make them. See [Videos](docs/videos.md).
+Turn a lesson, ideas from your graph, or your own notes, slides, and papers into a narrated, animated explainer: a landscape **full video** of 5 to 30 minutes, or a vertical **short** of about a minute on one idea. You can review and edit the script before it renders. Rendering runs on your computer, with a one-time download of about 1.1 GB; only the model calls leave it. The table below says which systems can make them. See [Videos](docs/videos.md).
 
 ![A full video with its chapters and takeaways](docs/assets/full-video.png)
 
@@ -67,7 +67,7 @@ The builds aren't signed, which is why Mac and Windows ask. [Getting started](do
 | Videos | Yes | Yes | Yes |
 | Dictation | Yes | Yes | Yes |
 
-If you have [Claude Code](docs/claude-code.md) installed and signed in, the app uses it from the start, with no key to enter. Otherwise choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional web search needs a key for one of the supported search engines; dictation runs on your machine with Whisper. See [Getting started](docs/getting-started.md) for models, search, dictation, files, and notes imports.
+If you have [Claude Code](docs/claude-code.md) installed and signed in, the app uses it from the start, with no key to enter. Otherwise choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional web search needs a key for one of the supported search engines; dictation runs on your machine. See [Getting started](docs/getting-started.md) for models, search, dictation, files, and notes imports.
 
 ## Your keys, your data
 

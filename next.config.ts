@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
 			// Python files, locks and wheels are read from disk at run time, never imported. Whole
 			// folders, because names differ by platform; build-server.mjs drops what only others need.
 			"python/**/*",
-			"src/server/whisper/**/*",
+			"src/server/speech/**/*",
 			// Turbopack applies the **/data/**/* exclude while traversing, which prunes
 			// GoogleAuth's dependency chain; includes apply after traversal.
 			"node_modules/gcp-metadata/**/*",

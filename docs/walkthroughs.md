@@ -25,7 +25,7 @@ Each chapter is narrated the first time you reach it, and the next one starts in
 
 - With the video tools installed, the narrator reads it (the same voice as videos), with words timed to the animation.
 - Without them, or if a chapter's narration fails, your browser's voice reads it and the animation timing is estimated.
-- To install the tools (about 2.3 GB), click **Download tools** on the New walkthrough form, or **Set up natural narration** next to "narrated by your browser's voice" in the player. New video offers the same download.
+- To install the tools (about 1.1 GB), click **Download tools** on the New walkthrough form, or **Set up natural narration** next to "narrated by your browser's voice" in the player. New video offers the same download.
 - If the install finishes while you watch, the narrator takes over from the next chapter. The chapter playing keeps the browser's voice until you replay it.
 
 ## Knowledge graph

@@ -5,7 +5,7 @@ a full landscape video, or a vertical short of about a minute. Everything is mad
 model calls go to your configured provider.
 
 [Getting started](getting-started.md#install) says which systems can make them. The first time, the app downloads about
-2.3 GB of tools (Python, Manim, ffmpeg, the narrator, and the Whisper model that times its words, most of the
+1.1 GB of tools (Python, Manim, ffmpeg, the narrator, and the speech model that times its words, half of the
 download, which dictation shares); the Videos form shows the progress.
 
 ## Make a video
@@ -112,8 +112,8 @@ afterwards, which keeps its intonation; only a miss of more than 8 % is stretche
 percent, because their pauses are short and the narrator speaks no slower than about 160 words a minute. It speaks a
 few sentences at a time instead of one, so a sentence's tone follows from the one before it.
 
-Phonon gives no word timings, so Whisper (the model dictation uses) listens to each passage with its script as a
-hint, and the captions and the animation's cues are timed from what it hears.
+Phonon gives no word timings, so Cohere Transcribe 2 Nano (the model dictation uses) listens to each passage. What it
+hears is matched to the script, and the captions and the animation's cues are timed from that.
 
 Every piece of speech is set to the same loudness before the pieces are joined, and the finished narration is brought
 to −16 LUFS, so the volume doesn't jump from sentence to sentence.

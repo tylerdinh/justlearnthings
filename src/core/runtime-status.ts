@@ -1,4 +1,4 @@
-export type PieceId = "tex" | "uv" | "python" | "video-env" | "ffmpeg" | "whisper-env" | "whisper-model" | "narrator";
+export type PieceId = "tex" | "uv" | "python" | "video-env" | "ffmpeg" | "speech-env" | "speech-model" | "narrator";
 
 export type PieceStatus = {
 	id: PieceId;

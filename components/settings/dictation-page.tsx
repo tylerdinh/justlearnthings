@@ -28,7 +28,7 @@ export function DictationPage() {
 		fetch("/api/dictation/status", { cache: "no-store" })
 			.then((r) => r.json() as Promise<Status>)
 			.then((s) => { if (live()) setStatus(s); })
-			.catch(() => { if (live()) setStatus({ model: "Whisper Large v3 Turbo", state: "failed", message: "Couldn't reach the dictation service" }); });
+			.catch(() => { if (live()) setStatus({ model: "Cohere Transcribe 2 Nano", state: "failed", message: "Couldn't reach the dictation service" }); });
 	}, []);
 	// Refetched when setup changes, so a finished download reads as ready without reopening Settings.
 	useEffect(() => {
@@ -47,7 +47,7 @@ export function DictationPage() {
 	return (
 		<SettingsGroup label="Speech to text" testid="group-dictation">
 			<SettingsRow label="Model" hint={hint} testid="row-dictation-model">
-				<span className="shrink-0 font-ui text-sm text-jlt-body">{status?.model ?? "Whisper Large v3 Turbo"}</span>
+				<span className="shrink-0 font-ui text-sm text-jlt-body">{status?.model ?? "Cohere Transcribe 2 Nano"}</span>
 			</SettingsRow>
 			<DictationLanguageSetting />
 			<SettingsRow label="Shortcut" testid="row-dictation-shortcut">

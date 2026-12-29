@@ -8,9 +8,9 @@ import { readSettings, writeSettings } from "../store/settings.ts";
 import type { PieceId } from "./runtime/manifest.ts";
 import { runtimeEnv, runtimePaths, runtimeSupported, texPath, type RuntimePaths } from "./runtime/paths.ts";
 import { elfLibraries } from "./elf.ts";
-import { exe, forPlatform, killTree, OWN_GROUP, removeTree } from "./runtime/platform.ts";
+import { exe, killTree, OWN_GROUP, removeTree } from "./runtime/platform.ts";
 import { PINS } from "./runtime/pins.ts";
-import { hfSnapshot, installerEnv } from "./runtime/pieces/common.ts";
+import { installerEnv } from "./runtime/pieces/common.ts";
 import type { Feature } from "./runtime/setup.ts";
 import { installRoot } from "./video-sandbox.ts";
 
@@ -30,8 +30,8 @@ export const TOOL_PIECES: Record<ToolItem, PieceId> = {
 	latex: "tex",
 	videoPython: "video-env",
 	ffmpeg: "ffmpeg",
-	dictationPython: "whisper-env",
-	dictationModel: "whisper-model",
+	dictationPython: "speech-env",
+	dictationModel: "speech-model",
 };
 
 // LaTeX belongs to practice's TeX download, which videos use too.
@@ -56,13 +56,9 @@ const MAX_SCAN_ENTRIES = 500_000;
 export const noLongerWorks = (item: ToolItem, problem: string) => `Your ${TOOL_LABELS[item]} no longer works: ${problem}`;
 
 const VIDEO_MODULES = ["manim", "pydub", "soundfile", "fitz", "pptx"];
-const ON_MAC = forPlatform({ "mac-arm64": true, "linux-x64": false, "win-x64": false });
-// The Speech Python also narrates: Phonon speaks, Whisper times its words, SciPy sets the loudness.
-const DICTATION_MODULES = ON_MAC ? ["mlx_whisper", "ptts", "scipy"] : ["faster_whisper", "onnxruntime", "ptts", "scipy"];
-// tokenizer.json: faster-whisper would download a missing one.
-const DICTATION_FILES = ON_MAC
-	? [{ name: "config.json" }, { name: "weights.safetensors", any: ["weights.safetensors", "weights.npz"] }]
-	: [{ name: "config.json" }, { name: "model.bin" }, { name: "tokenizer.json" }, { name: "vocabulary.json", any: ["vocabulary.json", "vocabulary.txt"] }];
+// The Speech Python also narrates: Phonon speaks, Nano times its words, SciPy sets the loudness.
+const DICTATION_MODULES = ["transcribe_cpp", "onnxruntime", "ptts", "scipy"];
+const DICTATION_FILES = [{ name: PINS.speech.model.file }];
 const TEX_PROGRAMS = ["latex", "dvisvgm", "kpsewhich", "latexmk"];
 const SANDBOXED_TEX = ["latex", "dvisvgm", "kpsewhich"];
 const MAX_OUTPUT = 16 * 1024 * 1024;
@@ -425,11 +421,14 @@ export function toolPaths(p: RuntimePaths = runtimePaths()): ToolPaths {
 		videoPython: saved.videoPython ?? p.videoPython,
 		ffmpeg: saved.ffmpeg ?? p.ffmpeg,
 		ffprobe: saved.ffmpeg ? path.join(path.dirname(saved.ffmpeg), exe("ffprobe")) : p.ffprobe,
-		dictationPython: saved.dictationPython ?? p.whisperPython,
-		dictationModel: saved.dictationModel ?? hfSnapshot(p, PINS.whisper.model),
+		dictationPython: saved.dictationPython ?? p.speechPython,
+		dictationModel: saved.dictationModel ?? p.speechModel,
 		own: Object.fromEntries(TOOL_ITEMS.map((i) => [i, saved[i] !== undefined])) as Record<ToolItem, boolean>,
 	};
 }
+
+// In the downloaded folder and your own alike.
+export const speechModelFile = (): string => path.join(toolPaths().dictationModel, PINS.speech.model.file);
 
 // Your LaTeX keeps its generated files (formats, font maps) in its own runtime folder, never the downloaded TeX's.
 export function toolEnv(base: NodeJS.ProcessEnv, p: RuntimePaths = runtimePaths()): NodeJS.ProcessEnv {
