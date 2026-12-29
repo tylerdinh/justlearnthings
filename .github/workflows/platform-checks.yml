@@ -12,7 +12,7 @@ on:
       - python/**
       - src/server/runtime/**
       - src/server/**sandbox**
-      - src/server/**whisper**
+      - src/server/**speech**
       - src/server/elf.ts
       - src/server/latex.ts
       - src/server/own-tools.ts

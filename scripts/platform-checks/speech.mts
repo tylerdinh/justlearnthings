@@ -1,6 +1,6 @@
 /**
  * Installs dictation for real in a temp folder and dictates to it through the app's own code: English,
- * German, a detected language, silence, noise and a missing file. Downloads about 1.8 GB.
+ * German, a detected language, a language it lacks, silence, noise and a missing file. Downloads about 0.8 GB.
  *
  *   npx tsx scripts/platform-checks/speech.mts
  */
@@ -11,7 +11,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 const top = fs.mkdtempSync(path.join(os.tmpdir(), "jlt-speech-"));
-// Letters outside Windows' legacy code page, like a real person's folder may have. Whisper's worker reads its clips there.
+// Letters outside Windows' legacy code page, like a real person's folder may have. The worker reads its clips there.
 const home = path.join(top, "Zoë 学生");
 const tmp = path.join(home, "tmp");
 fs.mkdirSync(tmp, { recursive: true });
@@ -27,7 +27,7 @@ const { PIECES } = await import("../../src/server/runtime/manifest.ts");
 const { runtimeEnv, runtimePaths } = await import("../../src/server/runtime/paths.ts");
 const { runtimePlatform } = await import("../../src/server/runtime/platform.ts");
 const { refreshRuntimeStatus } = await import("../../src/server/runtime/setup.ts");
-const { transcribePcm, warmWhisper, whisperState } = await import("../../src/server/whisper.ts");
+const { speechState, transcribePcm, warmSpeech } = await import("../../src/server/speech.ts");
 
 const platform = runtimePlatform();
 if (!platform) {
@@ -68,13 +68,8 @@ async function fetchFile(url: string, sha256: string): Promise<string> {
 const python = (code: string, ...args: string[]) =>
 	execFileSync(toolPaths().dictationPython, ["-I", "-X", "utf8", "-c", code, ...args], { env: runtimeEnv(process.env), maxBuffer: 64e6, windowsHide: true });
 
-function decodeMp3(file: string): Buffer {
-	if (platform !== "mac-arm64") {
-		return python("import sys; from faster_whisper import decode_audio; sys.stdout.buffer.write((decode_audio(sys.argv[1]) * 32767).astype('<i2').tobytes())", file);
-	}
-	execFileSync("/usr/bin/afconvert", ["-f", "WAVE", "-d", `LEI16@${RATE}`, "-c", "1", file, `${file}.wav`]);
-	return wavData(fs.readFileSync(`${file}.wav`));
-}
+const decodeMp3 = (file: string): Buffer =>
+	execFileSync(toolPaths().ffmpeg, ["-v", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", String(RATE), "pipe:1"], { maxBuffer: 64e6, windowsHide: true });
 
 async function says(pcm: Buffer, language: string | null, words: RegExp[]): Promise<string> {
 	const text = await transcribePcm(pcm, language);
@@ -84,13 +79,13 @@ async function says(pcm: Buffer, language: string | null, words: RegExp[]): Prom
 }
 
 type Worker = import("node:child_process").ChildProcessWithoutNullStreams;
-const worker = () => (globalThis as { __jltWhisper?: { worker: Worker | null } }).__jltWhisper?.worker ?? null;
+const worker = () => (globalThis as { __jltSpeech?: { worker: Worker | null } }).__jltSpeech?.worker ?? null;
 
 console.log(`${platform}, ${os.cpus()[0]?.model} x${os.cpus().length}, ${Math.round(os.totalmem() / 2 ** 30)} GB, Node ${process.version}, in ${home}`);
 
 try {
 	const installed = await check("dictation installs", async () => {
-		const statuses = await runPieces(PIECES.filter((p) => ["uv", "python", "whisper-env", "whisper-model"].includes(p.id)), {
+		const statuses = await runPieces(PIECES.filter((p) => ["uv", "python", "ffmpeg", "speech-env", "speech-model"].includes(p.id)), {
 			paths: runtimePaths(), signal: new AbortController().signal, onStatus: () => {},
 		});
 		const bad = statuses.filter((s) => s.state !== "ready");
@@ -102,17 +97,17 @@ try {
 		// The runners have the C++ library in System32; a person's computer may not.
 		await check("the C++ library comes from the env", async () => {
 			const found = python([
-				"import ctypes, faster_whisper, onnxruntime",
+				"import ctypes, onnxruntime, transcribe_cpp",
 				"k = ctypes.WinDLL('kernel32'); k.GetModuleHandleW.restype = ctypes.c_void_p; k.GetModuleFileNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint]",
 				"for n in ('msvcp140.dll', 'msvcp140_1.dll'):",
 				"    b = ctypes.create_unicode_buffer(1024); h = k.GetModuleHandleW(n); print(n, k.GetModuleFileNameW(h, b, 1024) and h and b.value)",
 			].join("\n")).toString("utf8").trim();
-			assert(found.split("\n").every((l) => l.toLowerCase().includes(path.join("envs", "whisper").toLowerCase())), found);
+			assert(found.split("\n").every((l) => l.toLowerCase().includes(path.join("envs", "speech").toLowerCase())), found);
 			return found.replace(/\r?\n/g, ", ");
 		});
 	}
 
-	if (installed && (await check("the worker starts", async () => { await warmWhisper(); assert(whisperState().state === "ready", whisperState().state); }))) {
+	if (installed && (await check("the worker starts", async () => { await warmSpeech(); assert(speechState().state === "ready", speechState().state); }))) {
 		let jfk = Buffer.alloc(0);
 		let recording = Buffer.alloc(0);
 		await check("the test recordings open", async () => {
@@ -138,18 +133,21 @@ try {
 			await says(recording, "de", [...GERMAN, /vervielfältigen/]);
 			const took = (Date.now() - started) / 1000;
 			const spoken = recording.length / 2 / RATE;
-			assert(platform === "mac-arm64" || took < spoken, `${took.toFixed(1)} s for ${spoken} s of speech`);
+			assert(took < spoken, `${took.toFixed(1)} s for ${spoken} s of speech`);
 			return `${took.toFixed(1)} s for ${spoken} s of speech`;
 		});
-		// The Mac's worker answers silence with "Thank you."; there only the client's loudness check drops it.
+		await check("a language it lacks is an error", async () => {
+			const answer = await transcribePcm(jfk, "hi").then((text) => `heard "${text}"`, (error: Error) => error);
+			assert(answer instanceof Error && /unsupported language/i.test(answer.message), String(answer));
+			return answer.message;
+		});
 		const quiet = Buffer.alloc(5 * RATE * 2);
 		const noise = Buffer.alloc(5 * RATE * 2);
 		for (let i = 0; i < noise.length; i += 2) noise.writeInt16LE(Math.round((Math.random() - 0.5) * 2000), i);
 		for (const [what, pcm] of [["silence", quiet], ["noise", noise]] as const) {
 			await check(what, async () => {
 				const text = await transcribePcm(pcm, "en");
-				assert(platform === "mac-arm64" || text === "", `heard "${text}"`);
-				return `"${text}"`;
+				assert(text === "", `heard "${text}"`);
 			});
 		}
 		await check("a missing file is an error, and the worker goes on", async () => {

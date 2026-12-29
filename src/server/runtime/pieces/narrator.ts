@@ -36,7 +36,7 @@ export function narratorPiece(pin: NarratorPin): Piece {
 		version: pin.revision,
 		bytes: pin.files.reduce((n, f) => n + f.bytes, 0),
 		// Its Python is the Speech Python, which also checks the processor.
-		needs: ["whisper-env"],
+		needs: ["speech-env"],
 		async install(ctx) {
 			await assertAvx2(ctx.paths);
 			const out = path.join(ctx.stage, "narrator");

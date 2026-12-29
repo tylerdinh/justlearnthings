@@ -1,16 +1,16 @@
-"""Narration by the narrator: Phonon 31m speaking as Preston, timed by Whisper.
+"""Narration by the narrator: Phonon 31m speaking as Preston, timed by Nano.
 
     from video_utils.tts_phonon import generate_and_save
-    timing = generate_and_save(SCENES, AUDIO_DIR, short=False, model_dir=..., voice_file=..., whisper_model=...,
+    timing = generate_and_save(SCENES, AUDIO_DIR, short=False, model_dir=..., voice_file=..., speech_model=...,
                                respell={"Cauchy": "koh SHEE"})
 
-Runs in the Speech Python (ptts, and mlx-whisper on a Mac or faster-whisper elsewhere) and writes durations.json.
+Runs in the Speech Python (ptts, and transcribe.cpp for Cohere Transcribe 2 Nano) and writes durations.json.
 Sentences are spoken a run at a time: consecutive sentences up to a {PAUSE} or RUN_CHARS, so a sentence's tone follows
 from the one before. Inside a run the pause between sentences is Phonon's own; runs are GAP_MS apart. Phonon gives no
-word times, so Whisper reads each run back with the run's own text as its prompt, which keeps it from skipping words
-or writing "one and a half" as "1.5". Its words time the script's words (_align), and a word whose time spans a pause
-is moved onto the sound after it (_off_pauses). Measured against exact times: half the words start within 34 ms,
-nine in ten within 92 ms. Each run is set to one loudness.
+word times, so Nano reads each run back. It takes no script, so it writes a respelled name as it knows it ("Cauchy") or
+as it sounds ("koh shee"); its words are matched to both, and time the script's words (_align). A word whose time spans
+a pause is moved onto the sound after it (_off_pauses). Measured on 43 words after a pause: half start within 20 ms of
+their sound, the worst within 70 ms. Each run is set to one loudness.
 
 The pace comes from Phonon's own rate (duration_delta, from RATE: Preston's measured words a minute), so the
 narration lands near 150 words a minute; video_utils.pace stretches only what still misses by over 8 %.
@@ -35,6 +35,7 @@ from video_utils.loudness import normalize
 
 VOICE = "Preston"
 SR = 24000           # Phonon's rate (checked when it loads)
+HEAR_SR = 16000      # Nano's
 GAP_MS = 350         # silence between runs of sentences (inside a run, Phonon's own pauses)
 SCENE_GAP_MS = 500   # silence between segments
 SHORT_GAP_MS, SHORT_SCENE_GAP_MS = 250, 400
@@ -43,7 +44,7 @@ TAIL_MS = 150        # silence kept after its last word (the word's decay)
 RUN_CHARS = 320      # most characters spoken at once
 PAUSE_CUE = "PAUSE"  # reserved cue: a thinking pause after the sentence it follows
 PAUSE_MS = 3000      # its silence, on top of the normal gap
-MATCH = 0.8          # a run Whisper hears less like its script than this is reported
+MATCH = 0.8          # a run Nano hears less like its script than this is reported
 QUIET_DB = -40.0     # below the run's loudest 10 ms by this much is quiet
 PAUSE_S = 0.15       # quiet this long inside a word's time is a pause, which no word holds
 # Preston's words a minute of speech (a run from its first sound to its last) at each duration_delta. The rate
@@ -154,7 +155,7 @@ def _respell(text: str, respell: dict) -> str:
     return text
 
 
-# ─── Timing words from what Whisper heard ─────────────────────────────────
+# ─── Timing words from what Nano heard ────────────────────────────────────
 
 _ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
          "sixteen seventeen eighteen nineteen").split()
@@ -192,16 +193,19 @@ def _align(words: list[str], heard: list[dict], duration: float, said: list[str]
 
     Args:
         words: The script's words, as captions show them.
-        heard: Whisper's words, each {"word", "start", "end"}.
-        duration: Seconds of the audio Whisper heard.
-        said: Each word as it was spoken (its respelling), compared in its place.
+        heard: Nano's words, each {"word", "start", "end"}.
+        duration: Seconds of the audio Nano heard.
+        said: Each word as it was spoken (its respelling), compared in its place when that matches more of what was heard.
 
     Returns:
-        The match ratio and [{"text", "start", "end"}] for every script word. Words Whisper missed share the time
+        The match ratio and [{"text", "start", "end"}] for every script word. Words Nano missed share the time
         between their timed neighbours.
     """
+    if said and said != words:
+        ratio, timed = max(_align(words, heard, duration), _align(said, heard, duration), key=lambda r: r[0])
+        return ratio, [{**t, "text": w} for t, w in zip(timed, words)]
     a, a_word, b, b_word = [], [], [], []
-    for i, w in enumerate(said or words):
+    for i, w in enumerate(words):
         for t in _normalize(w):
             a.append(t)
             a_word.append(i)
@@ -266,8 +270,8 @@ def _quiet_runs(pcm: np.ndarray) -> list[tuple[float, float]]:
 
 
 def _off_pauses(timed: list[dict], pcm: np.ndarray) -> list[dict]:
-    """The words with none holding a pause. Whisper stretches the word after a pause back across it (by up to half a
-    second), so a word whose time spans a pause starts where the pause ends, and the word before ends where it starts."""
+    """The words with none holding a pause. A word heard as stretched back across the pause before it would show its
+    caption early, so a word whose time spans a pause starts where the pause ends, and the word before ends where it starts."""
     timed = [dict(w) for w in timed]
     for qs, qe in _quiet_runs(pcm):
         for k, w in enumerate(timed):
@@ -342,13 +346,17 @@ def duration_delta(scenes: dict, gap_ms: int, segment_gap_ms: int) -> float:
 
 # ─── Speaking ─────────────────────────────────────────────────────────────
 
-def _load(model_dir, voice_file, whisper_model, delta: float):
-    """Phonon speaking as the narrator, and Whisper to time its words, loaded once per narration.
+def _load(model_dir, voice_file, speech_model, delta: float):
+    """Phonon speaking as the narrator, and Nano to time its words, loaded once per narration.
 
     Returns:
-        synth(text) -> float pcm at SR, and hear(wav_path, prompt) -> [{"word", "start", "end"}].
+        synth(text) -> float pcm at SR, and hear(pcm at SR) -> [{"word", "start", "end"}].
     """
+    import os
+
     import ptts
+    import transcribe_cpp
+    from scipy.signal import resample_poly
 
     print("  Loading Phonon...")
     tts = ptts.TTS(str(model_dir), lang="en", conditions={"duration_delta": delta})
@@ -358,31 +366,20 @@ def _load(model_dir, voice_file, whisper_model, delta: float):
     def synth(text: str) -> np.ndarray:
         return np.asarray(tts.synth(text, voice=VOICE), dtype=np.float32).reshape(-1)
 
-    if sys.platform == "darwin":
-        import mlx_whisper
+    # Like dictation's worker: the Mac's GPU, elsewhere the processor on 4 threads.
+    transcribe_cpp.set_log_callback(lambda level, message: level == 3 and print(message.strip(), file=sys.stderr, flush=True))
+    model = transcribe_cpp.Model(str(speech_model), backend="auto" if sys.platform == "darwin" else "cpu")
+    session = model.session(n_threads=min(os.cpu_count() or 4, 4))
 
-        def hear(wav_path, prompt: str) -> list[dict]:
-            out = mlx_whisper.transcribe(str(wav_path), path_or_hf_repo=str(whisper_model), language="en", word_timestamps=True,
-                                         condition_on_previous_text=False, initial_prompt=prompt, verbose=None)
-            return [{"word": w["word"].strip(), "start": float(w["start"]), "end": float(w["end"])}
-                    for seg in out.get("segments", []) for w in seg.get("words", [])]
-    else:
-        import os
-
-        from faster_whisper import WhisperModel
-
-        threads = min(8, max(4, (os.cpu_count() or 8) // 2))
-        model = WhisperModel(str(whisper_model), device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
-
-        def hear(wav_path, prompt: str) -> list[dict]:
-            segments, _ = model.transcribe(str(wav_path), language="en", word_timestamps=True, beam_size=1, best_of=1,
-                                           condition_on_previous_text=False, initial_prompt=prompt)
-            return [{"word": w.word.strip(), "start": float(w.start), "end": float(w.end)} for s in segments for w in s.words or []]
+    def hear(pcm: np.ndarray) -> list[dict]:
+        audio = resample_poly(pcm, HEAR_SR, SR).astype(np.float32)
+        words = session.run(audio, language="en", timestamps="word", transcript_style="verbatim").words
+        return [{"word": w.text.strip(), "start": w.t0_ms / 1000, "end": w.t1_ms / 1000} for w in words]
 
     return synth, hear
 
 
-def _speak_run(texts: list[str], take_wav: Path, synth, hear, respell: dict) -> list[tuple[np.ndarray, list[dict], float]]:
+def _speak_run(texts: list[str], synth, hear, respell: dict) -> list[tuple[np.ndarray, list[dict], float]]:
     """Speak sentences at once and cut the take at their words.
 
     Returns:
@@ -392,14 +389,12 @@ def _speak_run(texts: list[str], take_wav: Path, synth, hear, respell: dict) -> 
     run_text = " ".join(texts)
     said_text = _respell(run_text, respell)
     pcm = normalize(synth(said_text), SR)
-    _write_wav(pcm, take_wav)
-    heard = hear(take_wav, said_text)
-    take_wav.unlink(missing_ok=True)
+    heard = hear(pcm)
     per = [_script_words(t) for t in texts]
     words = [w for ws in per for w in ws]
     ratio, timed = _align(words, heard, len(pcm) / SR, [_respell(w, respell) for w in words])
     if ratio < MATCH:
-        print(f"    Whisper heard this run unlike its script (match {ratio:.2f}): {run_text[:65]}")
+        print(f"    Nano heard this run unlike its script (match {ratio:.2f}): {run_text[:65]}")
     timed = _off_pauses(timed, pcm)
     spans, k = [], 0
     for ws in per:
@@ -447,9 +442,9 @@ def _segment(seg_key: str, narration: str, audio_dir: Path, gap_ms: int, synth, 
     for r, run in enumerate(_runs(sentences, pause_after)):
         texts = [sentences[i] for i in run]
         if all(_script_words(t) for t in texts):
-            pieces = _speak_run(texts, audio_dir / f"{seg_key}_r{r}.take.wav", synth, hear, respell)
+            pieces = _speak_run(texts, synth, hear, respell)
         else:  # a sentence with no word to cut by: each is spoken alone
-            pieces = [_speak_run([t], audio_dir / f"{seg_key}_r{r}.take.wav", synth, hear, respell)[0] if _script_words(t)
+            pieces = [_speak_run([t], synth, hear, respell)[0] if _script_words(t)
                       else (_silence(0), [], 0.0) for t in texts]
         if r > 0:
             add(_silence(gap_ms))
@@ -494,7 +489,7 @@ def _segment(seg_key: str, narration: str, audio_dir: Path, gap_ms: int, synth, 
     return {"duration": round(len(audio) / SR, 3), "sentences": sentence_data, "cues": cue_times, "file": str(seg_file)}, audio
 
 
-def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir, voice_file, whisper_model,
+def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir, voice_file, speech_model,
                       respell: dict | None = None) -> dict:
     """Narrate every scene and save durations.json.
 
@@ -504,7 +499,7 @@ def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir
         short: Pace for a short (shorter gaps).
         model_dir: Phonon 31m's folder.
         voice_file: The narrator's voice (.safetensors).
-        whisper_model: Whisper's folder.
+        speech_model: Nano's file (.gguf).
         respell: {word: how to say it in plain syllables}.
 
     Returns:
@@ -516,7 +511,7 @@ def generate_and_save(scenes: dict, audio_dir, short: bool = False, *, model_dir
     gap_ms, segment_gap_ms = (SHORT_GAP_MS, SHORT_SCENE_GAP_MS) if short else (GAP_MS, SCENE_GAP_MS)
     delta = duration_delta(scenes, gap_ms, segment_gap_ms)
     print(f"  duration_delta {delta} for 150 words a minute")
-    synth, hear = _load(model_dir, voice_file, whisper_model, delta)
+    synth, hear = _load(model_dir, voice_file, speech_model, delta)
     all_timing, flat_seg = {}, {}
     for scene_name, scene_data in scenes.items():
         print(f"\n=== {scene_name} ===")
@@ -553,7 +548,7 @@ def _self_test() -> None:
     global _load, _write_mp3
     _write_mp3 = lambda pcm, path: Path(path).write_bytes(b"mp3")  # noqa: E731 (no ffmpeg needed)
 
-    # Whisper stretches "always" back across the pause before it; it moves onto the sound after the pause.
+    # "always" is heard stretched back across the pause before it; it moves onto the sound after the pause.
     take = np.concatenate([_tone(1.0), np.zeros(SR // 2, dtype=np.float32), _tone(1.0)])
     timed = [{"text": "it", "start": 0.0, "end": 0.6}, {"text": "is", "start": 0.6, "end": 0.9},
              {"text": "always", "start": 0.9, "end": 2.0}, {"text": "real", "start": 2.0, "end": 2.5}]
@@ -561,18 +556,25 @@ def _self_test() -> None:
     assert moved[2]["start"] == 1.5 and moved[1]["end"] == 1.0, moved  # "is" ends where its sound does
     assert moved[0] == timed[0] and moved[3] == timed[3], moved
 
+    # Nano writes a respelled name as it knows it, or as it sounds; either way the name takes its time.
+    words, said_words = ["By", "Cauchy", "here"], ["By", "koh shee", "here"]
+    for name in (["Cauchy"], ["koh", "shee"]):
+        heard = [{"word": w, "start": 0.5 * i, "end": 0.5 * i + 0.4} for i, w in enumerate(["By", *name, "here"])]
+        ratio, spans = _align(words, heard, 3.0, said_words)
+        assert ratio == 1.0 and [w["text"] for w in spans] == words, (ratio, spans)
+        assert spans[1]["start"] == 0.5 and spans[2]["start"] == heard[-1]["start"], spans
+
     # One run of two sentences, a respelled word, and a {PAUSE}: the run is spoken respelled and whole, cut at its
     # words, and timed under the script's spelling; the pause's silence follows the run, its cue where it starts.
-    said, prompts = [], []
+    said = []
 
-    def fake_load(model_dir, voice_file, whisper_model, delta):
+    def fake_load(model_dir, voice_file, speech_model, delta):
         def synth(text):
             said.append(text)
             return np.concatenate([_tone(1.0), np.zeros(SR // 2, dtype=np.float32), _tone(1.0)])
 
-        def hear(wav_path, prompt):
-            prompts.append(prompt)
-            heard = [w.strip(".,?") for w in prompt.split()]
+        def hear(pcm):
+            heard = [w.strip(".,?") for w in said[-1].split()]
             first = len(heard) if len(heard) < 6 else 7  # the first sentence fills the first tone
             return [{"word": w, "start": 0.1 + 0.12 * i if i < first else 1.5 + 0.2 * (i - first),
                      "end": 0.2 + 0.12 * i if i < first else 1.65 + 0.2 * (i - first)} for i, w in enumerate(heard)]
@@ -582,12 +584,12 @@ def _self_test() -> None:
     _load = fake_load
     scenes = {"Scene1_A": {"segments": {"s1_seg1": "{START} By the theorem of Cauchy here. Why is it {MID} always real? {PAUSE} {NEXT} So it is."}}}
     with tempfile.TemporaryDirectory() as d:
-        timing = generate_and_save(scenes, d, model_dir="m", voice_file="v", whisper_model="w", respell={"Cauchy": "koh SHEE"})
+        timing = generate_and_save(scenes, d, model_dir="m", voice_file="v", speech_model="s", respell={"Cauchy": "koh SHEE"})
         saved = json.loads((Path(d) / "durations.json").read_text())
         files = sorted(p.name for p in Path(d).iterdir())
     assert saved == json.loads(json.dumps(timing)), "durations.json holds what was returned"
-    assert said[0] == "By the theorem of koh shee here. Why is it always real?" and prompts[0] == said[0], said
-    assert not any(f.endswith(".take.wav") for f in files) and "s1_seg1_s0.wav" in files and "s1_seg1_s2.wav" in files, files
+    assert said[0] == "By the theorem of koh shee here. Why is it always real?", said
+    assert "s1_seg1_s0.wav" in files and "s1_seg1_s2.wav" in files, files
     seg = saved["Scene1_A"]["segments"]["s1_seg1"]
     a, b, c = seg["sentences"]
     assert [w["text"] for w in a["words"]] == ["By", "the", "theorem", "of", "Cauchy", "here"], a

@@ -112,7 +112,7 @@ for (const [folder, test] of BINARIES) {
 }
 
 // Nothing imports these, so a missing one would only show once a feature fails.
-for (const folder of ["python", path.join("src", "server", "whisper")]) {
+for (const folder of ["python", path.join("src", "server", "speech")]) {
 	if (!exists(path.join(ROOT, folder))) continue;
 	for (const entry of fs.readdirSync(path.join(ROOT, folder), { recursive: true, withFileTypes: true })) {
 		const asset = path.relative(ROOT, path.join(entry.parentPath, entry.name));

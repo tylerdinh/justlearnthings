@@ -1,26 +1,20 @@
 import type { FfmpegPin } from "./pieces/ffmpeg.ts";
 import type { TexPin } from "./pieces/tex.ts";
-import type { WhisperPin } from "./pieces/whisper.ts";
+import type { SpeechPin } from "./pieces/speech.ts";
 import { forPlatform } from "./platform.ts";
 
 // Its own module so own-tools.ts can name pinned model folders without loading the pieces.
 
-// The Mac's dictation model (OpenAI's whisper-large-v3-turbo) converted for CTranslate2: the repo
-// faster-whisper itself names for it.
-const CT2_REPO = "dropbox-dash/faster-whisper-large-v3-turbo";
-const CT2_REVISION = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf";
-const ct2File = (name: string, sha256: string, bytes: number) => ({ url: `https://huggingface.co/${CT2_REPO}/resolve/${CT2_REVISION}/${name}`, sha256, bytes });
-const WHISPER_CT2: WhisperPin["model"] = {
-	repo: CT2_REPO,
-	revision: CT2_REVISION,
-	bytes: 1_621_665_983,
-	files: [
-		ct2File("config.json", "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e", 2263),
-		ct2File("model.bin", "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da", 1_617_884_929),
-		ct2File("preprocessor_config.json", "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711", 340),
-		ct2File("tokenizer.json", "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd", 2_710_337),
-		ct2File("vocabulary.json", "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1", 1_068_114),
-	],
+// Dictation, and the narrator's word times: Cohere Transcribe 2 Nano (Apache 2.0), converted for transcribe.cpp.
+// Q8, since coarser versions time words less exactly.
+const NANO_REVISION = "e964315c3683c5c767418452ccce0819f455ac11";
+const NANO_FILE = "cohere-transcribe-2.0-nano-Q8_0.gguf";
+const NANO: SpeechPin["model"] = {
+	file: NANO_FILE,
+	revision: NANO_REVISION,
+	url: `https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/${NANO_REVISION}/${NANO_FILE}`,
+	sha256: "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+	bytes: 527_797_280,
 };
 
 // Re-pin by changing a version together with its URL, SHA-256 and size.
@@ -138,15 +132,11 @@ export const PINS = {
 			],
 		}),
 	},
-	whisper: forPlatform<WhisperPin>({
-		"mac-arm64": {
-			python: "3.12.12",
-			lock: "whisper-requirements.lock",
-			envBytes: 259_000_000,
-			model: { repo: "mlx-community/whisper-large-v3-turbo", revision: "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb", bytes: 1_613_979_758 },
-		},
-		"linux-x64": { python: "3.12.12", lock: "whisper-requirements-linux-x64.lock", envBytes: 166_000_000, model: WHISPER_CT2 },
-		"win-x64": { python: "3.12.12", lock: "whisper-requirements-win-x64.lock", envBytes: 139_000_000, model: WHISPER_CT2 },
+	// envBytes: what each platform's lock downloads.
+	speech: forPlatform<SpeechPin>({
+		"mac-arm64": { python: "3.12.12", lock: "speech-requirements.lock", envBytes: 74_000_000, model: NANO },
+		"linux-x64": { python: "3.12.12", lock: "speech-requirements-linux-x64.lock", envBytes: 111_000_000, model: NANO },
+		"win-x64": { python: "3.12.12", lock: "speech-requirements-win-x64.lock", envBytes: 96_000_000, model: NANO },
 	}),
 } as const;
 

@@ -88,10 +88,10 @@ Sessions are saved locally, including earlier messages when context is compacted
 
 ## Dictation
 
-Dictation runs on this computer with Whisper (Whisper Large v3 Turbo); your audio is never sent to a service.
+Dictation runs on this computer with Cohere Transcribe 2 Nano; your audio is never sent to a service. It knows Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese, and leaves out fillers such as "um" and stuttered words.
 
 1. Open **Settings → Dictation**. It shows whether the speech model is ready; if it isn't, set it up there (a one-time download).
-2. Choose the language on the same page. **Multilingual** recognizes the language automatically and handles mixed-language speech.
+2. Choose the language on the same page. **Detect automatically** recognizes it from what you say, less surely when you say only a few words.
 3. Use the microphone or **Mod+D** to start and stop. Review the text before sending. **Esc cancellation discards the pending transcript**; stop normally to keep it.
 
 ## Use local files in a session
