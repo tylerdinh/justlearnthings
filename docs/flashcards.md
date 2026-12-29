@@ -6,6 +6,7 @@ A deck of flashcards written from claims in your knowledge graph. You make and e
 
 Open **Flashcards** in the sidebar, **New flashcard deck** in the command palette (⌘K), **Make flashcards** on a claim or field in the knowledge graph, or the flashcards button in a lesson's header.
 
+- **Select multiple claims** in the graph by holding Command (Mac) or Ctrl (Windows and Linux) while clicking dots. Click again with the same key to deselect a claim. Ordinary clicks open claim details without changing the selection. Choose **Make flashcards** in the floating bar to use the selected claims, or **Clear** to start over.
 - **From your knowledge graph**: pick fields, lessons, imported notes, walkthroughs or single claims. Cards are written only from claims in your graph, so a lesson that hasn't added any yet can't make a deck.
 - **Cards**: **Front/back** asks a question. **Cloze** shows a sentence with one blank to fill in. **Both** picks the better type for each idea.
 - **Options**: optional instructions.

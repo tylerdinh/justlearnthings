@@ -16,6 +16,7 @@ import { UNSORTED, disciplineColors, fieldBranches, fieldGroupOf, useFieldTags }
 import { usePracticeLaunch } from "@/components/practice/use-practice-launch";
 import { seedVideo } from "@/components/videos/video-seed";
 import { seedWalkthrough } from "@/components/walkthroughs/walkthrough-seed";
+import { button } from "@/components/flow/styles";
 import { seedDeck } from "@/components/flashcards/deck-seed";
 import { kbdEventForAction, type DeckOrigin } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
@@ -66,6 +67,19 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 	}, [togglePanel]);
 
 	const [selected, setSelected] = useState<string | null>(null);
+	const [deckClaims, setDeckClaims] = useState<ReadonlySet<string>>(() => new Set());
+	const toggleDeckClaim = (id: string) => setDeckClaims(current => {
+		const next = new Set(current);
+		if (!next.delete(id)) next.add(id);
+		return next;
+	});
+	useEffect(() => {
+		if (!model) return;
+		setDeckClaims(current => {
+			const kept = new Set([...current].filter(id => model.byId.has(id)));
+			return kept.size === current.size ? current : kept;
+		});
+	}, [model]);
 	const [groupPath, setGroupPath] = useState<string[] | null>(null);
 	const [crumb, setCrumb] = useState<string[]>([]);
 	const group = useMemo(() => (groupPath && model ? model.groups.find((g) => g.key === groupKey(groupPath)) ?? null : null), [groupPath, model]);
@@ -149,9 +163,21 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 				<main data-testid="graph-main" className="relative min-w-0 flex-1">
 					{model && !empty && (
 						<GraphStage model={model} colors={colors} selected={selected} spotlight={spotlight} apiRef={api}
-							onSelect={(id) => setSelected(id)}
+							deckClaims={deckClaims} onToggleDeckClaim={toggleDeckClaim}
+							onSelect={setSelected}
 							onGroupClick={goGroup}
 							onLevelChange={(level) => { if (level === 1) setCrumb([]); }} />
+					)}
+					{model && deckClaims.size > 0 && (
+						<div data-testid="deck-selection" className="absolute bottom-4 left-1/2 z-10 flex w-max max-w-[95%] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-md border border-border bg-card px-3 py-2 shadow-lg">
+							<span role="status" className="font-ui text-[13px] text-jlt-strong">
+								{deckClaims.size} {deckClaims.size === 1 ? "claim" : "claims"} selected
+							</span>
+							<button type="button" className={button.link} onClick={() => setDeckClaims(new Set())}>Clear</button>
+							<button type="button" className={button.primary} onClick={() => makeFlashcards({
+								kind: "claims", ids: [...deckClaims], label: deckClaims.size === 1 ? "Selected claim" : "Selected claims",
+							})}>Make flashcards</button>
+						</div>
 					)}
 					{empty && <p data-testid="graph-empty" className="absolute inset-0 flex items-center justify-center font-ui text-sm text-jlt-mute">Nothing here yet.</p>}
 					{failed && !model && (

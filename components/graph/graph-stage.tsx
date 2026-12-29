@@ -14,6 +14,8 @@ export function GraphStage({
 	model,
 	colors,
 	selected = null,
+	deckClaims,
+	onToggleDeckClaim,
 	spotlight = null,
 	preview = false,
 	onSelect,
@@ -25,6 +27,8 @@ export function GraphStage({
 	model: GraphModel;
 	colors?: ReadonlyMap<string, string>;
 	selected?: string | null;
+	deckClaims?: ReadonlySet<string>;
+	onToggleDeckClaim?: (id: string) => void;
 	spotlight?: Set<string> | null;
 	preview?: boolean;
 	onSelect?: (id: string | null) => void;
@@ -35,8 +39,8 @@ export function GraphStage({
 }) {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const rendererRef = useRef<GraphRenderer | null>(null);
-	const callbacks = useRef({ onSelect, onGroupClick, onLevelChange });
-	callbacks.current = { onSelect, onGroupClick, onLevelChange };
+	const callbacks = useRef({ onSelect, onToggleDeckClaim, onGroupClick, onLevelChange });
+	callbacks.current = { onSelect, onToggleDeckClaim, onGroupClick, onLevelChange };
 
 	useEffect(() => {
 		const host = hostRef.current;
@@ -44,6 +48,7 @@ export function GraphStage({
 		const renderer = new GraphRenderer(host, {
 			preview,
 			onSelect: (id) => callbacks.current.onSelect?.(id),
+			onToggleDeckClaim: (id) => callbacks.current.onToggleDeckClaim?.(id),
 			onGroupClick: (path) => callbacks.current.onGroupClick?.(path),
 			onLevelChange: (level) => callbacks.current.onLevelChange?.(level),
 		});
@@ -62,6 +67,7 @@ export function GraphStage({
 
 	useEffect(() => { rendererRef.current?.setModel(model, colors); }, [model, colors, preview]);
 	useEffect(() => { rendererRef.current?.setSelected(selected); }, [selected, model, preview]);
+	useEffect(() => { rendererRef.current?.setDeckClaims(deckClaims); }, [deckClaims, preview]);
 	useEffect(() => { rendererRef.current?.setSpotlight(spotlight); }, [spotlight, model, preview]);
 
 	return <div ref={hostRef} data-testid="graph-stage" className={className ?? "absolute inset-0"} />;
