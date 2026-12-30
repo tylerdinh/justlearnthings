@@ -31,6 +31,7 @@ export function healStringifiedArrays(raw: unknown): unknown {
 
 export async function runSubmitAgent<T>(opts: {
 	role: ModelRole;
+	privateRun?: boolean;
 	toolName: string;
 	toolDescription: string;
 	parameters: TSchema;
@@ -98,6 +99,7 @@ export async function runSubmitAgent<T>(opts: {
 		],
 		{
 			role: opts.role,
+			privateRun: opts.privateRun,
 			engine: opts.engine,
 			systemPrompt: opts.systemPrompt,
 			...(opts.messages ? { messages: opts.messages } : { prompt: opts.prompt }),

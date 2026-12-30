@@ -13,6 +13,8 @@ import type { ModelRole } from "../../../config.ts";
 
 export interface SubagentRunOptions {
 	role?: ModelRole;
+	/** Exclude private deliverables from provider events and opt-in diagnostic files. */
+	privateRun?: boolean;
 	engine: PiEngine;
 	systemPrompt: string;
 	// A continuation: must end with a user or toolResult message.
@@ -43,10 +45,10 @@ export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRu
 	if (opts.abortSignal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
 	const { engine } = opts;
 	let turns = 0;
-	const providerEvents = opts.chatId && opts.role ? providerEventObserver(opts.chatId, `job:${opts.role}`) : undefined;
+	const providerEvents = !opts.privateRun && opts.chatId && opts.role ? providerEventObserver(opts.chatId, `job:${opts.role}`) : undefined;
 	const sessionId = randomUUID();
 	// Without a role there is no capture identity; don't misattribute the run.
-	const capture = opts.role ? createBackgroundCapture({ role: opts.role, runId: sessionId, sourceId: opts.chatId }) : undefined;
+	const capture = !opts.privateRun && opts.role ? createBackgroundCapture({ role: opts.role, runId: sessionId, sourceId: opts.chatId }) : undefined;
 	const requests = opts.bypassWorkerRequestAdmission ? undefined : createWorkerRequestScope(engine.streamFn, opts.abortSignal);
 	const agent = new Agent({
 		identity: APP_IDENTITY,

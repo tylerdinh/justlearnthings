@@ -4,7 +4,7 @@ import { chatStore } from "../store/chats.ts";
 import { exerciseId, readExerciseRecord, writeExerciseRecord } from "../store/exercises.ts";
 import { zip } from "./zip.ts";
 
-function requireLesson(chatId: string) {
+export function requireLesson(chatId: string) {
 	const chat = chatStore.getChat(chatId);
 	if (!chat || chat.id !== chatId || chat.kind === "practice") throw new Error("Lesson not found.");
 }

@@ -1,3 +1,5 @@
+import type { PiEngine } from "../src/agent/models.ts";
+import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { strict as assert } from "node:assert";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -174,4 +176,87 @@ test("attempts stay with their lesson, retries are idempotent and deletion remov
 	assert.ok(!fs.existsSync(path.join(data, "exercises", a)));
 	assert.throws(() => submit("3", "late"), /Lesson not found/);
 	assert.deepEqual(S.getExercise(b, other.id), other);
+});
+
+const { generateExercise } = await import("../src/server/exercise-generation.ts");
+const brief = { goal: "Find an item", language: "Python", level: "beginner" };
+
+// Feed the real submission loop deterministic replies without making provider calls.
+function writerEngine(reply: (turn: number) => ExerciseDraft): PiEngine {
+	let turn = 0;
+	const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+	return {
+		model: {
+			name: "Fixture", id: "fixture", api: "openai-responses", provider: "openai", baseUrl: "",
+			input: ["text"], cost, reasoning: false, contextWindow: 100000, maxTokens: 8000,
+		},
+		streamFn: (model, context) => {
+			assert.deepEqual(context.messages.flatMap((m) => m.role === "system" ? m.toolsAdded?.map((tool) => tool.name) ?? [] : []), ["submit_exercise"]);
+			const stream = new AssistantMessageEventStream();
+			const draft = reply(++turn);
+			stream.push({ type: "done", reason: "toolUse", message: {
+				role: "assistant", api: model.api, provider: model.provider, model: model.id, timestamp: Date.now(),
+				content: [{ type: "toolCall", name: "submit_exercise", id: "call" + turn, arguments: draft }],
+				usage: { ...cost, totalTokens: 0, cost: { ...cost, total: 0 } }, stopReason: "toolUse",
+			} });
+			return stream;
+		},
+	};
+}
+
+test("private writer retries incomplete references and returns a reusable public assignment", async () => {
+	const chat = chatStore.createChat("Writer");
+	const engine = writerEngine((turn) => {
+		const draft = fixture();
+		if (turn === 1) draft.evaluation.solution[0]!.content = "# TODO";
+		return draft;
+	});
+	const steps: string[] = [];
+	const previous = process.env.LH_BACKGROUND_CAPTURE;
+	process.env.LH_BACKGROUND_CAPTURE = "all";
+	try {
+		const view = await generateExercise(origin(chat.id), { brief, onStep: (_, model) => steps.push(model) }, () => engine);
+		assert.equal(steps.length, 2);
+		assert.doesNotMatch(JSON.stringify(view), /PRIVATE/);
+		assert.equal(readExerciseRecord(chat.id, view.id)?.draft.evaluation.solution[0]?.content, "PRIVATE_REFERENCE");
+		assert.equal(fs.existsSync(path.join(data, "debug", "background-captures")), false);
+		assert.deepEqual(await generateExercise(origin(chat.id), { brief }, () => assert.fail("already written")), view);
+		assert.equal(chatStore.getChat(chat.id)?.messages.length, 0);
+	} finally {
+		if (previous === undefined) delete process.env.LH_BACKGROUND_CAPTURE;
+		else process.env.LH_BACKGROUND_CAPTURE = previous;
+	}
+});
+
+test("failed or cancelled generation never publishes a partial package", async () => {
+	const chat = chatStore.createChat("Failed writer");
+	let turns = 0;
+	const engine = writerEngine((turn) => {
+		turns = turn;
+		const draft = fixture();
+		draft.assignment.starter.push({ path: "answers.py", content: "PRIVATE_REFERENCE" });
+		return draft;
+	});
+	await assert.rejects(generateExercise(origin(chat.id), { brief }, () => engine), /did not submit/);
+	assert.equal(turns, 6);
+	await assert.rejects(generateExercise(origin(chat.id), { brief, signal: AbortSignal.abort() }, () => engine), { name: "AbortError" });
+	assert.equal(fs.existsSync(path.join(data, "exercises", chat.id)), false);
+});
+
+test("generation cannot recreate exercise storage after lesson deletion", async () => {
+	const chat = chatStore.createChat("Removed while writing");
+	const engine = writerEngine(() => {
+		assert.ok(chatStore.deleteChat(chat.id));
+		return fixture();
+	});
+	await assert.rejects(generateExercise(origin(chat.id), { brief }, () => engine), /Lesson not found/);
+	assert.equal(fs.existsSync(path.join(data, "exercises", chat.id)), false);
+});
+
+test("writer reserves room for a reference-sized submission", async () => {
+	const { exerciseWriterProblem } = await import("../src/agent/exercise/writer.ts");
+	const draft = fixture();
+	draft.evaluation.solution[0]!.content = "x".repeat(34 * 1024);
+	validateExerciseDraft(draft);
+	assert.match(exerciseWriterProblem(draft) ?? "", /64 KiB/);
 });

@@ -1,6 +1,6 @@
 # Exercises in lessons
 
-Phase 1 complete · 2026-12-30 · Exercise packages and lesson storage
+Phase 2 complete · 2026-12-30 · Structured exercise writing and private references
 
 An exercise asks the learner to make something in their own development environment and return evidence to the teacher. It belongs to a lesson step. A practice set remains a separate activity.
 
@@ -21,6 +21,16 @@ An exercise asks the learner to make something in their own development environm
 - The serialized review input is capped at 64 KiB, including requirements, rubric, requested starter and solution files, submission and optional output. Reject overflow without truncation. Keep unrelated fixtures out of the review.
 - Keep every attempt and review until lesson deletion. Each call occurrence owns an immutable assignment. Store the private record under `exercises/<chatId>/<exerciseId>.json` in the data folder. The public view includes the requested paths and review history, while submitted source and references stay out of the transcript.
 - The ZIP contains `README.md` and starter files at their declared paths. The reference replaces the editable files in the starter project for comparison. Package checks validate structure. The writer and later manual checks still need to establish that the setup instructions and reference work.
+
+## Phase 2 writer
+
+`generateExercise` in `src/server/exercise-generation.ts` takes the lesson call occurrence and a brief with a goal, language, learner level and optional constraints. The configured Main model receives the brief through an isolated writer with only the `submit_exercise` tool. Validation failures can be corrected within six turns. The optional step callback reports usage and model identity. The writer excludes private output from background diagnostic capture.
+
+The writer checks that reference replacements cover exactly the requested files and that a reference-sized submission fits the review budget. It rejects a starter file identical to a complete solution. These checks cannot establish correctness or detect every possible disclosure. A completed call can be reopened without another model request. Only the public assignment view goes back to the caller.
+
+Two synthetic briefs passed on their first submissions. In disposable directories outside JLT, the Python 3.11 binary search starter failed the expected checks and its reference passed all five unit tests. Both TypeScript run-length encoding projects compiled. The starter failed a nonempty-input assertion and the reference passed the public checks. No learner code was run.
+
+Phase 3 should account for the ordinary tool execution timeout when integrating the asynchronous writer. Keep the private generation separate from streamed teacher tool arguments.
 
 ## Proposed flow
 
@@ -114,4 +124,4 @@ For the search example, a reviewer might flag that `low = mid` leaves the interv
 
 ### Decisions before teacher integration
 
-Before connecting the teacher, confirm the writer and reviewer model choices, help and dismissal behavior, and how to surface review costs.
+Before connecting the teacher, confirm the reviewer model choice, help and dismissal behavior, and how to surface review costs.
