@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { invalidInputResult, questionResult } from "./tool-execute.ts";
 import { askOptionProblems, explainInputProblems, parseOptionsIfString, quizInputProblems } from "../core/question-core.ts";
-import { askInputSchema, explainInputBase, explainInputObject, probeQuizInputSchema, quizInputObject } from "../core/tool-schemas.ts";
+import { exerciseInput, askInputSchema, explainInputBase, explainInputObject, probeQuizInputSchema, quizInputObject } from "../core/tool-schemas.ts";
 import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
 import type { JobRecord } from "../core/contracts.ts";
 import type { JobStore } from "../core/ports.ts";
@@ -253,7 +253,23 @@ export function teachQuizToolFor(ctx: Pick<PlanToolContext, "chatId" | "chatStor
 	};
 }
 
+function exerciseTool(ctx: PlanToolContext): AgentTool<typeof exerciseInput> {
+	return {
+		name: "exercise",
+		label: "exercise",
+		description: "Assign one hands-on UTF-8 programming project on a plan node. Supply the learning goal, language, learner level and any constraints. A separate writer prepares the project and reference.",
+		parameters: exerciseInput,
+		executionMode: "sequential",
+		execute: async (_id, input) => {
+			const problem = nodeIdProblem(ctx, input.nodeId);
+			return problem ? invalidInputResult("exercise", [problem]) : questionResult();
+		},
+	};
+}
+
 export interface TeacherToolContext extends PlanToolContext {
+	/** Opt in only with a pending-exercise consumer. No production caller until the widget ships. */
+	exercises?: boolean;
 	jobStore: JobStore;
 	// The input rides along because spawn fires mid-stream, before the tool part is persisted.
 	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput) => void;
@@ -285,6 +301,7 @@ export function createTeacherTools(
 		filterEnabledTools(
 			{
 			...quizzing,
+			...(ctx.exercises ? { exercise: exerciseTool(ctx) } : {}),
 			ask_user_question: askUserQuestionTool,
 			read: readTool,
 			ls: lsTool,

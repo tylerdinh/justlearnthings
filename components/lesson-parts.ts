@@ -42,7 +42,7 @@ interface Message {
 }
 
 function taggedNode(part: Part): string | null {
-	if (part.type !== "tool-quiz" && part.type !== "tool-explain") return null;
+	if (part.type !== "tool-quiz" && part.type !== "tool-explain" && part.type !== "tool-exercise") return null;
 	const nodeId = (part.input as { nodeId?: unknown } | undefined)?.nodeId;
 	return typeof nodeId === "string" && nodeId.length > 0 ? nodeId : null;
 }

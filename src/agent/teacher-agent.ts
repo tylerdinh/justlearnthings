@@ -94,7 +94,7 @@ function makeQuestionStopper(kind: AgentKind) {
 	};
 }
 
-const PLAN_GATED_TOOLS: ReadonlySet<string> = new Set([sendToUserTool.name, "quiz", "explain", "pass_step", "demo", "visual"]);
+const PLAN_GATED_TOOLS: ReadonlySet<string> = new Set([sendToUserTool.name, "quiz", "explain", "exercise", "pass_step", "demo", "visual"]);
 export const PLAN_REQUIRED_TEXT = "Create the lesson plan with plan_init before teaching.";
 
 // hasPlan is read per call, so a plan_init earlier in the same turn counts. A plan is never
@@ -120,7 +120,10 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	const composedPrompt = opts.promptSwitches
 		? composeInstructions(kind, opts.promptSwitches)
 		: composedInstructions[kind]!;
-	const systemPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
+	const exercises = kind === "teacher" && tools.some((tool) => tool.name === "exercise");
+	const exerciseRule = "When a step calls for hands-on programming practice or the learner requests an exercise, use exercise instead of the usual check. Teach the step first. Use a valid plan node and send only a short public brief, never a solution. Assign one exercise alone, then wait. A skipped exercise does not demonstrate understanding.";
+	const deliveryPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
+	const systemPrompt = exercises ? deliveryPrompt + "\n\n" + exerciseRule : deliveryPrompt;
 	const sessionTools = [
 		...tools.map((tool) => tool.name === "read" && tool.execute === readTool.execute
 			? { ...tool, execute: createReadTool(engine.model).execute as AgentTool<any>["execute"] }
@@ -145,6 +148,15 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		streamFn: engine.streamFn,
 		...(providerEvents ? { onProviderStreamEvent: providerEvents } : {}),
 		...narrationHooks,
+		...(exercises ? {
+			beforeToolCall: async (context, signal) => {
+				const calls = context.assistantMessage.content.filter((b) => b.type === "toolCall").filter((c) => c.name !== sendToUserTool.name);
+				if (calls.length > 1 && calls.some((c) => c.name === "exercise")) {
+					return { block: true, reason: "Call exercise alone, after any other tools have finished." };
+				}
+				return narrationHooks?.beforeToolCall?.(context, signal);
+			},
+		} : {}),
 		// `{ action: "end" }` exits before the steering poll, which leaves queued markers parked
 		// for the next run; live-agent registration depends on that.
 		finishTurn: (turn) => (stopper(turn) ? { action: "end" } : undefined),

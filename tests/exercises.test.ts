@@ -260,3 +260,139 @@ test("writer reserves room for a reference-sized submission", async () => {
 	validateExerciseDraft(draft);
 	assert.match(exerciseWriterProblem(draft) ?? "", /64 KiB/);
 });
+
+const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { stores } = await import("../src/server/stores.ts");
+const { persistTurn } = await import("../src/server/turn-service.ts");
+const { pendingExercise, startPendingExercise, startSettledExercise } = await import("../src/server/lesson-exercises.ts");
+const { pendingQuestionOf, hasUnresolvedQuestion } = await import("../src/core/question-calls.ts");
+const { sideChatLessonDocument } = await import("../src/core/side-chat.ts");
+const { inputAppends, dismissAppends } = await import("../src/core/input-events.ts");
+const { dismissedAnswer } = await import("../src/core/question-core.ts");
+const { passedChecks } = await import("../src/core/coverage.ts");
+const { projectView } = await import("../src/core/view.ts");
+const { derivePlanStatuses, derivePlanStatusesLh } = await import("../src/core/contracts/plan.ts");
+const tree = { nodes: [{ id: "search", title: "Search" }], edges: [], version: 1 };
+const exerciseArgs = { nodeId: "search", ...brief };
+
+function teacher(chatId: string, engine: PiEngine, exercises = true, explain = false) {
+	return createTeacherAgent({ chatId, chatStore, jobStore: stores.jobStore, spawn: () => assert.fail(), exercises },
+		{ engine, toolToggles: { explain } });
+}
+
+async function poseExercise(explain = false, mixed = false) {
+	const { id } = chatStore.createChat("Lesson");
+	chatStore.saveTree(id, tree);
+	const engine = writerEngine(() => assert.fail());
+	let requests = 0;
+	engine.streamFn = (model) => {
+		requests++;
+		assert.ok(requests <= (mixed ? 2 : 1));
+		const stream = new AssistantMessageEventStream();
+		const call = { type: "toolCall" as const, name: "exercise", id: "exercise-" + requests, arguments: exerciseArgs };
+		stream.push({ type: "done", reason: "toolUse", message: {
+			role: "assistant", api: model.api, provider: model.provider, model: model.id, timestamp: Date.now(),
+			usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+			content: mixed && requests === 1 ? [call, { ...call, id: "duplicate" }] : [call], stopReason: "toolUse",
+		} });
+		return stream;
+	};
+	const agent = teacher(id, engine, true, explain);
+	assert.match(agent.state.systemPrompt, /learner requests an exercise/);
+	await agent.prompt(explain ? "Give me a programming exercise" : "Teach me binary search");
+	assert.equal(requests, mixed ? 2 : 1);
+	persistTurn(chatStore, id, 0, agent.state.messages, false);
+	const messages = chatStore.getChat(id)!.messages;
+	assert.equal(pendingQuestionOf(messages)?.toolCallId, "exercise-" + requests);
+	assert.ok(hasUnresolvedQuestion(messages));
+	return id;
+}
+
+test("teacher exercise tool stays off by default, requires a plan and rejects unknown nodes", async () => {
+	const { id } = chatStore.createChat("No plan");
+	const engine = writerEngine(() => assert.fail());
+	const ordinary = teacher(id, engine, false);
+	assert.ok(!ordinary.state.tools.some((t) => t.name === "exercise"));
+	assert.doesNotMatch(ordinary.state.systemPrompt, /learner requests an exercise/);
+	const tool = teacher(id, engine).state.tools.find((t) => t.name === "exercise")!;
+	assert.ok((await tool.execute("a", exerciseArgs)).isError);
+	chatStore.saveTree(id, tree);
+	assert.ok((await tool.execute("b", { ...exerciseArgs, nodeId: "missing" })).isError);
+	assert.ok((await tool.execute("c", exerciseArgs)).terminate);
+});
+
+test("teacher pauses for one exercise, keeps it across reloads and records writer costs without a pass", async () => {
+	const id = await poseExercise(false, true);
+	const request = pendingExercise(id)!;
+	assert.equal(request.status, "retry"); // simulated restart before generation
+	const engine = writerEngine(() => fixture());
+	startSettledExercise(id, () => engine);
+	assert.equal(pendingExercise(id)?.status, "writing");
+	await startPendingExercise(id, request.id, () => assert.fail("duplicate writer"));
+	const ready = pendingExercise(id)!;
+	assert.equal(ready.status, "ready");
+	assert.doesNotMatch(JSON.stringify(ready), /PRIVATE/);
+	const chat = chatStore.getChat(id)!;
+	assert.equal(chat.turns?.length, 1);
+	assert.deepEqual(chat.turns?.[0]?.exercise, { id: request.id, stage: "write" });
+	assert.equal(derivePlanStatuses(tree, projectView(chat.messages)).current, "search");
+	assert.equal(derivePlanStatusesLh(tree, chat.messages).current, "search");
+	assert.match(sideChatLessonDocument(chat.messages), /Find an item/);
+	assert.doesNotMatch(sideChatLessonDocument(chat.messages), /PRIVATE/);
+	assert.deepEqual(passedChecks(chat.messages), []);
+	assert.ok(hasUnresolvedQuestion(chat.messages));
+	assert.throws(() => inputAppends(chat, { type: "continue" }), /skip/);
+	assert.throws(() => inputAppends(chat, { type: "answer", toolCallId: "exercise-2", answer: dismissedAnswer("quiz", "") }), /skip/);
+});
+
+test("requested exercise in explain mode can retry a failed writer and skip without passing", async () => {
+	const id = await poseExercise(true);
+	const request = pendingExercise(id)!;
+	await startPendingExercise(id, request.id, () => { throw new Error("PRIVATE"); });
+	assert.equal(pendingExercise(id)?.status, "retry");
+	await startPendingExercise(id, request.id, () => writerEngine(() => fixture()));
+	assert.equal(pendingExercise(id)?.status, "ready");
+	const chat = chatStore.getChat(id)!;
+	const result = dismissAppends(chat, { type: "dismiss", toolCallId: "exercise-1", answer: dismissedAnswer("exercise", "ignored") });
+	chatStore.saveMessages(id, [...chat.messages, ...result]);
+	assert.equal(pendingExercise(id), null);
+	assert.deepEqual(passedChecks(chatStore.getChat(id)!.messages), []);
+	assert.throws(() => startPendingExercise(id, request.id, () => assert.fail()), /no longer pending/);
+});
+
+test("skipping during generation cancels the writer and leaves the step unpassed", async () => {
+	const { emit } = await import("../src/core/events.ts");
+	const id = await poseExercise();
+	const request = pendingExercise(id)!;
+	const work = startPendingExercise(id, request.id, () => writerEngine(() => {
+		const chat = chatStore.getChat(id)!;
+		const result = dismissAppends(chat, { type: "dismiss", toolCallId: "exercise-1", answer: dismissedAnswer("exercise", "") });
+		chatStore.saveMessages(id, [...chat.messages, ...result]);
+		emit("record-changed", { chatId: id });
+		return fixture();
+	}));
+	await work;
+	assert.equal(pendingExercise(id), null);
+	assert.equal(readExerciseRecord(id, request.id), null);
+	assert.deepEqual(passedChecks(chatStore.getChat(id)!.messages), []);
+});
+
+test("background delivery waits for a pending exercise even after generation finishes", async () => {
+	const { buildProbeHandoffSteer } = await import("../src/core/contracts/jobs.ts");
+	const { deliverJobResult, discardChatDeliveries, setTurnRunner } = await import("../src/server/jobs.ts");
+	const id = await poseExercise();
+	const request = pendingExercise(id)!;
+	await startPendingExercise(id, request.id, () => writerEngine(() => fixture()));
+	const wakes: string[] = [];
+	setTurnRunner(async (chatId) => { wakes.push(chatId); return 200; });
+	const pending = deliverJobResult(buildProbeHandoffSteer(id));
+	try {
+		const control = chatStore.createChat("Idle lesson").id;
+		await deliverJobResult(buildProbeHandoffSteer(control));
+		assert.deepEqual(wakes, [control]);
+	} finally {
+		discardChatDeliveries(id);
+		await pending;
+	}
+});

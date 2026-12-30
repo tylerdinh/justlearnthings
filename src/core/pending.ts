@@ -30,10 +30,12 @@ export const QUESTION_TOOLS = [
 	"ask_user_question",
 	"explain",
 	"recall",
+	"exercise",
 ] as const;
 
 /** Shared by the dock and the dismissal path so they never disagree on a tool's kind. */
-export function toolQuestionKind(tool: string): "quiz" | "ask" | "explain" {
+export function toolQuestionKind(tool: string): "quiz" | "ask" | "explain" | "exercise" {
+	if (tool === "exercise") return "exercise";
 	return tool === "quiz" || tool === "probe" ? "quiz" : tool === "explain" || tool === "recall" ? "explain" : "ask";
 }
 
@@ -103,6 +105,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 };
 
 export function toolActivityLabel(tool: string): string {
+	if (tool === "exercise") return "Preparing an exercise…";
 	if ((QUESTION_TOOLS as readonly string[]).includes(tool)) return "Writing a question…";
 	return ACTIVITY_LABELS[tool] ?? "Working…";
 }

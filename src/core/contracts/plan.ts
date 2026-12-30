@@ -37,14 +37,14 @@ export function derivedNodeStatus(statuses: DerivedPlanStatuses, nodeId: string)
 	return "upcoming";
 }
 
-// Position comes from quiz/explain calls (their nodeId), never from results: current is the node of the
+// Position comes from step-tagged calls (their nodeId), never from results: current is the node of the
 // latest tagged call, visited is every node of an earlier stay. Node ids missing from the tree are ignored.
 export function derivePlanStatuses(tree: PlanTree, messages: readonly PartsCarrier[]): DerivedPlanStatuses {
 	const ids = new Set(tree.nodes.map((n) => n.id));
 	const runs: string[] = []; // consecutive duplicates collapsed: several checks on one node are one stay
 	for (const m of messages) {
 		for (const part of m.parts) {
-			if (part.type !== "tool-quiz" && part.type !== "tool-explain") continue;
+			if (part.type !== "tool-quiz" && part.type !== "tool-explain" && part.type !== "tool-exercise") continue;
 			const nodeId = (part.input as { nodeId?: unknown } | undefined)?.nodeId;
 			if (typeof nodeId !== "string" || !ids.has(nodeId)) continue;
 			if (runs.at(-1) !== nodeId) runs.push(nodeId);
@@ -68,7 +68,7 @@ export function derivePlanStatusesLh(tree: PlanTree, messages: readonly LhMessag
 		if (!Array.isArray(content)) continue;
 		for (const block of content as Array<{ type?: string; name?: string; arguments?: unknown }>) {
 			if (block.type !== "toolCall") continue;
-			if (block.name !== "quiz" && block.name !== "explain") continue;
+			if (block.name !== "quiz" && block.name !== "explain" && block.name !== "exercise") continue;
 			const nodeId = (block.arguments as { nodeId?: unknown } | undefined)?.nodeId;
 			if (typeof nodeId !== "string" || !ids.has(nodeId)) continue;
 			if (runs.at(-1) !== nodeId) runs.push(nodeId);

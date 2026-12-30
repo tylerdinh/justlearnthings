@@ -1,6 +1,6 @@
 # Exercises in lessons
 
-Phase 2 complete · 2026-12-30 · Structured exercise writing and private references
+Phase 3 complete · Teacher tool and pending lesson state · Automated tests only
 
 An exercise asks the learner to make something in their own development environment and return evidence to the teacher. It belongs to a lesson step. A practice set remains a separate activity.
 
@@ -30,7 +30,14 @@ The writer checks that reference replacements cover exactly the requested files 
 
 Two synthetic briefs passed on their first submissions. In disposable directories outside JLT, the Python 3.11 binary search starter failed the expected checks and its reference passed all five unit tests. Both TypeScript run-length encoding projects compiled. The starter failed a nonempty-input assertion and the reference passed the public checks. No learner code was run.
 
-Phase 3 should account for the ordinary tool execution timeout when integrating the asynchronous writer. Keep the private generation separate from streamed teacher tool arguments.
+## Phase 3 lesson integration
+
+Only tests opt into the exercise tool. Ordinary chat requests supply no exercise engine, so the teacher receives neither the exercise tool nor its instructions. There is no exercise card or public retry endpoint yet.
+
+- With the tool enabled, a teacher can assign one exercise in either lesson mode. The tool validates the plan node and pauses the turn. The writer starts after the public brief has been saved and any parked dismissal applied. This gives the assignment a durable occurrence ID and keeps generation outside the tool timeout.
+- The saved brief blocks ordinary answers and background wake turns. Side chat can give hints from the public goal and language. Skipping resolves the question without passing the step. The lesson position follows the exercise node.
+- The server reports `writing`, `ready` or `retry`. An interrupted or failed writer leaves a retryable brief. Requests for the same occurrence share an active writer. Opening a saved assignment does not generate a new one.
+- Writer calls contribute to the lesson total and carry the exercise ID and stage. Phase 4 will display the generation cost. Phase 5 will use Main for source review and display its cost separately while including it in the lesson total.
 
 ## Proposed flow
 
@@ -96,7 +103,7 @@ Use the same structured requirements and requested paths to render the README an
 - Only accept requested source and evidence files. Reject ambiguous paths, duplicates, traversal, links, binary content and oversized input. Bound file counts, bytes and model context before review. Show missing work or invalid uploads as correctable input errors. Never silently truncate a submission or grade missing evidence as a failed solution.
 - Keep assignment, attempt and review records across app restarts. Make duplicate submissions and retries idempotent. Reject stale or cross-lesson requests. Coordinate cleanup with `deleteChatSession` and bulk deletion. Test that the learner ZIP and ordinary client responses exclude private fixture markers. Local storage separation does not prevent a machine owner from inspecting files.
 
-## Proposed lesson integration
+## Lesson integration sequence
 
 1. **Assign.** Register a teacher-only `exercise` tool in `src/agent/tools.ts` and gate it on a plan in `src/agent/teacher-agent.ts`. Offer it alongside quizzes and explanations. Use a single exercise per turn to keep multi-question handling unchanged. Give a learner-requested exercise a suitable plan node before assigning it.
 2. **Wait.** Integrate the tool with `src/core/pending.ts`, question parsing and `src/core/question-calls.ts`. Reuse the question stopper and background wake guard. Only make a validated assignment downloadable. Show generation progress and a retry action on failure. An interrupted generation cannot create an answerable but missing project.
@@ -121,7 +128,3 @@ For the search example, a reviewer might flag that `low = mid` leaves the interv
 | 4 | Download and submission widget | Verify individual uploads and nested project ZIPs yield the same accepted files. Reject unsafe or oversized submissions and preserve work on errors. |
 | 5 | Source review and revision loop | Try correct, alternative, incomplete and misleading submissions. Test model failure, duplicate submit, privacy and resubmission. |
 | 6 | Progress, graph integration and end-to-end testing | Verify one pass after revision, persistence across restart, deletion, unchanged quiz and explain behavior, typecheck, lint and tests. |
-
-### Decisions before teacher integration
-
-Before connecting the teacher, confirm the reviewer model choice, help and dismissal behavior, and how to surface review costs.

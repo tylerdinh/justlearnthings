@@ -1,7 +1,7 @@
 // POST /api/chat carries one input event, never a client transcript: the server owns the record,
 // and a refused POST appended nothing, so a retry is idempotent.
 
-import type { QuestionAnswerData } from "./question-core.ts";
+import { dismissedAnswer, type QuestionAnswerData } from "./question-core.ts";
 import type { LhMessage, SubmissionOccurrence } from "./native-messages.ts";
 import {
 	activeProblemOf,
@@ -99,6 +99,10 @@ export function dismissAppends(record: { messages: LhMessage[] }, input: Dismiss
 	if (input.answer.kind !== toolQuestionKind(pending.tool)) {
 		throw new ChatInputError("dismiss input's answer kind does not match the question");
 	}
+	if (pending.tool === "exercise") {
+		const goal = (pending.input as { goal: string }).goal;
+		return [newAnswerResult(input.toolCallId, pending.tool, dismissedAnswer("exercise", goal))];
+	}
 	return [newAnswerResult(input.toolCallId, pending.tool, input.answer)];
 }
 
@@ -168,11 +172,14 @@ export function inputAppends(
 	input: ChatInput,
 ): LhMessage[] {
 	assertNativeSubmissionTarget(record.messages, input);
+	const pending = danglingQuestionOf(record.messages);
+	if (pending?.tool === "exercise") {
+		throw new ChatInputError("Submit or skip the exercise before continuing this lesson.");
+	}
 	switch (input.type) {
 		case "text":
 			return [...dismissalConclusion(record), newUserMessage(input.text)];
 		case "answer": {
-			const pending = danglingQuestionOf(record.messages);
 			if (!pending || pending.toolCallId !== input.toolCallId) {
 				throw new ChatInputError("answer input targets no pending question call");
 			}

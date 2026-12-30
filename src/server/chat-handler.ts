@@ -1,3 +1,4 @@
+import { startSettledExercise } from "./lesson-exercises.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
 	createPracticeAgent,
@@ -11,7 +12,7 @@ import { connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectio
 import { nativeSubscriptionError } from "../agent/subscription-stream.ts";
 import { chatGPTStreamError } from "../agent/chatgpt-stream.ts";
 import { SubscriptionRequestCycle, type SubscriptionDispatchLifecycle } from "../agent/subscription-request-cycle.ts";
-import { hasUnresolvedQuestion, reconstructRequestCause } from "../core/question-calls.ts";
+import { danglingQuestionOf, hasUnresolvedQuestion, reconstructRequestCause } from "../core/question-calls.ts";
 import { createJobRunner } from "../agent/subagents/runner.ts";
 import { createExtractionPipeline } from "../agent/subagents/extraction.ts";
 import type { ModelRole } from "../../config.ts";
@@ -141,7 +142,8 @@ export async function handleChatRequest(req: Request): Promise<Response> {
 	return handleChatInput(chatId, input);
 }
 
-export async function handleChatInput(chatId: string, input: TurnInput): Promise<Response> {
+// Only internal tests supply an exercise engine until the lesson widget is available.
+export async function handleChatInput(chatId: string, input: TurnInput, exerciseEngine?: () => PiEngine): Promise<Response> {
 	const initialRecord = stores.chatStore.getChat(chatId);
 	if (!initialRecord) {
 		return Response.json({ error: "Unknown chat" }, { status: 404 });
@@ -308,6 +310,9 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 		// A competing preflight can start compaction during the awaits above.
 		if (compactionInFlight(chatId))
 			return Response.json({ error: "A turn is already running for this session" }, { status: 409 });
+		if (input.type === "steers" && danglingQuestionOf(record.messages)?.tool === "exercise") {
+			return Response.json({ error: "An exercise is still pending." }, { status: 409 });
+		}
 		appends = input.type === "steers"
 			? input.steers.filter((s) => !steerDelivered(record.messages, s.id))
 			: inputAppends(record, input);
@@ -473,6 +478,7 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 		: teaching
 		? createTeacherAgent(
 				{
+					exercises: !!exerciseEngine,
 					chatId,
 					chatStore: stores.chatStore,
 					jobStore: stores.jobStore,
@@ -548,6 +554,7 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 				}
 				// Apply a dismissal parked mid-turn before endTurn, so a fetch after "turn-settled" sees it.
 				applyParkedDismissal(stores.chatStore, chatId);
+				if (exerciseEngine && teaching && !isAborted) startSettledExercise(chatId, exerciseEngine);
 				// After persistTurn: a poller that sees not-in-flight must read the persisted record.
 				releaseOwnership();
 				unregisterLiveAgent(chatId);

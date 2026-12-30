@@ -4,7 +4,7 @@
 import { Value } from "typebox/value";
 import type { TSchema } from "typebox";
 import { askOptionProblems, quizInputProblems, explainInputProblems } from "./question-core.ts";
-import { quizDisplayInputSchema, askInputSchema, explainDisplayInputSchema, probeDoneInputSchema, type AskToolInput, type QuizToolInput, type ExplainToolInput } from "./tool-schemas.ts";
+import { exerciseInput, type ExerciseToolInput, quizDisplayInputSchema, askInputSchema, explainDisplayInputSchema, probeDoneInputSchema, type AskToolInput, type QuizToolInput, type ExplainToolInput } from "./tool-schemas.ts";
 import { healEncodedArguments } from "./argument-heal.ts";
 import type { ProbeDoneInput } from "./contracts/probe.ts";
 
@@ -44,8 +44,13 @@ export function parseExplainInput(input: unknown): ExplainToolInput | undefined 
 	return cleaned;
 }
 
-export function parseQuestionInput(tool: string, input: unknown): QuizToolInput | AskToolInput | ExplainToolInput | undefined {
+export function parseExerciseInput(input: unknown): ExerciseToolInput | undefined {
+	return Value.Check(exerciseInput, input) ? input : undefined;
+}
+
+export function parseQuestionInput(tool: string, input: unknown): QuizToolInput | AskToolInput | ExplainToolInput | ExerciseToolInput | undefined {
 	switch (tool) {
+		case "exercise": return parseExerciseInput(input);
 		case "quiz": case "probe": return parseQuizInput(input);
 		case "explain": case "recall": return parseExplainInput(input);
 		case "ask_user_question": return parseAskInput(input);

@@ -184,3 +184,11 @@ export const probeDoneInputSchema = Type.Object({
 // Compile-time check that the schema's static type matches ProbeDoneInput.
 const probeDoneSchemaLock = (v: Static<typeof probeDoneInputSchema>): ProbeDoneInput => v;
 void probeDoneSchemaLock;
+
+// Only the teaching brief travels in the transcript. The private writer has a separate schema.
+const exerciseText = Type.String({ pattern: "\\S" });
+export const exerciseInput = Type.Object({
+	nodeId: exerciseText, goal: exerciseText, language: exerciseText, level: exerciseText,
+	constraints: Type.Optional(Type.String()),
+}, { additionalProperties: false });
+export type ExerciseToolInput = Static<typeof exerciseInput>;

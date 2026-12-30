@@ -120,6 +120,8 @@ export interface CallUsage {
 
 /** Cost is estimated from the recorded calls at read time. */
 export interface TurnUsage {
+	/** Background exercise calls also contribute to the lesson total. */
+	exercise?: { id: string; stage: "write" | "review" };
 	/** Request id; the log's idempotency key. */
 	id: string;
 	/** The assistant message the turn produced. */

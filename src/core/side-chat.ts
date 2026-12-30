@@ -24,7 +24,7 @@ import { messageMarkdown } from "./session-markdown.ts";
 import { answeredOptionLetters } from "./answer-presentation.ts";
 import { displayedOptionLetter, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
-import { parseQuestionInput } from "./tool-parts.ts";
+import { parseExerciseInput, parseQuestionInput } from "./tool-parts.ts";
 
 /** A real learner input starts a new segment; assistant steps, tool traffic and
  * side-conversation markers do not. */
@@ -244,6 +244,7 @@ export function newSideQuestion(text: string, quotes: readonly string[], at = ne
 function quizHeading(answer: QuestionAnswerData, tool: string): string {
 	if (tool === "probe") return "Probe";
 	if (tool === "recall") return "Recall question";
+	if (tool === "exercise") return "Exercise";
 	if (tool === "explain") return "Explain question";
 	if (tool === "ask_user_question") return "Question to the learner";
 	return answer.questionType === "predict" ? "Prediction question" : "Check question";
@@ -295,6 +296,10 @@ function answeredQuestionMarkdown(result: ToolResultMessage, input: Record<strin
 function openQuestionMarkdown(tool: string, input: unknown, toolCallId: string): string | null {
 	if (!input || typeof input !== "object") return null;
 	const args = input as Record<string, unknown>;
+	if (tool === "exercise") {
+		const exercise = parseExerciseInput(input);
+		return exercise ? `### Open exercise (${exercise.language})\n\n${exercise.goal}\n\nGive hints without providing a completed solution.` : null;
+	}
 	const question = typeof args.question === "string" ? args.question.trim() : "";
 	if (!question) return null;
 	const lines = ["### OPEN question — the learner has not answered it yet (its answer key is hidden from you)", `**Q:** ${question}`];
