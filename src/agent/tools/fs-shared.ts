@@ -2,7 +2,7 @@ import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { AUTH_FILE } from "../../../config.ts";
+import { AUTH_FILE, EXERCISES_DIR } from "../../../config.ts";
 import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 // Read-only by construction: no shell-out, no mutation APIs. Relative paths resolve against the
@@ -72,10 +72,11 @@ function isCredentialTemp(absolute: string, directory: string, authBasename: str
 		(name.toLowerCase().startsWith(prefix.toLowerCase()) && ATOMIC_TEMP_UUID.test(name.slice(prefix.length)));
 }
 
-/** String-only check; sourcePathCheck additionally resolves symlinks. Only credentials are app-private denials. */
+/** String-only check; sourcePathCheck additionally resolves symlinks. */
 export function isSensitivePath(absolute: string, home: string = os.homedir(), authFile: string = AUTH_FILE): boolean {
 	const file = comparisonPath(absolute);
 	return ENV_FILE.test(path.basename(file)) ||
+		isWithin(file, EXERCISES_DIR, true) ||
 		SENSITIVE_HOME_PATHS.some((p) => isWithin(file, path.join(home, p), true)) ||
 		credentialFiles(authFile).some((p) => isWithin(file, p)) ||
 		isCredentialTemp(file, path.dirname(authFile), path.basename(comparisonPath(authFile)));
@@ -118,8 +119,10 @@ export function sensitiveHomeLocations(
 function sourcePathCheck(home = os.homedir()): (absolute: string) => boolean {
 	const homeRoots = sensitiveHomeLocations(home).map(protectedRealPath);
 	const files = credentialFiles(AUTH_FILE).map(protectedRealPath);
+	const exercises = protectedRealPath(EXERCISES_DIR);
 	const credentialDir = protectedRealPath(path.dirname(AUTH_FILE));
 	return (absolute) => isSensitivePath(absolute, home) ||
+		isWithin(absolute, exercises, true) ||
 		homeRoots.some((p) => isWithin(absolute, p, true)) ||
 		files.some((p) => isWithin(absolute, p)) || isCredentialTemp(absolute, credentialDir, path.basename(comparisonPath(AUTH_FILE)));
 }

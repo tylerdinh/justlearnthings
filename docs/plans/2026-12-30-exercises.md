@@ -1,6 +1,6 @@
 # Exercises in lessons
 
-Phase 0 · 2026-12-30 · Design for review
+Phase 1 complete · 2026-12-30 · Exercise packages and lesson storage
 
 An exercise asks the learner to make something in their own development environment and return evidence to the teacher. It belongs to a lesson step. A practice set remains a separate activity.
 
@@ -13,6 +13,14 @@ An exercise asks the learner to make something in their own development environm
 - The learner downloads a ZIP with a reproducible project setup, starter files with specific TODOs, and a README.
 - The teacher keeps a separate reference implementation and evaluates submitted source against the assignment. The review includes code style and best practices.
 - JLT never installs assignment dependencies, runs a build, executes tests or imports submitted code. Test output provided by the learner is evidence reported by the learner. Neither the starter nor the reference is execution-verified by JLT.
+
+## Phase 1 contract
+
+- Any language can use UTF-8 text projects, including Python, C, C++, Java, JavaScript, TypeScript, HTML/CSS, Go and Rust. Binary files are excluded. Declare environment files using their project-relative paths. Use an empty list if no build or dependency file is needed.
+- Each starter project, reference file set and submission allows 32 files, 128 KiB per file and 512 KiB of uncompressed file content in total. The generated README counts toward the starter limits.
+- The serialized review input is capped at 64 KiB, including requirements, rubric, requested starter and solution files, submission and optional output. Reject overflow without truncation. Keep unrelated fixtures out of the review.
+- Keep every attempt and review until lesson deletion. Each call occurrence owns an immutable assignment. Store the private record under `exercises/<chatId>/<exerciseId>.json` in the data folder. The public view includes the requested paths and review history, while submitted source and references stay out of the transcript.
+- The ZIP contains `README.md` and starter files at their declared paths. The reference replaces the editable files in the starter project for comparison. Package checks validate structure. The writer and later manual checks still need to establish that the setup instructions and reference work.
 
 ## Proposed flow
 
@@ -104,6 +112,6 @@ For the search example, a reviewer might flag that `low = mid` leaves the interv
 | 5 | Source review and revision loop | Try correct, alternative, incomplete and misleading submissions. Test model failure, duplicate submit, privacy and resubmission. |
 | 6 | Progress, graph integration and end-to-end testing | Verify one pass after revision, persistence across restart, deletion, unchanged quiz and explain behavior, typecheck, lint and tests. |
 
-### Decisions to confirm before implementation
+### Decisions before teacher integration
 
-The contracts above are proposals. Before Phase 1, confirm initial language coverage, whether to support binary fixtures, file and review limits, and how long to retain submitted source. Before connecting the teacher, confirm the writer and reviewer model choices, help and dismissal behavior, and how to surface review costs. No model calls, generated projects or application changes are part of Phase 0.
+Before connecting the teacher, confirm the writer and reviewer model choices, help and dismissal behavior, and how to surface review costs.

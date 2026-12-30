@@ -10,6 +10,7 @@ import type { LhMessage } from "../core/native-messages.ts";
 import { activeProblemOf } from "../core/native-messages.ts";
 import { danglingQuestionOf } from "../core/question-calls.ts";
 import { phaseAt3Lh } from "../core/phases.ts";
+import { deleteLessonExercises } from "./exercises.ts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 
 function chatFile(id: string): string {
@@ -176,6 +177,8 @@ function renameChat(id: string, title: string): ChatRecord {
 
 // Graph traces and jobs are the caller's to delete, not the store's.
 function deleteChat(id: string): boolean {
+	// Both single and bulk deletion come here. Leave the chat retryable if cleanup fails.
+	deleteLessonExercises(id);
 	try {
 		fs.unlinkSync(chatFile(id));
 		removeLeftoverTemps(chatFile(id));

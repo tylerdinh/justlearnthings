@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { crc32, deflateRawSync } from "node:zlib";
+import { zip } from "./zip.ts";
 
 /** Never change: Anki matches note types by id. (docs/adr/0004) */
 const BASIC_TYPE = 1766880000001;
@@ -94,35 +94,6 @@ async function collection(file: string, deck: AnkiDeck): Promise<void> {
 	} finally {
 		db.close();
 	}
-}
-
-function zip(files: [name: string, data: Uint8Array][]): Buffer {
-	const body: Buffer[] = [], directory: Buffer[] = [];
-	let offset = 0;
-	for (const [name, data] of files) {
-		const packed = deflateRawSync(data), label = Buffer.from(name);
-		// version 20, no flags, deflate, 1980-01-01
-		const common = Buffer.alloc(26);
-		common.writeUInt16LE(20, 0);
-		common.writeUInt16LE(8, 4);
-		common.writeUInt16LE(0x21, 8);
-		common.writeUInt32LE(crc32(data), 10);
-		common.writeUInt32LE(packed.length, 14);
-		common.writeUInt32LE(data.length, 18);
-		common.writeUInt16LE(label.length, 22);
-		body.push(Buffer.from([0x50, 0x4b, 3, 4]), common, label, packed);
-		const tail = Buffer.alloc(14);
-		tail.writeUInt32LE(offset, 10);
-		directory.push(Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), common, tail, label);
-		offset += 30 + label.length + packed.length;
-	}
-	const index = Buffer.concat(directory), end = Buffer.alloc(22);
-	end.writeUInt32LE(0x06054b50, 0);
-	end.writeUInt16LE(files.length, 8);
-	end.writeUInt16LE(files.length, 10);
-	end.writeUInt32LE(index.length, 12);
-	end.writeUInt32LE(offset, 16);
-	return Buffer.concat([...body, index, end]);
 }
 
 export async function ankiPackage(deck: AnkiDeck): Promise<Buffer> {

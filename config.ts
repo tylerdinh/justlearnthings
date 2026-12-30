@@ -26,6 +26,8 @@ export const VIDEOS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "vide
 
 export const WALKTHROUGHS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "walkthroughs");
 
+export const EXERCISES_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "exercises");
+
 export const FLASHCARDS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "flashcards");
 
 export const ONBOARDING_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "onboarding.json");
