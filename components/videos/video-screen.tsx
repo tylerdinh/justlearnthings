@@ -35,7 +35,7 @@ export function VideoScreen({ id, initial }: { id: string; initial?: VideoRespon
 			<PageBar section={{ label: "Videos", href: "/videos/new" }} title={v?.title ?? (missing ? "Not found" : "")} titleTestId="video-title" actions={v && <>
 				{total && <>
 					<span className={`font-mono text-xs tabular-nums ${total.state === "ok" ? "text-jlt-faint" : "text-foreground"}`}>
-						{`${total.words.toLocaleString()} words · ~${formatClock(total.seconds * 1000)}`}{total.state === "over" ? " · long" : total.state === "under" ? " · short" : ""}
+						{`${formatClock(total.seconds * 1000)}${total.state === "over" ? ", long" : total.state === "under" ? ", short" : ""}`}
 					</span>
 					<Button variant="main" type="button" data-testid="video-render" disabled={busy} onClick={() => void act(() => videoActions.approve(v.id))}>Render</Button>
 				</>}

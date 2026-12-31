@@ -118,7 +118,7 @@ export function WalkthroughCreate() {
 					<div className="flex flex-wrap items-center gap-3">
 						<Segmented label="Length" options={LENGTHS} value={config.length} onChange={(v) => set("length", v)} />
 						<span className="font-ui text-[13px] text-jlt-mute">
-							{`${WALKTHROUGH_LENGTHS[config.length].chapters.join("–")} chapters, about ${WALKTHROUGH_LENGTHS[config.length].minutes} minutes`}
+							{`${WALKTHROUGH_LENGTHS[config.length].minutes} minutes`}
 						</span>
 					</div>
 				</Field>
@@ -126,7 +126,6 @@ export function WalkthroughCreate() {
 				<OptionsRow label="Options" changed={[config.instructions.trim() && "instructions"]} testid="walkthrough-options">
 					<Field label="Instructions" id="walkthrough-instructions">
 						<textarea id="walkthrough-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
-							placeholder="Use a medical test as the running example"
 							className={`${inputBox} field-sizing-content block min-h-16 w-full resize-none py-2`} />
 					</Field>
 				</OptionsRow>

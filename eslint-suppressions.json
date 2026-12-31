@@ -136,13 +136,13 @@
   },
   "components/chain-table.tsx": {
     "ui/no-middle-dot": {
-      "count": 2
+      "count": 1
     },
     "ui/no-shadow": {
       "count": 1
     },
     "ui/text-size": {
-      "count": 14
+      "count": 13
     }
   },
   "components/chat.tsx": {
@@ -239,7 +239,7 @@
       "count": 1
     },
     "ui/text-size": {
-      "count": 7
+      "count": 6
     }
   },
   "components/dictation-language.tsx": {
@@ -290,21 +290,18 @@
   },
   "components/flashcards/create-form.tsx": {
     "ui/text-size": {
-      "count": 3
+      "count": 2
     }
   },
   "components/flashcards/deck-practice.tsx": {
     "ui/corner": {
       "count": 2
     },
-    "ui/no-middle-dot": {
-      "count": 1
-    },
     "ui/no-shadow": {
       "count": 2
     },
     "ui/text-size": {
-      "count": 6
+      "count": 5
     }
   },
   "components/flashcards/deck-screen.tsx": {
@@ -346,13 +343,13 @@
   },
   "components/graph-screen.tsx": {
     "ui/faint-text": {
-      "count": 2
+      "count": 1
     },
     "ui/no-shadow": {
       "count": 1
     },
     "ui/text-size": {
-      "count": 6
+      "count": 5
     }
   },
   "components/graph/claim-panel.tsx": {
@@ -365,10 +362,10 @@
   },
   "components/graph/group-panel.tsx": {
     "ui/faint-text": {
-      "count": 4
+      "count": 3
     },
     "ui/text-size": {
-      "count": 19
+      "count": 18
     }
   },
   "components/home-continue.tsx": {
@@ -380,11 +377,8 @@
     }
   },
   "components/home-knowledge.tsx": {
-    "ui/faint-text": {
-      "count": 1
-    },
     "ui/text-size": {
-      "count": 3
+      "count": 2
     }
   },
   "components/home.tsx": {
@@ -416,10 +410,10 @@
   },
   "components/lesson-outline.tsx": {
     "ui/faint-text": {
-      "count": 5
+      "count": 3
     },
     "ui/text-size": {
-      "count": 10
+      "count": 8
     }
   },
   "components/malformed-question.tsx": {
@@ -560,9 +554,6 @@
     "ui/faint-text": {
       "count": 3
     },
-    "ui/no-middle-dot": {
-      "count": 2
-    },
     "ui/text-size": {
       "count": 14
     }
@@ -576,9 +567,6 @@
     }
   },
   "components/practice/work-view.tsx": {
-    "ui/no-middle-dot": {
-      "count": 1
-    },
     "ui/text-size": {
       "count": 12
     }
@@ -619,9 +607,6 @@
     }
   },
   "components/runtime-status.tsx": {
-    "ui/no-middle-dot": {
-      "count": 2
-    },
     "ui/text-size": {
       "count": 3
     }
@@ -692,7 +677,7 @@
   },
   "components/settings/field-list.tsx": {
     "ui/text-size": {
-      "count": 7
+      "count": 6
     }
   },
   "components/settings/graph-sources.tsx": {
@@ -791,7 +776,7 @@
       "count": 1
     },
     "ui/text-size": {
-      "count": 8
+      "count": 6
     }
   },
   "components/source-folder-tree.tsx": {
@@ -866,13 +851,10 @@
       "count": 2
     },
     "ui/faint-text": {
-      "count": 6
-    },
-    "ui/no-middle-dot": {
-      "count": 4
+      "count": 3
     },
     "ui/text-size": {
-      "count": 14
+      "count": 11
     }
   },
   "components/videos/sidebar-videos.tsx": {
@@ -886,9 +868,6 @@
   "components/videos/video-screen.tsx": {
     "ui/faint-text": {
       "count": 1
-    },
-    "ui/no-middle-dot": {
-      "count": 3
     },
     "ui/text-size": {
       "count": 1
@@ -916,16 +895,13 @@
     }
   },
   "components/walkthroughs/walkthrough-player.tsx": {
-    "ui/no-middle-dot": {
-      "count": 5
-    },
     "ui/text-size": {
-      "count": 13
+      "count": 9
     }
   },
   "components/walkthroughs/walkthrough-screen.tsx": {
     "ui/text-size": {
-      "count": 4
+      "count": 3
     }
   }
 }

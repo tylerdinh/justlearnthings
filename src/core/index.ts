@@ -42,7 +42,6 @@ export * from "./claude-defaults.ts";
 export { CLAUDE_CODE_PROVIDER, CLAUDE_CODE_MINIMUM_VERSION, CLAUDE_CODE_SETUP, type ClaudeCodePlatform, type ClaudeCodeStatus } from "./contracts/claude-code.ts";
 export * from "./fuzzy.ts";
 export * from "./settings.ts";
-export * from "./tours.ts";
 export * from "./file-access.ts";
 export * from "./dictation.ts";
 // Deletion runs server-side only; the shell needs just these types.

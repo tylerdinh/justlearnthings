@@ -74,7 +74,7 @@ export function ClaudeCodeSetup({ onFound }: { onFound: () => void }) {
 	};
 	return <section data-testid="setup-claude-code" className="flex flex-col gap-2 border-b border-border/60 px-6 py-5">
 		<h3 className="font-ui text-sm text-foreground">Claude</h3>
-		<p className="text-xs text-muted-foreground">No key needed: the app uses your Claude account through Claude Code. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Install Claude Code ↗</a> and sign in, then connect.</p>
+		<p className="text-xs text-muted-foreground"><a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Install Claude Code ↗</a> and sign in first.</p>
 		<div className="flex items-center gap-3">
 			<Button type="button" size="small" variant="quiet" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void check()} data-testid="setup-claude-connect">{busy ? "Checking…" : "Connect Claude"}</Button>
 			{result === "failed" && <span role="status" data-testid="setup-claude-failed" className="text-xs text-muted-foreground">Couldn&apos;t check for Claude Code. Try again.</span>}

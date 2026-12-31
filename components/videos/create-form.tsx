@@ -15,7 +15,6 @@ import { createButtonLabel } from "./video-view-model";
 import { takeVideoSeed } from "./video-seed";
 import { VideoSetupNote, toolsMessage, useRuntimeStatus, videosBlocked } from "@/components/runtime-status";
 import { createVideo, uploadVideoFile } from "./video-api";
-import { Tour } from "@/components/tour";
 import { useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 const KINDS: readonly { value: VideoKind; label: string }[] = [{ value: "full", label: "Full video" }, { value: "short", label: "Short" }];
@@ -86,7 +85,7 @@ export function VideoCreate() {
 				<div><Segmented label="Full video or short" options={KINDS} value={s.kind} onChange={(k) => set("kind", k)} /></div>
 
 				<Field label="What it's about" name="about" error={errorFor("about")}>
-					<ChipField<VideoSource, VideoFile> label="What it's about" testid="video-about" placeholder="Add a lesson or claims, or type a concept"
+					<ChipField<VideoSource, VideoFile> label="What it's about" testid="video-about" placeholder="Add a topic"
 						chips={aboutChips(s)} onRemove={remove} suggestions={suggestions} onPick={addSource}
 						typed={{ meta: "Concept", add: (text) => set("concept", text) }} commaCommits={false}
 						files={{ accept: NOTES_ACCEPT, upload: uploadVideoFile, onAdded: (file) => addSource({ kind: "file", label: file.name, file }) }}
@@ -101,8 +100,8 @@ export function VideoCreate() {
 
 				<OptionsRow label="Options" testid="video-options" changed={[!s.review && "no script review"]}>
 					<label className="flex cursor-pointer items-center gap-2.5 font-ui text-[13px] text-jlt-strong">
-						<Toggle label="Let me review the script before it renders" checked={s.review} onChange={(v) => set("review", v)} />
-						Let me review the script before it renders
+						<Toggle label="Review the script first" checked={s.review} onChange={(v) => set("review", v)} />
+						Review the script first
 					</label>
 				</OptionsRow>
 
@@ -116,7 +115,6 @@ export function VideoCreate() {
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />
-			<Tour id="videos" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
 			{materialDialog}
 		</div>

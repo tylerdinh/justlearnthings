@@ -119,9 +119,6 @@ function GroupView({ model, colors, group, title, onSelectGroup, onOpenClaim, on
 			<button type="button" onClick={() => onSelectGroup(null)} className="self-start px-2 pb-3 font-ui text-xs text-jlt-mute transition-colors hover:text-foreground">{`← All ${title.toLowerCase()}`}</button>
 			{group.depth > 1 && <p style={{ color: colors?.get(group.path[0]!) }} className="px-2 font-ui text-xs text-jlt-mute">{group.path.slice(0, -1).join(" / ")}</p>}
 			<h2 style={{ color: colors?.get(group.path[0]!) }} data-testid="group-title" className="px-2 pt-0.5 font-ui text-[22px] leading-[30px] font-normal tracking-[-0.4px] text-foreground">{group.name}</h2>
-			<p className="px-2 font-ui text-xs text-jlt-faint">
-				{`${claims.length} ${claims.length === 1 ? "claim" : "claims"}`}{lessons.length > 0 && ` from ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`}
-			</p>
 			<div className="flex flex-wrap gap-2 px-2 pt-3.5">
 				<button type="button" onClick={() => onPractice(group.members)}
 					className="rounded-sm bg-primary px-3 py-1.5 font-ui text-[13px] font-medium text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-[0.97]">Practice</button>

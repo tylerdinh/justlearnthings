@@ -39,10 +39,10 @@ import { composeSlotModel } from "./slot-model";
 import { ChatGPTBackgroundAccess } from "./chatgpt-connection";
 import { NativeSubscriptionBackgroundAccess } from "./subscription-connections";
 
-const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
-	strong: { label: "Main", roster: "Teaching, probing and side questions" },
-	cheap: { label: "Light", roster: "Research, demos and building the graph" },
-	vision: { label: "Vision", roster: "Diagrams and reading PDFs" },
+const SLOT_META: Record<ModelSlotName, { label: string }> = {
+	strong: { label: "Main" },
+	cheap: { label: "Light" },
+	vision: { label: "Vision" },
 };
 
 const ROLE_LABEL: Record<BackgroundModelRole, string> = {
@@ -497,7 +497,6 @@ export function AgentSection({
 						<SettingsRow
 							key={slot}
 							label={SLOT_META[slot].label}
-							hint={SLOT_META[slot].roster}
 							testid={`slot-row-${slot}`}
 						>
 							{/* Anchor for outside-click: holds both triggers of the open menu. */}
@@ -635,7 +634,7 @@ export function AgentSection({
 					aria-expanded={overridesOpen}
 					onClick={() => { setOverridesOpen(!overridesOpen); setOpenMenu(null); }}
 					className="mb-1 self-start text-xs text-jlt-mute hover:text-foreground"
-				>{overridesOpen ? "Hide" : "Choose a different model for one agent"}</button>
+				>{overridesOpen ? "Hide" : "Show agents"}</button>
 				{overridesOpen && BACKGROUND_MODEL_ROLES.map((role) => {
 					const own = agent?.models?.[role]?.model;
 					const tier = SLOT_META[ROLE_SLOT[role]].label;

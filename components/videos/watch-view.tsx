@@ -12,7 +12,6 @@ import { seedPractice } from "@/components/practice/practice-seed";
 import { DetailLabel, ListDetail, ListItem, ListSection } from "@/components/flow/list-detail";
 import { currentSentence } from "./video-view-model";
 import { fileUrl, videoActions, type VideoResponse } from "./video-api";
-import { Tour } from "@/components/tour";
 
 /** A full-width action in the list beside the video; its label can wrap. */
 const more = "flex min-h-8 w-full items-center rounded-sm border border-border px-3 py-1.5 text-left font-ui text-ui text-foreground transition-colors hover:bg-jlt-hover";
@@ -118,7 +117,6 @@ export function WatchView({ data }: { data: VideoResponse }) {
 					))}
 				</div>
 			</>}
-			<Tour id="watch" />
 		</ListDetail>
 	);
 }

@@ -9,7 +9,7 @@ import { StatsBar } from "@/components/stats-bar";
 import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow, type FlowStep } from "@/components/flow/step-list";
 import {
-	PRACTICE_STEP_LABEL, QUESTION_TYPE_LABEL, formatClock, mixRuns, timeLeftMs,
+	PRACTICE_STEP_LABEL, formatClock, timeLeftMs,
 	type PracticeSet, type PracticeStep,
 } from "@/src/core";
 import { practiceActions, usePracticeSet, type SetResponse } from "./practice-api";
@@ -25,7 +25,6 @@ function Countdown({ set }: { set: PracticeSet }) {
 	return <span data-testid="exam-timer" className="font-mono text-[13px] text-foreground tabular-nums">{left > 0 ? `${formatClock(left)} left` : "Time's up"}</span>;
 }
 
-const listInWords = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /**
  * Which step a run is on: the one started and not ended (on a failed set, the one that failed), else the last
@@ -69,19 +68,11 @@ function RetryError({ message }: { message: string | null }) {
 
 function WritingScreen({ set, retryError, retry }: { set: PracticeSet; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(set.status === "generating");
-	const { problems, types, mix, timeLimitMin } = set.config;
 	const start = set.steps?.write?.startedAt ?? set.createdAt;
 	const fallback: PracticeStep = set.problems.length > 0 ? "typeset" : "write";
 	return (
 		<ProgressScreen
 			title="Writing the practice set"
-			facts={[
-				`${problems} ${problems === 1 ? "problem" : "problems"}`,
-				mix
-					? mixRuns(mix).map((r) => `${r.to - r.from + 1} ${QUESTION_TYPE_LABEL[r.type].toLowerCase()}`).join(", ")
-					: listInWords(types.map((t) => QUESTION_TYPE_LABEL[t].toLowerCase())),
-				timeLimitMin ? `${timeLimitMin} min time limit` : "no time limit",
-			]}
 			elapsedMs={runMs(set, start, now)}
 		>
 			<StepList testid="practice-progress" steps={runSteps(set, ["write", "typeset"], fallback, now)} retry={retry} />
@@ -96,11 +87,9 @@ function GradingScreen({ set, retryError, retry }: { set: PracticeSet; retryErro
 	const uploaded = !!sub && "files" in sub;
 	const order: PracticeStep[] = uploaded ? ["read", "grade"] : ["grade"];
 	const start = set.steps?.[order[0]!]?.startedAt ?? sub?.at;
-	const n = set.problems.length;
 	return (
 		<ProgressScreen
 			title="Grading"
-			facts={[`${n} ${n === 1 ? "problem" : "problems"}`, uploaded ? "work on paper" : "answered in the app"]}
 			elapsedMs={runMs(set, start, now)}
 		>
 			<StepList testid="grade-progress" steps={runSteps(set, order, order[0]!, now)} retry={retry} />

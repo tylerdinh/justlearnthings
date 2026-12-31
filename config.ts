@@ -28,7 +28,6 @@ export const WALKTHROUGHS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT,
 
 export const FLASHCARDS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "flashcards");
 
-export const ONBOARDING_FILE = path.join(/* turbopackIgnore: true */ DATA_ROOT, "onboarding.json");
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 

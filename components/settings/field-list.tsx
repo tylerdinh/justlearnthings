@@ -71,7 +71,6 @@ function FieldListEditor({ initial, onClose, onSaved }: { initial: string; onClo
 			frame={<div data-testid="field-list-editor" className="lh-pop flex h-[80vh] w-[40rem] max-w-[calc(100vw-2rem)] flex-col rounded-lg border bg-card p-5" onClick={(e) => e.stopPropagation()} />}
 		>
 			<h2 id={titleId} className="font-ui text-base font-normal text-foreground">Field list</h2>
-			<p className="mt-1 font-ui text-xs text-jlt-mute">One field per line. Indent two spaces to nest a field under the one above.</p>
 			<textarea ref={fieldRef} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} aria-label="Field list"
 				className="mt-3 min-h-0 flex-1 resize-none rounded-sm border border-border bg-jlt-sunk p-3 font-mono text-xs leading-5 text-foreground focus:border-jlt-faint focus:outline-none" />
 			{error && <p role="alert" className="mt-2 font-ui text-xs text-bad">{error}</p>}

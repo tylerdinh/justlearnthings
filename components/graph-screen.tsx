@@ -21,7 +21,6 @@ import { seedDeck } from "@/components/flashcards/deck-seed";
 import { kbdEventForAction, type DeckOrigin } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
 import { SearchField } from "@/components/ui/search-field";
-import { Tour } from "@/components/tour";
 
 const PANEL_KEY = "jlt:graph-fields-open";
 /** Below this width the graph shows one side panel at a time. */
@@ -209,14 +208,7 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 					</div>
 				)}
 			</div>
-			<footer className="flex h-[26px] shrink-0 items-center justify-end gap-[18px] border-t border-border px-3.5 font-mono text-[11px] text-jlt-faint">
-				{model && !empty && <>
-					<span>{`${model.claims.length} ${model.claims.length === 1 ? "claim" : "claims"}`}</span>
-					<span>{`${model.args.length} ${model.args.length === 1 ? "link" : "links"}`}</span>
-				</>}
-			</footer>
 			{launch.dialog}
-			<Tour id="graph" ready={model !== null && !empty} />
 		</div>
 	);
 }

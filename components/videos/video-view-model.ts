@@ -42,13 +42,6 @@ export const isLive = (r: Pick<VideoRecord, "status">) => r.status === "writing"
 /** Writing the script, or stopped or failed while writing it. */
 export const isWritingScript = (r: Pick<VideoRecord, "status" | "step">) => r.status === "writing" || ((r.status === "failed" || r.status === "stopped") && (r.step === "sources" || r.step === "script"));
 
-/** "Full video · 12 minutes", and while writing "… · from <what it's about>". */
-export function progressFacts(r: VideoRecord): (string | null)[] {
-	const full = r.kind === "full";
-	const about = r.settings.sources[0]?.label ?? r.settings.concept;
-	return [full ? "Full video" : "Short", full ? `${r.settings.minutes} minutes` : null, isWritingScript(r) && about ? `from ${about}` : null];
-}
-
 const LABELS: [VideoStep, string][] = [
 	["script", "Script"], ["narration", "Narration"], ["code", "Animation code"], ["layout", "Layout check"],
 	["render", "Rendering"], ["join", "Joining audio and video"], ["captions", "Captions"],

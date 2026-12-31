@@ -72,7 +72,7 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 				<Button variant="quiet" type="button" onClick={onExit}>Back to deck</Button>
 			</div>
 			<div className="flex items-center justify-between font-ui text-sm text-jlt-mute">
-				<span aria-live="polite">Card {index + 1} of {cards.length} · {back ? "Back" : "Front"}</span>
+				<span aria-live="polite">{index + 1} of {cards.length}<span className="sr-only">, {back ? "back" : "front"}</span></span>
 				<Button variant="link" type="button" disabled={cards.length < 2} onClick={shuffle}>Shuffle</Button>
 			</div>
 			<div className="mt-3 mb-5 h-1 overflow-hidden rounded-full bg-jlt-active">
@@ -83,7 +83,6 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 				<div key={card.id + String(back)} className={`${styles.face} flex min-h-0 flex-1 flex-col overflow-auto text-xl leading-relaxed [overflow-wrap:anywhere] sm:text-2xl`}>
 					<div className="my-auto"><Face card={card} back={back} /></div>
 				</div>
-				<span className="mt-4 font-ui text-xs text-jlt-mute">Click or press Space to flip</span>
 			</button>
 			<div className="mt-6 flex justify-center gap-4">
 				<Button variant="quiet" type="button" disabled={!index} onClick={() => go(index - 1)}>← Previous</Button>
