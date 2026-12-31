@@ -14,6 +14,10 @@ All design authority belongs to the human. **Never guess a design or implementat
 
 Concretely: first investigate and plan rigorously (asking the user design questions along the way), get the plan approved by the user, and only then implement. Implementation should be mechanical execution of an approved plan — not interpretation.
 
+# Interface
+
+Read `docs/ui.md` before adding or changing any interface, including its text. Add no explanatory subtext beyond the three cases it allows.
+
 ## Agent skills
 
 ### Issue tracker

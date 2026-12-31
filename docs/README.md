@@ -16,6 +16,7 @@
 ## Development and maintenance
 
 - [Development](development.md) — setup, configuration, safe local work, debugging, and checks.
+- [Interface spec](ui.md) — text, type, color, layout and motion rules for every screen.
 - [Architecture](architecture.md) — runtime flows, storage, and integration boundaries.
 - [Prompt composition](../src/agent/prompts/README.md) — source fragments and user overrides.
 - [Tool-content recovery](tool-content-recovery.md) — display-only recovery of model-authored escaping defects.
