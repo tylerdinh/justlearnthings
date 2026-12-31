@@ -2,8 +2,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsParser from "@typescript-eslint/parser";
 import importPlugin from "eslint-plugin-import";
+import ui from "./eslint-ui.mjs";
 
-// Only enforces import boundaries; this is not a style linter.
+// Enforces import boundaries and the interface rules in docs/ui.md; it doesn't check code style.
+// eslint-suppressions.json holds the interface violations from before the rules. It should only shrink.
 
 export default defineConfig([
 	globalIgnores([".next/**", "node_modules/**", "data/**", "runtime/**", "next-env.d.ts", "scripts/**", "electron/**", "dist/**"]),
@@ -54,5 +56,10 @@ export default defineConfig([
 				},
 			],
 		},
+	},
+	{
+		files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+		plugins: { ui },
+		rules: Object.fromEntries(Object.keys(ui.rules).map((rule) => [`ui/${rule}`, "error"])),
 	},
 ]);

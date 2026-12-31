@@ -3,7 +3,7 @@
 The rules for how Just Learn Things looks, reads and moves. Read this before adding or changing any interface.
 
 - If a change needs something this file doesn't allow, ask the maintainer first, then update this file in the same PR.
-- The shared parts and linter rules described [below](#shared-parts) aren't built yet. Until they are, follow these values in anything you add or change, and leave untouched screens alone.
+- The linter checks [some of these rules](#shared-parts). The shared parts aren't all built yet, so follow these values in anything you add or change, and leave untouched screens alone.
 - The evidence behind the learning rules is in [visual patterns for learning](research/2026-12-30-visual-patterns-for-learning.md).
 
 ## Principle
@@ -42,13 +42,13 @@ Also:
 
 Five sizes, and no others.
 
-| Size | Use |
-|---|---|
-| 28px | Page title |
-| 22px | Section heading |
-| 18px | Reading: lessons, questions, answers, explanations, flashcards |
-| 14px | Interface: buttons, labels, lists, fields |
-| 13px | Times, counts and shortcuts. Nothing is smaller. |
+| Size | Class | Use |
+|---|---|---|
+| 28px | `text-title` | Page title |
+| 22px | `text-section` | Section heading |
+| 18px | `text-read` | Reading: lessons, questions, answers, explanations, flashcards |
+| 14px | `text-ui` | Interface: buttons, labels, lists, fields |
+| 13px | `text-meta` | Times, counts and shortcuts. Nothing is smaller. |
 
 Three fonts, one job each:
 
@@ -80,7 +80,7 @@ Dark only. Ink is the only accent.
 ## Space and shape
 
 - **Spacing:** 4, 8, 16, 24 or 40px.
-- **Corners:** 3px for buttons and fields, 4px for cards, 6px for windows and menus.
+- **Corners:** 3px (`rounded-sm`) for buttons and fields, 4px (`rounded-md`) for cards, 6px (`rounded-lg`) for windows and menus.
 - **Depth:** no shadows or gradients. Use the card color and a line.
 - **Layout:** one column for lessons, forms and results.
 - **Buttons:** one main button on a screen, and it stays enabled.
@@ -109,4 +109,4 @@ Videos, walkthroughs and demonstrations are teaching material, so the time limit
 
 Each of these exists once, and screens use it instead of copying its styles: button, field, option row, page header, card, result row, dialog.
 
-The linter will reject one-off text sizes, shadows and `·` separators once the shared parts exist.
+The linter rejects new one-off text sizes, faint text, other corners, shadows and `·` separators in components. [Development](development.md) explains how violations from before the rules are tracked.
