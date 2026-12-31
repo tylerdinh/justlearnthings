@@ -1,5 +1,7 @@
 # Just Learn Things: interface overhaul
 
+> **Replaced for look, words and motion.** [The interface spec](../../ui.md) is now the authority for sections 5 and 6. The rest is kept as history.
+
 Date: 2026-11-29
 Status: design, awaiting final approval
 Mockups: `2026-11-29-interface-overhaul-mockups/` next to this file (static HTML with live interactions; open in a browser)
