@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortPage, pageColumn, pageTop } from "@/components/flow/page-layout";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CornerDownLeftIcon } from "lucide-react";
@@ -24,8 +25,13 @@ import { canAttachLessonFiles, draftHasReferenceMaterial, useReferenceMaterialCh
 
 export function Home({
 	initialConfigured,
+	hasWork,
+	hasClaims,
 }: {
 	initialConfigured: boolean;
+	/** Whether there are lessons, practice sets or videos to list, and claims to show, as of this visit. */
+	hasWork: boolean;
+	hasClaims: boolean;
 	/** Unused; accepted for older callers. */
 	rendering?: boolean;
 }) {
@@ -120,98 +126,113 @@ export function Home({
 		}
 	};
 
+	const startBox = (
+		<>
+			<h1 className="mb-5 font-ui text-[32px] font-normal leading-10 tracking-[-0.8px] text-foreground">
+				What do you want to <span className="font-title text-[38px] italic">understand?</span>
+			</h1>
+			{(zeroKeys || !configured) && (
+				<div className="mb-2 flex justify-start">
+					{zeroKeys ? (
+						<ZeroKeysPill inline onOpen={() => setSetupOpen(true)} />
+					) : (
+						<button
+							type="button"
+							data-testid="setup-cta"
+							onClick={() => setSetupOpen(true)}
+							className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors duration-100 hover:bg-jlt-hover"
+						>
+							Set up your models
+						</button>
+					)}
+				</div>
+			)}
+			{startError && <p role="alert" className="mb-2 text-sm text-bad">{OPENING_PROMPT_FAILURE}</p>}
+			<form
+				data-attachment-composer=""
+				data-testid="home-start"
+				className="rounded-md border border-border bg-card px-3.5 pt-3 pb-2.5 transition-colors focus-within:border-jlt-mute"
+				onSubmit={(e) => {
+					e.preventDefault();
+					void start();
+				}}
+			>
+				<PathInput
+					ref={topicInputRef}
+					value={topic}
+					onValueChange={(value) => {
+						topicRef.current = value;
+						setTopic(value);
+					}}
+					defaultDropTarget
+					onKeyDown={(e) => {
+						if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
+						if (e.key === "Escape" && dictation.active) {
+							controller.claimEscape(e);
+							e.preventDefault();
+							e.stopPropagation();
+							dictation.cancel();
+							return;
+						}
+						if (e.key === "Enter" && !e.shiftKey) {
+							e.preventDefault();
+							void start();
+						}
+					}}
+					placeholder={mode === "practice" ? "e.g. eigenvalues, diagonalization" : "e.g. why stochastic gradient descent converges"}
+					autoFocus
+					className="field-sizing-content lh-input jlt-ui-input mb-3 max-h-48 min-h-7 w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-jlt-mute"
+				/>
+				<div className="flex items-center gap-2">
+					<div role="radiogroup" aria-label="Learn or practice" className="inline-flex rounded-sm border border-border bg-jlt-sunk p-0.5">
+						{(["learn", "practice"] as const).map((m) => (
+							<button key={m} type="button" role="radio" aria-checked={mode === m} data-testid={`home-mode-${m}`} onClick={() => setMode(m)}
+								className={`rounded-[2px] px-2.5 py-0.5 font-ui text-xs transition-colors ${mode === m ? "bg-jlt-active text-foreground" : "text-jlt-mute hover:text-foreground"}`}>
+								{m === "learn" ? "Learn" : "Practice"}
+							</button>
+						))}
+					</div>
+					<AttachFilesButton editorRef={topicInputRef} pickerRef={attachPickerRef} />
+					<div className="w-32 min-w-0"><DictationBar dictation={dictation} /></div>
+					<button
+						type="submit"
+						aria-label="Start"
+						disabled={(!topic.trim() && !dictation.active) || busy}
+						className="ml-auto flex h-8 items-center gap-1.5 rounded-sm bg-foreground px-3 font-ui text-sm font-medium text-background transition-colors duration-100 hover:bg-foreground/90 disabled:bg-jlt-active disabled:text-jlt-faint"
+					>
+						Start
+						<CornerDownLeftIcon className="size-3.5" />
+					</button>
+				</div>
+			</form>
+		</>
+	);
+
 	return (
 		<div className="flex h-dvh flex-col">
 			<TopBar>
 				<span className="font-ui text-sm text-jlt-mute">Home</span>
 			</TopBar>
-			<div className="relative min-h-0 flex-1 overflow-auto">
-				<main className="mx-auto flex w-full max-w-6xl gap-10 px-14 pt-12 pb-10">
-					<div className="min-w-0 max-w-[36rem] flex-1">
-						<h1 className="mb-5 font-ui text-[32px] font-normal leading-10 tracking-[-0.8px] text-foreground">
-							What do you want to <span className="font-title text-[38px] italic">understand?</span>
-						</h1>
-						{(zeroKeys || !configured) && (
-							<div className="mb-2 flex justify-start">
-								{zeroKeys ? (
-									<ZeroKeysPill inline onOpen={() => setSetupOpen(true)} />
-								) : (
-									<button
-										type="button"
-										data-testid="setup-cta"
-										onClick={() => setSetupOpen(true)}
-										className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors duration-100 hover:bg-jlt-hover"
-									>
-										Set up your models
-									</button>
-								)}
-							</div>
-						)}
-						{startError && <p role="alert" className="mb-2 text-sm text-bad">{OPENING_PROMPT_FAILURE}</p>}
-						<form
-							data-attachment-composer=""
-							data-testid="home-start"
-							className="rounded-md border border-border bg-card px-3.5 pt-3 pb-2.5 transition-colors focus-within:border-jlt-mute"
-							onSubmit={(e) => {
-								e.preventDefault();
-								void start();
-							}}
-						>
-							<PathInput
-								ref={topicInputRef}
-								value={topic}
-								onValueChange={(value) => {
-									topicRef.current = value;
-									setTopic(value);
-								}}
-								defaultDropTarget
-								onKeyDown={(e) => {
-									if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
-									if (e.key === "Escape" && dictation.active) {
-										controller.claimEscape(e);
-										e.preventDefault();
-										e.stopPropagation();
-										dictation.cancel();
-										return;
-									}
-									if (e.key === "Enter" && !e.shiftKey) {
-										e.preventDefault();
-										void start();
-									}
-								}}
-								placeholder={mode === "practice" ? "e.g. eigenvalues, diagonalization" : "e.g. why stochastic gradient descent converges"}
-								autoFocus
-								className="field-sizing-content lh-input jlt-ui-input mb-3 max-h-48 min-h-7 w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-jlt-mute"
-							/>
-							<div className="flex items-center gap-2">
-								<div role="radiogroup" aria-label="Learn or practice" className="inline-flex rounded-sm border border-border bg-jlt-sunk p-0.5">
-									{(["learn", "practice"] as const).map((m) => (
-										<button key={m} type="button" role="radio" aria-checked={mode === m} data-testid={`home-mode-${m}`} onClick={() => setMode(m)}
-											className={`rounded-[2px] px-2.5 py-0.5 font-ui text-xs transition-colors ${mode === m ? "bg-jlt-active text-foreground" : "text-jlt-mute hover:text-foreground"}`}>
-											{m === "learn" ? "Learn" : "Practice"}
-										</button>
-									))}
-								</div>
-								<AttachFilesButton editorRef={topicInputRef} pickerRef={attachPickerRef} />
-								<div className="w-32 min-w-0"><DictationBar dictation={dictation} /></div>
-								<button
-									type="submit"
-									aria-label="Start"
-									disabled={(!topic.trim() && !dictation.active) || busy}
-									className="ml-auto flex h-8 items-center gap-1.5 rounded-sm bg-foreground px-3 font-ui text-sm font-medium text-background transition-colors duration-100 hover:bg-foreground/90 disabled:bg-jlt-active disabled:text-jlt-faint"
-								>
-									Start
-									<CornerDownLeftIcon className="size-3.5" />
-								</button>
-							</div>
-						</form>
+			{hasClaims ? (
+				<div className="relative min-h-0 flex-1 overflow-auto">
+					<main className={`mx-auto flex w-full max-w-6xl gap-10 px-8 ${pageTop} pb-10`}>
+						<div className="min-w-0 max-w-[36rem] flex-1">
+							{startBox}
+							<ContinueList />
+						</div>
+						<div className="hidden min-w-0 flex-1 lg:block">
+							<HomeKnowledge />
+						</div>
+					</main>
+				</div>
+			) : hasWork ? (
+				<div className="relative min-h-0 flex-1 overflow-auto">
+					<main className={`${pageColumn} ${pageTop} pb-10`}>
+						{startBox}
 						<ContinueList />
-					</div>
-					<div className="hidden min-w-0 flex-1 lg:block">
-						<HomeKnowledge />
-					</div>
-				</main>
-			</div>
+					</main>
+				</div>
+			) : <ShortPage>{startBox}</ShortPage>}
 			<StatsBar turns={[] as TurnUsage[]} />
 			<Tour id="home" ready={configured && !zeroKeys && !setupOpen} />
 			<SetupDialog

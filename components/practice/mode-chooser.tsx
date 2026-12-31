@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortPage } from "@/components/flow/page-layout";
 import type { PracticeSet } from "@/src/core";
 
 export type WorkMode = "app" | "paper";
@@ -11,19 +12,17 @@ export function ModeChooser({ set, onPick }: { set: PracticeSet; onPick: (mode: 
 	const count = `${set.problems.length} ${set.problems.length === 1 ? "problem" : "problems"}`;
 	const minutes = set.config.timeLimitMin;
 	return (
-		<div data-testid="mode-chooser" className="min-w-0 flex-1 overflow-auto">
-			<div className="mx-auto flex w-full max-w-[40rem] flex-col items-center px-8 py-16">
-				<h2 className="font-ui text-[15px] font-medium text-foreground">How do you want to take it?</h2>
-				<p className="mt-1 mb-6 font-ui text-[13px] text-jlt-mute">{minutes ? `${count} · ${minutes} minutes` : count}</p>
+		<ShortPage testid="mode-chooser" className="flex flex-col items-center">
+				<h2 className="font-ui text-section font-medium text-foreground">How do you want to take it?</h2>
+				<p className="mt-1 mb-6 font-ui text-ui text-jlt-mute">{minutes ? `${count}, ${minutes} minutes` : count}</p>
 				<div className="flex w-full gap-3">
 					<button type="button" data-testid="mode-app" className={card} onClick={() => onPick("app")}>
-						<span className="font-ui text-[15px] font-medium text-foreground">Take it in the app</span>
+						<span className="font-ui text-ui font-medium text-foreground">Take it in the app</span>
 					</button>
 					<button type="button" data-testid="mode-paper" className={card} onClick={() => onPick("paper")}>
-						<span className="font-ui text-[15px] font-medium text-foreground">Work on paper</span>
+						<span className="font-ui text-ui font-medium text-foreground">Work on paper</span>
 					</button>
 				</div>
-			</div>
-		</div>
+		</ShortPage>
 	);
 }

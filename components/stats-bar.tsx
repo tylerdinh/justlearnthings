@@ -83,7 +83,7 @@ export function StatsBar({
 			{facts && <span data-testid="stats-facts" className="flex min-w-0 items-center gap-[18px]">{facts.filter(Boolean).map((f) => <span key={f as string} className="truncate tabular-nums">{f}</span>)}</span>}
 			{/* `turns` still folds the models actually billed, whatever the picker says. */}
 			{!facts && <ModelControl chatId={chatId} onModelChange={modelChanged} />}
-			{!facts && (chatId || turns.length > 0) && (
+			{!facts && (contextTokens !== null || costLabel !== "—") && (
 			<div ref={barRef} className="relative">
 			<button
 				type="button"
@@ -92,10 +92,8 @@ export function StatsBar({
 				data-testid="stats-summary"
 				className="flex items-center gap-3 rounded-sm px-1.5 py-0.5 tabular-nums transition-colors duration-100 hover:bg-jlt-hover hover:text-foreground"
 			>
-				<span data-testid="stats-context">
-					{contextLabel}
-				</span>
-				<span data-testid="stats-cost">{costLabel}</span>
+				{contextTokens !== null && <span data-testid="stats-context">{contextLabel}</span>}
+				{costLabel !== "—" && <span data-testid="stats-cost">{costLabel}</span>}
 			</button>
 				{open && (
 					<div

@@ -1,5 +1,6 @@
 "use client";
 
+import { pageColumn, pageTop } from "@/components/flow/page-layout";
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckIcon } from "lucide-react";
 import { formatClock } from "@/src/core";
@@ -43,9 +44,11 @@ function Marker({ state, n }: { state: StepState; n: number }) {
 	return <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full border border-jlt-track font-mono text-[10.5px] text-jlt-faint">{n}</span>;
 }
 
-/** Every long wait: numbered steps, each with its note and time. */
-export function StepList({ steps, testid }: { steps: FlowStep[]; testid?: string }) {
+/** Every long wait: numbered steps, each with its note and time. `retry` sits under the step that failed, or under the list when none did. */
+export function StepList({ steps, testid, retry }: { steps: FlowStep[]; testid?: string; retry?: ReactNode }) {
+	const failed = steps.findLastIndex((s) => s.state === "failed");
 	return (
+		<>
 		<ol data-testid={testid} className="border-t border-border">
 			{steps.map((s, i) => (
 				<li key={s.key} data-state={s.state} className="flex gap-3 border-b border-border py-3">
@@ -53,11 +56,14 @@ export function StepList({ steps, testid }: { steps: FlowStep[]; testid?: string
 					<div className="min-w-0 flex-1">
 						<div className={`font-ui text-sm ${s.state === "todo" ? "text-jlt-faint" : "font-medium text-foreground"}`}>{s.label}</div>
 						{s.note && s.state !== "todo" && <div className={`mt-0.5 font-ui text-[13px] ${s.state === "failed" ? "text-error" : "text-jlt-mute"}`}>{s.note}</div>}
+						{retry && i === failed && <div className="mt-3 mb-1">{retry}</div>}
 					</div>
 					<span className="shrink-0 pt-0.5 font-mono text-xs text-jlt-mute tabular-nums">{s.state !== "todo" && s.ms != null ? formatClock(s.ms) : ""}</span>
 				</li>
 			))}
 		</ol>
+		{retry && failed < 0 && <div className="mt-4">{retry}</div>}
+		</>
 	);
 }
 
@@ -74,7 +80,7 @@ export function ProgressScreen({ title, facts, elapsedMs, elapsedLabel = "so far
 	const shown = facts.filter((f): f is string => !!f);
 	return (
 		<div className="min-h-0 flex-1 overflow-auto">
-			<div className="mx-auto w-full max-w-[44rem] px-8 pt-10 pb-16">
+			<div className={`${pageColumn} ${pageTop} pb-16`}>
 				<h1 className="font-ui text-title font-medium tracking-[-0.5px] text-foreground">{title}</h1>
 				<p className="mt-1.5 mb-6 font-ui text-ui text-jlt-mute">
 					{shown.join(", ")}

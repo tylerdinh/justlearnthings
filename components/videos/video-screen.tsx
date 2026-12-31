@@ -1,5 +1,6 @@
 "use client";
 
+import { PageNotice } from "@/components/flow/page-layout";
 import { useState } from "react";
 import Link from "next/link";
 import { formatClock, scriptWords, wordTarget } from "@/src/core";
@@ -39,12 +40,11 @@ export function VideoScreen({ id, initial }: { id: string; initial?: VideoRespon
 					<Button variant="main" type="button" data-testid="video-render" disabled={busy} onClick={() => void act(() => videoActions.approve(v.id))}>Render</Button>
 				</>}
 				{isLive(v) && <Button variant="quiet" type="button" onClick={() => void act(() => videoActions.stop(v.id))}>Stop</Button>}
-				{(v.status === "failed" || v.status === "stopped") && <Button variant="main" type="button" disabled={busy} onClick={() => void act(() => videoActions.retry(v.id))}>Try again</Button>}
 			</>} />
 			<div className="relative flex min-h-0 flex-1 flex-col">
-				{missing && <p className="m-auto font-ui text-sm text-jlt-mute">That video is gone. <Link href="/videos/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></p>}
+				{missing && <PageNotice>That video is gone. <Link href="/videos/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></PageNotice>}
 				{v?.status === "review" && v.script && <ScriptReview video={v} act={act} busy={busy} error={error} />}
-				{data && v && v.status !== "review" && v.status !== "ready" && <MakingView data={data} error={error} />}
+				{data && v && v.status !== "review" && v.status !== "ready" && <MakingView data={data} error={error} retry={(v.status === "failed" || v.status === "stopped") && <Button type="button" disabled={busy} onClick={() => void act(() => videoActions.retry(v.id))}>Try again</Button>} />}
 				{data && v?.status === "ready" && <WatchView data={data} />}
 			</div>
 			<StatsBar turns={[]} facts={[

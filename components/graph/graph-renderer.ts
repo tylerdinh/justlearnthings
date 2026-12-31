@@ -167,12 +167,13 @@ export class GraphRenderer {
 	fit(animated = true) {
 		const b = this.bounds(this.nodes.filter((n) => n.kind === "claim"));
 		if (!b || this.w === 0) return;
-		const pad = this.opts.preview ? 28 : 100;
-		const k = Math.min(2, Math.max(0.02, Math.min(this.w / (b.w + pad * 2), this.h / (b.h + pad * 2))));
+		// Room on screen for the names, which don't scale; they sit right of their points.
+		const [side, ends] = this.opts.preview ? [36, 36] : [140, 90];
+		const k = Math.min(3, Math.max(0.02, Math.min(Math.max(60, this.w - side * 2) / b.w, Math.max(60, this.h - ends * 2) / b.h)));
 		this.fitK = k;
 		this.zoomer?.scaleExtent([k * 0.4, k * 10]);
 		// Leave room above the top cluster for its name.
-		this.flyTo(b.cx, b.cy - 16 / k, k, animated);
+		this.flyTo(b.cx + (this.opts.preview ? 0 : 40) / k, b.cy - 16 / k, k, animated);
 		if (!animated) this.userMoved = false;
 	}
 

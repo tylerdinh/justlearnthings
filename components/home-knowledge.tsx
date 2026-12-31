@@ -22,18 +22,15 @@ export function HomeKnowledge() {
 				<span className="font-ui text-xs text-jlt-mute">What you know</span>
 				<span className="font-ui text-xs text-jlt-body transition-colors group-hover:text-foreground">Open graph ↗</span>
 			</div>
+			<div className="pointer-events-none relative h-72" aria-hidden="true">
+				{hasClaims && <GraphStage model={model} preview />}
+			</div>
 			{hasClaims && (
-				<>
-					<div className="pointer-events-none relative h-72" aria-hidden="true">
-						<GraphStage model={model} preview />
-					</div>
 					<div className="flex gap-[18px] px-4 pb-3 font-mono text-[11px] text-jlt-faint">
 						<span>{`${model.claims.length} ${model.claims.length === 1 ? "claim" : "claims"}`}</span>
 						<span>{`${model.args.length} ${model.args.length === 1 ? "link" : "links"}`}</span>
 					</div>
-				</>
 			)}
-			{!hasClaims && <div className="h-3" />}
 		</Link>
 	);
 }

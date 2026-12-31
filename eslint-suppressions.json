@@ -309,7 +309,7 @@
   },
   "components/flashcards/deck-screen.tsx": {
     "ui/text-size": {
-      "count": 3
+      "count": 2
     }
   },
   "components/flashcards/sidebar-flashcards.tsx": {
@@ -460,14 +460,8 @@
     }
   },
   "components/new-session.tsx": {
-    "ui/corner": {
-      "count": 1
-    },
-    "ui/no-shadow": {
-      "count": 1
-    },
     "ui/text-size": {
-      "count": 2
+      "count": 1
     }
   },
   "components/notes-import.tsx": {
@@ -531,14 +525,6 @@
       "count": 5
     }
   },
-  "components/practice/mode-chooser.tsx": {
-    "ui/no-middle-dot": {
-      "count": 1
-    },
-    "ui/text-size": {
-      "count": 4
-    }
-  },
   "components/practice/numeric-result.tsx": {
     "ui/text-size": {
       "count": 2
@@ -554,7 +540,7 @@
   },
   "components/practice/practice-screen.tsx": {
     "ui/text-size": {
-      "count": 3
+      "count": 2
     }
   },
   "components/practice/results-rail.tsx": {
@@ -802,7 +788,7 @@
   },
   "components/sidebar.tsx": {
     "ui/faint-text": {
-      "count": 4
+      "count": 1
     },
     "ui/text-size": {
       "count": 8
@@ -905,7 +891,7 @@
       "count": 3
     },
     "ui/text-size": {
-      "count": 2
+      "count": 1
     }
   },
   "components/videos/watch-view.tsx": {
@@ -939,7 +925,7 @@
   },
   "components/walkthroughs/walkthrough-screen.tsx": {
     "ui/text-size": {
-      "count": 5
+      "count": 4
     }
   }
 }
