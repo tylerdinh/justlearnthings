@@ -57,9 +57,9 @@ export type WriterSource = { name: string; text: string };
 export interface WriterInput {
 	config: PracticeConfig;
 	claims: WriterClaim[];
-	/** Text of the notes, slides or readings (already capped). */
+	/** Text of the notes, slides or readings. */
 	scope: WriterSource[];
-	/** Text of the past paper to copy the style of (already capped). */
+	/** Text of the past paper to copy the style of. */
 	style: WriterSource | null;
 	/** Set on the repair round: what went wrong typesetting the last attempt. */
 	repair?: { problems: PracticeProblem[]; title: string; error: string };

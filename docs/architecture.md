@@ -144,6 +144,10 @@ Prober/practice graph tools require both graph and graph-tool switches; the teac
 
 Extraction is the construction writer, not the only mutation: source/session/node deletion, simplification, and position commits also write graph files. Deleting a proposition removes chains using it; preserving graph on session deletion retains provenance while removing extraction bookkeeping.
 
+## Notes
+
+[`server/notes-reader.ts`](../src/server/notes-reader.ts) turns the files a learner adds into text for the writer. [`pdf-survey.ts`](../src/agent/notes/pdf-survey.ts) decides, without a model, which PDF pages hold handwriting, a scan or a real picture; only those go to the model ([`page-reader.ts`](../src/agent/notes/page-reader.ts)), which adds to a page's typed text and never replaces it. When it isn't clear, the page goes to the model. Readings are kept in `data/readings/` by the file's contents and deleted with the last practice set that uses them. Only practice sets use this so far.
+
 ## Flashcards
 
 [`server/flashcards.ts`](../src/server/flashcards.ts) turns claims into decks. The model writes cards in batches of 40 claims ([`writer.ts`](../src/agent/flashcards/writer.ts)). Each batch is saved as it lands, so a failed or interrupted run continues from the batch that failed. A deck remembers what it was made from and which claims it has written for, which is how it finds new claims.

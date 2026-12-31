@@ -29,18 +29,37 @@ async function pdfPages(bytes: Uint8Array): Promise<number> {
 	try { return doc.numPages; } finally { await task.destroy(); }
 }
 
-export function extractPptx(file: string, outDir: string): Promise<string> {
+function runExtractor(file: string, outDir: string): Promise<void> {
 	return new Promise((resolve, reject) => {
 		fs.mkdirSync(outDir, { recursive: true });
 		execFile(videoPython(), [path.join(/* turbopackIgnore: true */ toolsRoot(), "video_utils", "extract_pptx.py"), file, outDir], { timeout: 180_000, maxBuffer: 16 * 1024 * 1024, env: serverEnv() }, (error, _stdout, stderr) => {
-			if (error) {
-				const last = String(stderr).trim().split("\n").at(-1) ?? error.message;
-				reject(new Error(`Couldn't read the slides: ${last}`));
-				return;
-			}
-			try { resolve(fs.readFileSync(path.join(/* turbopackIgnore: true */ outDir, "slides.md"), "utf8")); } catch (e) { reject(e); }
+			if (!error) { resolve(); return; }
+			const last = String(stderr).trim().split("\n").at(-1) ?? error.message;
+			reject(new Error(`Couldn't read the slides: ${last}`));
 		});
 	});
+}
+
+export async function extractPptx(file: string, outDir: string): Promise<string> {
+	await runExtractor(file, outDir);
+	return fs.readFileSync(path.join(/* turbopackIgnore: true */ outDir, "slides.md"), "utf8");
+}
+
+export interface Slide {
+	number: number;
+	/** Title, bullets, tables and speaker notes; "" when it has none. */
+	text: string;
+	/** Paths inside the output folder. */
+	pictures: string[];
+	/** The whole slide as a picture; only with LibreOffice. */
+	render: string | null;
+	/** Has a chart, a freehand shape, lines or pen strokes. */
+	drawn: boolean;
+}
+
+export async function extractSlides(file: string, outDir: string): Promise<Slide[]> {
+	await runExtractor(file, outDir);
+	return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ outDir, "slides.json"), "utf8")) as Slide[];
 }
 
 export class VideoInputError extends Error {}

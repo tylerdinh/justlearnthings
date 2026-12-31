@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileTextIcon, ImageIcon } from "lucide-react";
-import type { PracticeFile } from "@/src/core";
+import { pagesText, type PageRange, type PracticeFile } from "@/src/core";
+import { PagesButton } from "@/components/flow/pages-button";
 import { uploadPracticeFile } from "./practice-api";
 
 export const WORK_ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
@@ -10,17 +11,17 @@ export const WORK_ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image
 export function pagesLabel(f: Pick<PracticeFile, "kind" | "pages">): string {
 	if (f.kind === "image") return "Photo";
 	if (f.kind === "text") return "Text";
-	if (f.kind === "pptx") return "Slides";
-	return `${f.pages} ${f.pages === 1 ? "page" : "pages"}`;
+	return pagesText(f);
 }
 
-export function FileRow({ file, onRemove }: { file: PracticeFile; onRemove?: () => void }) {
+/** With `onPages`, the page count opens the pages to use. */
+export function FileRow({ file, onRemove, onPages }: { file: PracticeFile; onRemove?: () => void; onPages?: (use: PageRange | undefined) => void }) {
 	const Icon = file.kind === "image" ? ImageIcon : FileTextIcon;
 	return (
 		<div data-testid="practice-file" className="flex items-center gap-2.5 rounded-sm border border-border bg-jlt-sunk px-2.5 py-2 font-ui text-[13px]">
 			<Icon aria-hidden="true" className="size-4 shrink-0 text-jlt-mute" />
 			<span className="min-w-0 truncate text-foreground">{file.name}</span>
-			<span className="shrink-0 text-xs text-jlt-faint">{pagesLabel(file)}</span>
+			{onPages && (file.kind === "pdf" || file.kind === "pptx") ? <PagesButton file={file} onChange={onPages} /> : <span className="shrink-0 text-meta text-jlt-mute">{pagesLabel(file)}</span>}
 			{onRemove && <button type="button" onClick={onRemove} className="ml-auto shrink-0 text-xs text-jlt-mute transition-colors hover:text-foreground">Remove</button>}
 		</div>
 	);

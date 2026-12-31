@@ -26,8 +26,10 @@ export async function createPractice(config: PracticeConfig): Promise<PracticeSe
 	return set;
 }
 
-export async function uploadPracticeFile(file: File): Promise<PracticeFile> {
+/** `use`: notes to write from are checked for something readable; work isn't. */
+export async function uploadPracticeFile(file: File, use: "work" | "notes" = "work"): Promise<PracticeFile> {
 	const form = new FormData();
+	form.append("use", use);
 	form.append("file", file, file.name);
 	return (await json<{ file: PracticeFile }>(await fetch("/api/practice/uploads", { method: "POST", body: form }))).file;
 }

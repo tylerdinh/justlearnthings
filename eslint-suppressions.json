@@ -512,11 +512,8 @@
     }
   },
   "components/practice/file-drop.tsx": {
-    "ui/faint-text": {
-      "count": 1
-    },
     "ui/text-size": {
-      "count": 5
+      "count": 4
     }
   },
   "components/practice/numeric-result.tsx": {

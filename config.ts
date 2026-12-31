@@ -22,6 +22,9 @@ export const PATHS = {
 
 export const PRACTICE_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "practice");
 
+// What the model read on each page of the notes learners added, by the file's contents.
+export const READINGS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "readings");
+
 export const VIDEOS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "videos");
 
 export const WALKTHROUGHS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "walkthroughs");

@@ -15,10 +15,12 @@ Usage:
     from video_utils.extract_pptx import extract_pptx
     res = extract_pptx("deck.pptx", "assets/deck", slides={3, 4, 5})
 
-Writes OUT_DIR/slides.md, OUT_DIR/pictures/slide{N}_{i}.{ext},
-OUT_DIR/renders/slide{N}.png (renders only with LibreOffice).
+Writes OUT_DIR/slides.md, OUT_DIR/slides.json (the same, one record per slide),
+OUT_DIR/pictures/slide{N}_{i}.{ext}, OUT_DIR/renders/slide{N}.png (renders only
+with LibreOffice).
 """
 import argparse
+import json
 import shutil
 import subprocess
 import tempfile
@@ -32,6 +34,9 @@ _FURNITURE = {PP_PLACEHOLDER.SLIDE_NUMBER, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER
 
 _NATIVE_TYPES = {MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.CHART, MSO_SHAPE_TYPE.DIAGRAM,
                  MSO_SHAPE_TYPE.FREEFORM, MSO_SHAPE_TYPE.LINE}
+
+# Content that neither text nor a picture holds. Plain boxes are left out: they are mostly decoration.
+_DRAWN_TYPES = _NATIVE_TYPES - {MSO_SHAPE_TYPE.GROUP}
 
 
 def parse_slide_range(spec: str) -> set[int]:
@@ -112,8 +117,13 @@ def _slide_record(slide, number: int, pic_dir: Path) -> dict:
     if slide.has_notes_slide:
         notes = slide.notes_slide.notes_text_frame.text.strip()
 
+    drawn = any(sh.shape_type in _DRAWN_TYPES or (sh.__class__.__name__ == "GraphicFrame" and not sh.has_table)
+                for sh in _walk(slide.shapes))
+    # Pen strokes are not shapes to python-pptx.
+    drawn = drawn or any(str(el.tag).endswith("}contentPart") for el in slide.element.iter())
+
     return {"number": number, "title": title, "bullets": bullets, "tables": tables, "notes": notes,
-            "pictures": pictures, "has_native_graphics": native, "render": None}
+            "pictures": pictures, "has_native_graphics": native, "drawn": drawn, "render": None}
 
 
 _PDF_FILTER = 'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
@@ -142,22 +152,41 @@ def _render_slides(pptx_path: Path, numbers: list[int], render_dir: Path,
         return out
 
 
+def _slide_text(s: dict) -> list[str]:
+    lines = [f"## Slide {s['number']}: {s['title'] or '(untitled)'}"]
+    lines += [f"{'  ' * lvl}- {text}" for lvl, text in s["bullets"]]
+    for t in s["tables"]:
+        lines.append("")
+        for i, row in enumerate(t):
+            lines.append("| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in row) + " |")
+            if i == 0:
+                lines.append("|" + "---|" * len(row))
+        lines.append("")
+    if s["notes"]:
+        lines.append(f"Notes: {s['notes']}")
+    return lines
+
+
+def _write_json(res: dict, out_dir: Path) -> None:
+    slides = []
+    for s in res["slides"]:
+        has_text = s["title"] or s["bullets"] or s["tables"] or s["notes"]
+        slides.append({
+            "number": s["number"],
+            "text": "\n".join(_slide_text(s)).strip() if has_text else "",
+            "pictures": [Path(p).relative_to(out_dir).as_posix() for p in s["pictures"]],
+            "render": Path(s["render"]).relative_to(out_dir).as_posix() if s["render"] else None,
+            "drawn": s["drawn"],
+        })
+    (out_dir / "slides.json").write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
 def _write_md(res: dict, deck_name: str, out_dir: Path) -> None:
     lines = [f"# {deck_name}", ""]
     if not res["renders_available"]:
         lines += ["_No slide renders (LibreOffice not found)._", ""]
     for s in res["slides"]:
-        lines.append(f"## Slide {s['number']}: {s['title'] or '(untitled)'}")
-        lines += [f"{'  ' * lvl}- {text}" for lvl, text in s["bullets"]]
-        for t in s["tables"]:
-            lines.append("")
-            for i, row in enumerate(t):
-                lines.append("| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in row) + " |")
-                if i == 0:
-                    lines.append("|" + "---|" * len(row))
-            lines.append("")
-        if s["notes"]:
-            lines.append(f"Notes: {s['notes']}")
+        lines += _slide_text(s)
         for p in s["pictures"]:
             lines.append(f"Picture: {Path(p).relative_to(out_dir).as_posix()}")
         if s["render"]:
@@ -196,6 +225,7 @@ def extract_pptx(pptx_path, out_dir, slides: set[int] | None = None,
         "renders_available": bool(renders),
     }
     _write_md(res, pptx_path.name, out_dir)
+    _write_json(res, out_dir)
     return res
 
 

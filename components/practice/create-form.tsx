@@ -8,12 +8,13 @@ import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup } from "@/components/setup-cta";
 import { PracticeSetupNote, practiceBlocked, toolsMessage, useRuntimeStatus } from "@/components/runtime-status";
 import { PageBar } from "@/components/flow/page-bar";
-import { ChipField, NOTES_ACCEPT } from "@/components/flow/chip-field";
+import { ChipField, NOTES_AND_PHOTOS_ACCEPT } from "@/components/flow/chip-field";
+import { PagesButton } from "@/components/flow/pages-button";
 import { Field, FieldError, FormPage, OptionsRow, StartAction, Stepper, Tile, useMissing, type Missing } from "@/components/flow/form-parts";
 import { inputBox } from "@/components/flow/styles";
 import {
 	PRACTICE_LIMITS, QUESTION_TYPES, QUESTION_TYPE_LABEL, defaultPracticeConfig,
-	type PracticeConfig, type PracticeFile, type PracticeTopic, type QuestionMix, type QuestionType,
+	type PageRange, type PracticeConfig, type PracticeFile, type PracticeTopic, type QuestionMix, type QuestionType,
 	type RuntimeStatus,
 } from "@/src/core";
 import { useTopicSuggestions, type TopicSuggestion } from "./topic-suggestions";
@@ -45,14 +46,10 @@ function withMix(c: PracticeConfig, mix: QuestionMix): PracticeConfig {
 	return { ...c, mix, types: QUESTION_TYPES.filter((t) => mix[t] !== undefined), problems: mixTotal(mix) || c.problems };
 }
 
-const fileMeta = (f: PracticeFile) => (f.kind === "pptx" ? "slides" : f.kind === "text" ? "notes" : "pdf");
-
-// Dropping bypasses the picker's accept list, and photos can't be notes.
-async function uploadNotes(file: File): Promise<PracticeFile> {
-	const uploaded = await uploadPracticeFile(file);
-	if (uploaded.kind === "image") throw new Error("use a PDF, slides or a text file");
-	return uploaded;
-}
+const uploadNotes = (file: File) => uploadPracticeFile(file, "notes");
+const fileMeta = (f: PracticeFile) => (f.kind === "image" ? "photo" : "text");
+const hasPages = (f: PracticeFile) => f.kind === "pdf" || f.kind === "pptx";
+const withUse = (f: PracticeFile, use: PageRange | undefined): PracticeFile => { const { use: _old, ...rest } = f; return use ? { ...rest, use } : rest; };
 
 const changedOptions = (config: PracticeConfig) => [
 	config.timeLimitMin && `${config.timeLimitMin} min time limit`,
@@ -135,13 +132,16 @@ export function PracticeCreate() {
 						placeholder="Add a topic"
 						chips={[
 							...config.topics.map((t) => ({ key: `topic:${t.label}`, label: t.label, meta: "topic" })),
-							...config.scope.map((f) => ({ key: `file:${f.id}`, label: f.name, meta: fileMeta(f) })),
+							...config.scope.map((f) => ({
+								key: `file:${f.id}`, label: f.name, meta: fileMeta(f),
+								metaNode: hasPages(f) ? <PagesButton file={f} onChange={(use) => setConfig((c) => ({ ...c, scope: c.scope.map((x) => (x.id === f.id ? withUse(x, use) : x)) }))} /> : undefined,
+							})),
 						]}
 						onRemove={remove}
 						suggestions={suggestions}
 						onPick={(s) => addTopic({ label: s.label, claimIds: s.claimIds })}
 						typed={{ meta: "New topic", add: (text) => addTopic({ label: text, claimIds: [] }) }}
-						files={{ accept: NOTES_ACCEPT, upload: uploadNotes, onAdded: (f) => setConfig((c) => ({ ...c, scope: [...c.scope, f] })) }}
+						files={{ accept: NOTES_AND_PHOTOS_ACCEPT, upload: uploadNotes, onAdded: (f) => setConfig((c) => ({ ...c, scope: [...c.scope, f] })) }}
 						pickerRef={pickerRef}
 					/>
 				</Field>
@@ -186,8 +186,8 @@ export function PracticeCreate() {
 					</label>
 					<Field label="Past paper">
 						{config.style
-							? <FileRow file={config.style} onRemove={() => set("style", null)} />
-							: <FileDrop accept={NOTES_ACCEPT} multiple={false} testid="style-drop" upload={uploadNotes} onAdded={(f) => set("style", f)} label="Add a past paper" />}
+							? <FileRow file={config.style} onPages={(use) => setConfig((c) => ({ ...c, style: c.style && withUse(c.style, use) }))} onRemove={() => set("style", null)} />
+							: <FileDrop accept={NOTES_AND_PHOTOS_ACCEPT} multiple={false} testid="style-drop" upload={uploadNotes} onAdded={(f) => set("style", f)} label="Add a past paper" />}
 					</Field>
 					<Field label="Instructions" id="practice-instructions">
 						<textarea id="practice-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
