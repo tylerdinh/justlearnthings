@@ -9,10 +9,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 			: Response.json({ error: "Not found" }, { status: 404 });
 	}
 	// Narrow views spare callers that need one field the whole transcript.
-	if (view === "settings") {
-		const chat = getChat(id);
-		return chat ? Response.json({ settings: chat.settings }) : Response.json({ error: "Not found" }, { status: 404 });
-	}
 	if (view === "coverage") {
 		const coverage = sessionCoverage(id);
 		return coverage ? Response.json({ coverage }) : Response.json({ error: "Not found" }, { status: 404 });

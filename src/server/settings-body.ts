@@ -3,11 +3,9 @@
 
 import path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { ChatSettings } from "../core";
 import type {
 	AgentSettings,
 	AppearanceSettings,
-	BackgroundModelRole,
 	CompactionSettings,
 	CustomModelOverride,
 	DisclosureKind,
@@ -16,10 +14,9 @@ import type {
 	ModelsSettings,
 	VideosSettings,
 	ReferenceMaterialSettings,
-	ModelSlot,
-	RoleModelOverride,
+	ModelChoice,
 } from "../core/settings.ts";
-import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, DISCLOSURE_KINDS, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
+import { CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, DISCLOSURE_KINDS, isTranscriptMaxWidth, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
 import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 import { isSearchEngineId, SEARCH_ENGINES } from "../core/search.ts";
 import { isDictationLanguage } from "../core/dictation.ts";
@@ -28,35 +25,6 @@ import { parseFileAccessSettings } from "../core/file-access.ts";
 export type SettingsBodyResult<T> =
 	| { ok: true; settings: T }
 	| { ok: false; error: string };
-
-export function parseSettingsBody(body: unknown): SettingsBodyResult<ChatSettings> {
-	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return { ok: false, error: "Invalid JSON body" };
-	}
-	const raw = body as {
-		model?: { provider?: unknown; id?: unknown };
-		thinkingLevel?: unknown;
-	};
-	const settings: ChatSettings = {};
-	if (raw.model !== undefined) {
-		if (
-			typeof raw.model !== "object" ||
-			raw.model === null ||
-			typeof raw.model.provider !== "string" ||
-			typeof raw.model.id !== "string"
-		) {
-			return { ok: false, error: "model must be {provider, id}" };
-		}
-		settings.model = { provider: raw.model.provider, id: raw.model.id };
-	}
-	if (raw.thinkingLevel !== undefined) {
-		if (typeof raw.thinkingLevel !== "string") {
-			return { ok: false, error: "thinkingLevel must be a string" };
-		}
-		settings.thinkingLevel = raw.thinkingLevel as ThinkingLevel;
-	}
-	return { ok: true, settings };
-}
 
 function asRecord(body: unknown): Record<string, unknown> | null {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return null;
@@ -69,33 +37,6 @@ export function parseClaudeCodeSettingsBody(body: unknown): SettingsBodyResult<{
 	if (raw.enabled === undefined) return { ok: true, settings: {} };
 	if (typeof raw.enabled !== "boolean") return { ok: false, error: "enabled must be a boolean" };
 	return { ok: true, settings: { enabled: raw.enabled } };
-}
-
-function parseRoleOverride(value: unknown, role: string): { ok: true; override: RoleModelOverride } | { ok: false; error: string } {
-	const raw = asRecord(value);
-	if (!raw) return { ok: false, error: `${role} must be an object` };
-	const override: RoleModelOverride = {};
-	if (raw.model !== undefined) {
-		if (
-			typeof raw.model !== "object" ||
-			raw.model === null ||
-			typeof (raw.model as Record<string, unknown>).provider !== "string" ||
-			typeof (raw.model as Record<string, unknown>).id !== "string"
-		) {
-			return { ok: false, error: `${role}.model must be {provider, id}` };
-		}
-		override.model = {
-			provider: (raw.model as { provider: string }).provider,
-			id: (raw.model as { id: string }).id,
-		};
-	}
-	if (raw.thinkingLevel !== undefined) {
-		if (typeof raw.thinkingLevel !== "string") {
-			return { ok: false, error: `${role}.thinkingLevel must be a string` };
-		}
-		override.thinkingLevel = raw.thinkingLevel as ThinkingLevel;
-	}
-	return { ok: true, override };
 }
 
 function parseBooleanMap(value: unknown, field: string): { map?: Record<string, boolean>; error?: string } {
@@ -120,21 +61,6 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 			return { ok: false, error: "workerRequestConcurrency must be a positive, safely representable whole number" };
 		}
 		settings.workerRequestConcurrency = raw.workerRequestConcurrency;
-	}
-	if (raw.models !== undefined) {
-		const models = asRecord(raw.models);
-		if (!models) return { ok: false, error: "models must be an object" };
-		const known = BACKGROUND_MODEL_ROLES as readonly string[];
-		const parsed: NonNullable<AgentSettings["models"]> = {};
-		for (const [role, value] of Object.entries(models)) {
-			if (!known.includes(role)) {
-				return { ok: false, error: `unknown role "${role}" (supported: ${known.join(", ")})` };
-			}
-			const override = parseRoleOverride(value, role);
-			if (!override.ok) return { ok: false, error: override.error };
-			if (Object.keys(override.override).length) parsed[role as BackgroundModelRole] = override.override;
-		}
-		if (Object.keys(parsed).length) settings.models = parsed;
 	}
 	const tools = parseBooleanMap(raw.tools, "tools");
 	if (tools.error) return { ok: false, error: tools.error };
@@ -299,33 +225,29 @@ export function parseReferenceMaterialSettingsBody(body: unknown): SettingsBodyR
 	return { ok: true, settings: { ask: raw.ask } };
 }
 
-// The route checks catalog validity. An empty slot object is rejected; omit the slot to unset it.
+// The route checks catalog validity. An empty body clears the choice.
 export function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
-	const settings: ModelsSettings = {};
-	for (const key of Object.keys(raw)) {
-		const known = MODEL_SLOTS as readonly string[];
-		if (!known.includes(key)) {
-			return { ok: false, error: `unknown slot "${key}" (supported: ${known.join(", ")})` };
-		}
-		const parsed = parseRoleOverride(raw[key], key);
-		if (!parsed.ok) return { ok: false, error: parsed.error };
-		// There is no default model, so a thinkingLevel alone could never run.
-		if (!parsed.override.model) {
-			return { ok: false, error: `slot "${key}" must set a model (thinkingLevel alone cannot run — absent slot = unset)` };
-		}
-		const slot: ModelSlot = parsed.override;
-		const retention = (raw[key] as Record<string, unknown>).cacheRetention;
-		if (retention !== undefined) {
-			if (!CACHE_RETENTIONS.some((value) => value === retention)) {
-				return { ok: false, error: `${key}.cacheRetention must be none, short, or long` };
-			}
-			slot.cacheRetention = retention as ModelSlot["cacheRetention"];
-		}
-		settings[key as (typeof MODEL_SLOTS)[number]] = slot;
+	if (raw.strong === undefined) return { ok: true, settings: {} };
+	const choice = asRecord(raw.strong);
+	const model = asRecord(choice?.model);
+	// There is no default model, so a thinkingLevel alone could never run.
+	if (!choice || !model || typeof model.provider !== "string" || typeof model.id !== "string") {
+		return { ok: false, error: "strong.model must be {provider, id}" };
 	}
-	return { ok: true, settings };
+	const strong: ModelChoice = { model: { provider: model.provider, id: model.id } };
+	if (choice.thinkingLevel !== undefined) {
+		if (typeof choice.thinkingLevel !== "string") return { ok: false, error: "strong.thinkingLevel must be a string" };
+		strong.thinkingLevel = choice.thinkingLevel as ThinkingLevel;
+	}
+	if (choice.cacheRetention !== undefined) {
+		if (!CACHE_RETENTIONS.some((value) => value === choice.cacheRetention)) {
+			return { ok: false, error: "strong.cacheRetention must be none, short, or long" };
+		}
+		strong.cacheRetention = choice.cacheRetention as ModelChoice["cacheRetention"];
+	}
+	return { ok: true, settings: { strong } };
 }
 
 // The threshold floor exists because each compaction keeps a ~20k-token tail;
@@ -401,7 +323,6 @@ export function parseCustomModelOverridesBody(
 }
 
 export const SETTINGS_SECTIONS = {
-	chat: parseSettingsBody,
 	agent: parseAgentSettingsBody,
 	appearance: parseAppearanceSettingsBody,
 	graph: parseGraphSettingsBody,

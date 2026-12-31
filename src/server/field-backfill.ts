@@ -4,17 +4,14 @@ import { fieldTagging } from "../agent/subagents/extraction.ts";
 import { currentTaxonomy, fieldPathForId, tagClaims } from "./fields.ts";
 import { readFieldTags } from "../store/field-tags.ts";
 import { stores } from "./stores.ts";
-import { resolveRoleSpec } from "../core/settings-resolution.ts";
-import { piEngineForSpec } from "../agent/models.ts";
+import { appEngine } from "./engine.ts";
 
 export const FIELD_BACKFILL_BATCH = 40;
 // After the first batch has written the field-list prompt cache, later batches run this many at a time.
 const FIELD_BACKFILL_AT_ONCE = 3;
 
-function classify(claims: readonly ClaimToClassify[], fieldList: string): Promise<Record<string, string>> {
-	const spec = resolveRoleSpec("extractor", stores.settingsStore.readSettings());
-	if (!spec) return Promise.reject(new Error("no Light model is set"));
-	return classifyClaims({ claims, fieldList, engine: piEngineForSpec(spec, true) });
+async function classify(claims: readonly ClaimToClassify[], fieldList: string): Promise<Record<string, string>> {
+	return classifyClaims({ claims, fieldList, engine: appEngine() });
 }
 
 function untaggedClaims(): ClaimToClassify[] {

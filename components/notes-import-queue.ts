@@ -47,7 +47,7 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 					const [r] = await send(file);
 					if (!r) throw new Error("Invalid import response. Check the graph before retrying.");
 					if (!r.ok) {
-						const details = [r.provider, r.missing?.join(", "), r.slots?.join(", ")].filter(Boolean);
+						const details = [r.provider].filter(Boolean);
 						failures.set(index, `${r.filePath}: ${r.error}${r.code ? `\n${[r.code, ...details].join(" — ")}` : ""}`);
 					} else if (r.notice) notices.set(index, `${r.filePath}: ${r.notice}`);
 				} catch (error) {

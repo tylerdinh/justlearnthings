@@ -2,12 +2,9 @@ import * as crypto from "node:crypto";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type, type Static } from "typebox";
-import type { ModelRole } from "../../../config.ts";
 import {
 	ModelsNotConfiguredError,
 	ProviderKeyMissingError,
-	ROLE_SLOT,
-	type ModelSlotName,
 	type ProviderKeyMissing,
 } from "../../core/settings.ts";
 import type { PiEngine } from "../models.ts";
@@ -521,10 +518,10 @@ export function abortExtraction(chatId: string): boolean {
 export interface ExtractionModels {
 	/** Read fresh per stage call, so a settings change between stages applies. undefined when no
 	 *  model is configured; the front doors refuse before any stage runs. */
-	engineFor: (role: ModelRole) => PiEngine | undefined;
+	engine: () => PiEngine | undefined;
 	/** Returns the refusal when the provider's key is missing (null = run). Injected because the
 	 *  agent layer may not read the key store. */
-	providerKeyMissing?: (provider: string, tier: ModelSlotName) => ProviderKeyMissing | null;
+	providerKeyMissing?: (provider: string) => ProviderKeyMissing | null;
 }
 
 /** The transcript-token share of the extractor's context that each batch fills to. */
@@ -595,30 +592,21 @@ export function callUsage(usage: Usage): CallUsage {
 
 export function createExtractionPipeline(deps: ExtractionPipelineDeps): ExtractionPipeline {
 	const { chatStore, graphStore } = deps;
-	const stageEngine = (role: ModelRole): PiEngine | undefined => deps.engineFor(role);
-	const requireStageEngine = (role: ModelRole): PiEngine => {
-		const engine = stageEngine(role);
-		if (!engine) throw new Error(`no configured model for role "${role}" — set your model slots (settings → models)`);
+	const requireEngine = (): PiEngine => {
+		const engine = deps.engine();
+		if (!engine) throw new ModelsNotConfiguredError();
 		return engine;
 	};
-	function refuseIfStagesUnready(): void {
-		const stages: readonly [ModelRole, PiEngine | undefined][] = [
-			["extractor", stageEngine("extractor")],
-			["auditor", stageEngine("auditor")],
-		];
-		const missing = new Set<ModelSlotName>();
-		for (const [role, engine] of stages) if (!engine) missing.add(ROLE_SLOT[role]);
-		if (missing.size > 0) {
-			console.info(`[extraction] refused — no model configured for: ${[...missing].join(", ")}`);
-			throw new ModelsNotConfiguredError([...missing]);
+	function refuseIfUnready(): void {
+		const engine = deps.engine();
+		if (!engine) {
+			console.info("[extraction] refused — no model configured");
+			throw new ModelsNotConfiguredError();
 		}
-		// Surfaces the first offender only (extractor before auditor).
-		for (const [role, engine] of stages) {
-			const refusal = deps.providerKeyMissing?.(engine!.model.provider, ROLE_SLOT[role]);
-			if (refusal) {
-				console.info(`[extraction] refused — ${JSON.stringify(refusal)}`);
-				throw new ProviderKeyMissingError(refusal.provider, refusal.slots);
-			}
+		const refusal = deps.providerKeyMissing?.(engine.model.provider);
+		if (refusal) {
+			console.info(`[extraction] refused — ${JSON.stringify(refusal)}`);
+			throw new ProviderKeyMissingError(refusal.provider);
 		}
 	}
 	const runningExtractions = runs().running;
@@ -713,7 +701,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		const t0 = performance.now();
 
 		const findings = await runExtractor(
-			requireStageEngine("extractor"),
+			requireEngine(),
 			sourceId,
 			prompt,
 			new Set(graph.nodes.map((n) => n.id)),
@@ -741,7 +729,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		// The auditor never sees the source or the passages, so messageId is left out.
 		const review = prepareAuditorReview({ chatStore, graphStore, walkthroughStore: deps.walkthroughStore }, findings.propositions);
 		const auditResult = await runAuditor(
-			requireStageEngine("auditor"),
+			requireEngine(),
 			sourceId,
 			`Review these proposed findings against the supplied existing records. matches points from finding ids to candidateIds; candidates contains those records:\n\n` +
 				`${JSON.stringify(
@@ -854,7 +842,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		try {
 			const record = chatStore.getChat(chatId);
 			if (!record) throw new Error(`Chat not found: ${chatId}`);
-			refuseIfStagesUnready();
+			refuseIfUnready();
 			const covered = coverageOf(record.messages, graphStore.readCoverage(), chatId);
 			const failedOutputCalls = failedOutputCallIds(record.messages);
 			const scoped = scope?.messageIds;
@@ -982,7 +970,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		);
 		const t0 = performance.now();
 		const findings = await runNotesExtractor(
-			requireStageEngine("extractor"),
+			requireEngine(),
 			input.id,
 			prompt,
 			new Set(graph.nodes.map((n) => n.id)),
@@ -1002,7 +990,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		const t0 = performance.now();
 		const mergedStats: EmissionStats = { nodes: 0, chains: 0 };
 		try {
-			refuseIfStagesUnready();
+			refuseIfUnready();
 			// Each chunk is a standalone extract → audit → merge; an abort keeps earlier chunks merged.
 			const chunkTokens = EXTRACTION_BATCH_TOKENS;
 			const chunks = chunkNotes(input.text, chunkTokens);
@@ -1113,7 +1101,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		console.info(`[extraction ${jobKey}] walkthrough extractor starting (${view.split("\n").length} lines${digest === "" ? "" : `, digest ${digest.split("\n").length} lines`})`);
 		const t0 = performance.now();
 		const findings = await runNotesExtractor(
-			requireStageEngine("extractor"),
+			requireEngine(),
 			sourceId,
 			prompt,
 			new Set(graph.nodes.map((n) => n.id)),
@@ -1141,7 +1129,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 				console.info(`[extraction ${id}] chapter ${input.chapter + 1} already covered — no-op`);
 				return { nodes: 0, chains: 0 };
 			}
-			refuseIfStagesUnready();
+			refuseIfUnready();
 			const label = `${input.title} · chapter ${input.chapter + 1}`;
 			const chunks = chunkNotes(input.text, EXTRACTION_BATCH_TOKENS);
 			const stats: EmissionStats = { nodes: 0, chains: 0 };

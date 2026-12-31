@@ -1,6 +1,6 @@
 // Defined here, not in the server catalog, so client components never import server code.
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { BackgroundModelRole, ModelSlotName, ModelSlot } from "../settings.ts";
+import type { ModelChoice } from "../settings.ts";
 
 /** Costs are USD per 1M tokens. */
 export interface ModelCatalogEntry {
@@ -17,28 +17,10 @@ export interface ModelCatalogEntry {
 	maxTokens: number | null;
 }
 
-/** Resolved from the strong slot. An omitted thinking level is picked from the host's preference at engine build. */
-export interface CatalogDefaults {
-	model: { provider: string; id: string };
-	thinkingLevel?: ThinkingLevel;
-}
-
-/** Role override, then its tier slot. Null means no model, so that role's work is unavailable (no fallback model). */
-export type RolePins = Record<
-	BackgroundModelRole,
-	{ model: { provider: string; id: string }; thinkingLevel?: ThinkingLevel } | null
->;
-
-/** Null means that tier has no model. */
-export type SlotPins = Record<ModelSlotName, (ModelSlot & { model: { provider: string; id: string } }) | null>;
-
 export interface ModelCatalogResponse {
 	models: ModelCatalogEntry[];
-	/** Null when no default model is configured. */
-	defaults: CatalogDefaults | null;
-	rolePins: RolePins;
-	/** Per-role overrides are in rolePins, not here. */
-	slots: SlotPins;
+	/** The one model everything runs on. Null when none is chosen. */
+	choice: (ModelChoice & { model: { provider: string; id: string } }) | null;
 	/** Includes disconnected providers; a row does not imply the provider has selectable models. */
 	providers: CatalogProvider[];
 }

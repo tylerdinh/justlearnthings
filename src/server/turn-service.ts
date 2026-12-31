@@ -89,7 +89,7 @@ function enqueueExtraction(
 	const next = (queues.get(chatId) ?? Promise.resolve()).then(run).catch((err) => {
 		// Without a model or key the messages stay uncovered for a later run.
 		if (err instanceof ModelsNotConfiguredError) {
-			console.info(`[chat ${chatId}] extraction skipped — ${err.envelope.error} (missing: ${err.envelope.missing.join(", ")})`);
+			console.info(`[chat ${chatId}] extraction skipped — ${err.envelope.error}`);
 			return;
 		}
 		if (err instanceof ProviderKeyMissingError) {

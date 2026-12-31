@@ -1,18 +1,15 @@
 // Each PUT replaces one whole section; absent fields mean no override.
 // The static "prompts" sibling route takes precedence over this segment.
 
-import type { AgentSettings, ChatSettings, ModelsSettings } from "@/src/core";
+import type { AgentSettings, ModelsSettings } from "@/src/core";
 import {
 	SETTINGS_SECTIONS,
 	allSegmentPaths,
-	clampChatLevel,
 	clampModelsLevels,
-	effectiveSettings,
 	fileAccessConfigurationError,
 	promptOverrides,
 	readSettingsRecord,
 	refreshWorkerRequestAdmission,
-	validateChatSettings,
 	validateModelsSettings,
 	writeSettingsRecord,
 	type SettingsBodyResult,
@@ -41,18 +38,11 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	let agentHealed: AgentSettings | undefined;
 
 	// The parsers only check shapes; these check the catalog and prompt store.
-	if (section === "chat") {
-		const verdict = validateChatSettings(parsed.settings as ChatSettings);
-		if (!verdict.ok) {
-			return Response.json({ error: verdict.error, supported: verdict.supported }, { status: 400 });
-		}
-	}
-	// Unchanged saved models may stay while unavailable, so each slot can be
-	// repaired on its own.
+	// An unchanged saved model may stay while unavailable.
 	if (section === "models") {
 		const verdict = validateModelsSettings(parsed.settings as ModelsSettings, record.models);
 		if (!verdict.ok) {
-			return Response.json({ error: verdict.error, supported: verdict.supported }, { status: 400 });
+			return Response.json({ error: verdict.error }, { status: 400 });
 		}
 	}
 	if (section === "agent") {
@@ -75,13 +65,11 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	// A pinned thinking level clamps to the model's nearest supported level
 	// instead of failing, so model swaps never error.
 	const sectionOut =
-		section === "chat"
-			? clampChatLevel(parsed.settings as ChatSettings, effectiveSettings().models.strong)
-			: section === "models"
-				? clampModelsLevels(parsed.settings as ModelsSettings)
-				: section === "agent" && agentHealed
-					? agentHealed
-					: parsed.settings;
+		section === "models"
+			? clampModelsLevels(parsed.settings as ModelsSettings)
+			: section === "agent" && agentHealed
+				? agentHealed
+				: parsed.settings;
 
 	const next = { ...record, [section]: sectionOut };
 	const stored = writeSettingsRecord(next);

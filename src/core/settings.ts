@@ -1,11 +1,10 @@
-// Absent keys resolve to FACTORY_SETTINGS, except models: there are no factory pins, so unset resolves empty.
+// Absent keys resolve to FACTORY_SETTINGS, except the model: there is no factory choice, so unset resolves empty.
 // Browser-safe: no node imports.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { CacheRetention } from "@earendil-works/pi-ai";
 import { AUTH_PROVIDER_KEYS } from "./auth-keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
-import type { ModelRole } from "../../config.ts";
 import { isSearchEngineId, type SearchEngineId } from "./search.ts";
 import { isDictationLanguage, type DictationLanguage } from "./dictation.ts";
 import { parseFileAccessSettings, type FileAccessSettings } from "./file-access.ts";
@@ -13,28 +12,6 @@ import type { KeyAction } from "./keyboard.ts";
 
 // Bump only for breaking shape changes; added fields never bump.
 export const CURRENT_SETTINGS_VERSION = 1;
-
-// Prober/teacher stay out: the chat's model picker controls them.
-export const BACKGROUND_MODEL_ROLES = [
-	"researcher",
-	"demoBuilder",
-	"visualMaker",
-	"extractor",
-	"auditor",
-	// Runs in the foreground; listed only for its agent.models override.
-	"sideQuestion",
-] as const;
-
-export type BackgroundModelRole = (typeof BACKGROUND_MODEL_ROLES)[number];
-
-// Each field is independent; an absent field falls back to the role's slot.
-export interface RoleModelOverride {
-	model?: { provider: string; id: string };
-	thinkingLevel?: ThinkingLevel;
-}
-
-export const MODEL_SLOTS = ["strong", "cheap", "vision"] as const;
-export type ModelSlotName = (typeof MODEL_SLOTS)[number];
 
 // For unset levels only: the first entry the model supports. Explicit levels
 // never consult this; they clamp via pi's clampThinkingLevel on model switches.
@@ -60,27 +37,23 @@ export interface ModelsNotConfigured {
 	/** Safe to render as-is. */
 	error: string;
 	code: typeof MODELS_NOT_CONFIGURED_CODE;
-	/** Slot tiers the refused action needs and found unset. */
-	missing: ModelSlotName[];
 }
-export function modelsNotConfigured(missing: ModelSlotName[]): ModelsNotConfigured {
-	return {
-		error: "No model configured — set up your models first",
-		code: MODELS_NOT_CONFIGURED_CODE,
-		missing,
-	};
+export const NO_MODEL_MESSAGE = "Choose a model in Settings → Models.";
+// Jobs saved before there was one model carry this text.
+const OLD_NO_MODEL_MESSAGE = "No model configured — set up your models first";
+export function modelsNotConfigured(): ModelsNotConfigured {
+	return { error: NO_MODEL_MESSAGE, code: MODELS_NOT_CONFIGURED_CODE };
 }
 
-// The UI shows refused work as info, not an error, by matching this prefix.
+// The UI shows refused work as info, not an error, by matching the text.
 export function isModelsRefusal(error: string | undefined): boolean {
-	return !!error && error.startsWith(modelsNotConfigured([]).error);
+	return !!error && (error.startsWith(NO_MODEL_MESSAGE) || error.startsWith(OLD_NO_MODEL_MESSAGE));
 }
 export class ModelsNotConfiguredError extends Error {
-	readonly envelope: ModelsNotConfigured;
-	constructor(missing: ModelSlotName[]) {
-		super(modelsNotConfigured(missing).error);
+	readonly envelope = modelsNotConfigured();
+	constructor() {
+		super(NO_MODEL_MESSAGE);
 		this.name = "ModelsNotConfiguredError";
-		this.envelope = modelsNotConfigured(missing);
 	}
 }
 
@@ -92,19 +65,16 @@ export interface ProviderKeyMissing {
 	error: string;
 	code: typeof PROVIDER_KEY_MISSING_CODE;
 	provider: string;
-	/** Slot tiers the refused action resolves to that provider. */
-	slots: ModelSlotName[];
 }
 // The matcher keys on this tail because the label prefix varies by provider.
 const PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings → Keys";
 const CLAUDE_CODE_UNAVAILABLE = "Claude Code is unavailable. Enable and set it up in Settings → Providers.";
-export function providerKeyMissing(provider: string, slots: ModelSlotName[]): ProviderKeyMissing {
+export function providerKeyMissing(provider: string): ProviderKeyMissing {
 	const label = AUTH_PROVIDER_KEYS.find((p) => p.id === provider)?.label ?? provider;
 	return {
 		error: provider === CLAUDE_CODE_PROVIDER ? CLAUDE_CODE_UNAVAILABLE : `No ${label} ${PROVIDER_KEY_MISSING_TAIL}`,
 		code: PROVIDER_KEY_MISSING_CODE,
 		provider,
-		slots,
 	};
 }
 export function isProviderKeyRefusal(error: string | undefined): boolean {
@@ -112,8 +82,8 @@ export function isProviderKeyRefusal(error: string | undefined): boolean {
 }
 export class ProviderKeyMissingError extends Error {
 	readonly envelope: ProviderKeyMissing;
-	constructor(provider: string, slots: ModelSlotName[]) {
-		const envelope = providerKeyMissing(provider, slots);
+	constructor(provider: string) {
+		const envelope = providerKeyMissing(provider);
 		super(envelope.error);
 		this.name = "ProviderKeyMissingError";
 		this.envelope = envelope;
@@ -122,18 +92,18 @@ export class ProviderKeyMissingError extends Error {
 
 export const CACHE_RETENTIONS = ["none", "short", "long"] as const satisfies readonly CacheRetention[];
 
-// Configured only when model is present; a level-only slot resolves as unset.
-export interface ModelSlot {
+// Configured only when model is present; a level alone resolves as unset.
+export interface ModelChoice {
 	/** Absent leaves Pi/environment behavior unchanged. */
 	cacheRetention?: CacheRetention;
 	model?: { provider: string; id: string };
 	thinkingLevel?: ThinkingLevel;
 }
 
+// The whole app runs on one model (ADR 0006). It's saved as `strong`, its name when there were
+// three, so older settings load as they are.
 export interface ModelsSettings {
-	strong?: ModelSlot;
-	cheap?: ModelSlot;
-	vision?: ModelSlot;
+	strong?: ModelChoice;
 }
 
 // Budget fallbacks only; custom endpoint pricing is unknown.
@@ -207,22 +177,10 @@ export function customProviderUsable(
 	return Boolean(cp?.baseUrl);
 }
 
-// First-run gate: there are no default models, so chats wait until every slot has one.
-export function slotsConfigured(models: ModelsSettings | undefined): boolean {
-	return Boolean(models?.strong?.model && models?.cheap?.model && models?.vision?.model);
+// First-run gate: there is no default model, so chats wait until one is chosen.
+export function modelConfigured(models: ModelsSettings | undefined): boolean {
+	return Boolean(models?.strong?.model);
 }
-
-export const ROLE_SLOT: Readonly<Record<ModelRole, ModelSlotName>> = {
-	prober: "strong",
-	teacher: "strong",
-	researcher: "cheap",
-	demoBuilder: "cheap",
-	extractor: "cheap",
-	auditor: "cheap",
-	visualMaker: "vision",
-	pdfReader: "vision",
-	sideQuestion: "strong",
-};
 
 // Downloads the user can replace with their own copy (Settings → Tools).
 export const TOOL_ITEMS = ["latex", "videoPython", "ffmpeg", "dictationPython", "dictationModel"] as const;
@@ -258,7 +216,6 @@ export interface DictationSettings {
 export interface AgentSettings {
 	/** Background-worker request cap; conversations bypass it. Positive safe integers, never clamped. */
 	workerRequestConcurrency?: number;
-	models?: Partial<Record<BackgroundModelRole, RoleModelOverride>>;
 	/** Absent key = enabled. No per-chat override. */
 	tools?: Record<string, boolean>;
 	/** A key alone activates its engine; this only pins a preference, and the
@@ -366,7 +323,7 @@ export interface UserSettings {
 	[key: string]: unknown;
 }
 
-// No factory models: slots stay empty until the user picks. Tools default on
+// No factory model: it stays empty until the user picks. Tools default on
 // and prompt overrides off, hence their absence here.
 export interface FactorySettings {
 	version: number;
@@ -429,40 +386,18 @@ const THINKING_LEVELS: readonly ThinkingLevel[] = [
 	"max",
 ];
 
-function sanitizeRoleOverride(raw: unknown): RoleModelOverride | undefined {
-	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-	const r = raw as Record<string, unknown>;
-	const out: RoleModelOverride = {};
-	if (
-		typeof r.model === "object" &&
-		r.model !== null &&
-		!Array.isArray(r.model) &&
-		typeof (r.model as Record<string, unknown>).provider === "string" &&
-		typeof (r.model as Record<string, unknown>).id === "string"
-	) {
-		out.model = {
-			provider: (r.model as { provider: string }).provider,
-			id: (r.model as { id: string }).id,
-		};
-	}
-	if (typeof r.thinkingLevel === "string" && THINKING_LEVELS.includes(r.thinkingLevel as ThinkingLevel)) {
-		out.thinkingLevel = r.thinkingLevel as ThinkingLevel;
-	}
-	return Object.keys(out).length ? out : undefined;
-}
-
 function sanitizeModels(raw: Record<string, unknown>): ModelsSettings {
-	const out: ModelsSettings = {};
-	for (const slot of MODEL_SLOTS) {
-		const cleaned: ModelSlot = sanitizeRoleOverride(raw[slot]) ?? {};
-		const value = raw[slot];
-		if (value && typeof value === "object" && !Array.isArray(value)) {
-			const retention = (value as Record<string, unknown>).cacheRetention;
-			if (CACHE_RETENTIONS.includes(retention as CacheRetention)) cleaned.cacheRetention = retention as CacheRetention;
-		}
-		if (Object.keys(cleaned).length) out[slot] = cleaned;
+	const value = raw.strong;
+	if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
+	const r = value as Record<string, unknown>;
+	const out: ModelChoice = {};
+	const model = r.model as Record<string, unknown> | null | undefined;
+	if (model && typeof model === "object" && typeof model.provider === "string" && typeof model.id === "string") {
+		out.model = { provider: model.provider, id: model.id };
 	}
-	return out;
+	if (THINKING_LEVELS.includes(r.thinkingLevel as ThinkingLevel)) out.thinkingLevel = r.thinkingLevel as ThinkingLevel;
+	if (CACHE_RETENTIONS.includes(r.cacheRetention as CacheRetention)) out.cacheRetention = r.cacheRetention as CacheRetention;
+	return Object.keys(out).length ? { strong: out } : {};
 }
 
 function positiveInt(value: unknown): number | undefined {
@@ -547,16 +482,6 @@ function sanitizeAgent(raw: Record<string, unknown>): AgentSettings {
 	// Invalid disk values drop: absence resolves to 8, never a silent clamp.
 	if (typeof raw.workerRequestConcurrency === "number" && Number.isSafeInteger(raw.workerRequestConcurrency) && raw.workerRequestConcurrency > 0) {
 		out.workerRequestConcurrency = raw.workerRequestConcurrency;
-	}
-	if (raw.models !== null && typeof raw.models === "object" && !Array.isArray(raw.models)) {
-		const models: Partial<Record<BackgroundModelRole, RoleModelOverride>> = {};
-		for (const [role, override] of Object.entries(raw.models as Record<string, unknown>)) {
-			if ((BACKGROUND_MODEL_ROLES as readonly string[]).includes(role)) {
-				const cleaned = sanitizeRoleOverride(override);
-				if (cleaned) models[role as BackgroundModelRole] = cleaned;
-			}
-		}
-		if (Object.keys(models).length) out.models = models;
 	}
 	const tools = sanitizeBooleanMap(raw.tools);
 	if (tools) out.tools = tools;
@@ -676,8 +601,7 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 		out.appearance = sanitizeAppearance(r.appearance as Record<string, unknown>);
 	}
 	if (r.models !== null && typeof r.models === "object" && !Array.isArray(r.models)) {
-		const models = sanitizeModels(r.models as Record<string, unknown>);
-		if (Object.keys(models).length) out.models = models;
+		out.models = sanitizeModels(r.models as Record<string, unknown>);
 	}
 	if (r.customProvider !== null && typeof r.customProvider === "object" && !Array.isArray(r.customProvider)) {
 		out.customProvider = sanitizeCustomProvider(r.customProvider as Record<string, unknown>);

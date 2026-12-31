@@ -70,7 +70,7 @@ If [Claude Code](claude-code.md) is installed and signed in, there is nothing to
 - **[Claude Code](claude-code.md):** use a separately installed and authenticated CLI. Its own configuration controls routing and billing; this is not a subscription-only guarantee.
 - **[Custom endpoint](custom-providers.md):** connect one OpenAI-compatible server, including a local model server. Just Learn Things does not install or download models.
 
-Choose **Strong**, **Cheap**, and **Vision** models in Settings. Apart from Claude Code's, there are no factory model selections. New sessions start with Strong; background roles use their assigned slots or role overrides. A model selected inside an existing session belongs to that session and does not change background-role choices.
+Choose one model in **Settings → Models**. It does everything: teaching, background work, and reading pictures and handwriting, so the list shows only models that read images. Apart from Claude Code's, no model is chosen for you. The model menu inside a session changes the same choice, for the whole app.
 
 Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key.
 

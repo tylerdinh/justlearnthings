@@ -8,8 +8,6 @@ import {
 	type VideoRecord, type VideoScene, type VideoScript, type VideoSettings, type VideoStep, type VideoSummary, type VideoTiming,
 } from "../core/videos.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
-import { resolveRoleSpec } from "../core/settings-resolution.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { keepEdits, writeScript } from "../agent/video/writer.ts";
 import { clarityFeedback, reviewClarity } from "../agent/video/clarity.ts";
 import { FatalToolError, LayoutCapError, codeScenes, codeScenesInParallel, sceneHeader, writeSharedPart, type CoderTools, type SceneCoderTools, type SharedPart } from "../agent/video/coder.ts";
@@ -17,6 +15,7 @@ import { reviewScreenshots } from "../agent/video/reviewer.ts";
 import { getHeadless } from "../agent/subagents/headless.ts";
 import { withStallRetry } from "../agent/video/stall-retry.ts";
 import { assertPlainFolders, assertPlainTree, claimVideoFiles, deleteVideo as deleteVideoDir, listVideos, newVideoId, plainFileInside, projectPaths, readPlainFile, readVideo, videoDir, videoFilePath, writeVideo, type ProjectPaths } from "../store/videos.ts";
+import { appEngine, readsImages } from "./engine.ts";
 import { gatherSources, type GatheredSources } from "./video-sources.ts";
 import { addCaptions, frameTimes, generateNarration, joinVideo, refreshSceneHeader, runFfmpeg, renderScene } from "./video-media.ts";
 import { checkSandbox, removeWritten, runSandboxed, SandboxError, toolsRoot } from "./video-sandbox.ts";
@@ -46,13 +45,7 @@ export const PROGRESS = {
 	captions: "Adding captions",
 } as const;
 
-type Role = "teacher" | "pdfReader";
 export const CLARITY_READS = 3;
-
-function engineFor(role: Role): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
-	return spec ? piEngineForSpec(spec, true) : undefined;
-}
 
 // globalThis: Next dev gives each route its own module copy.
 
@@ -304,7 +297,7 @@ async function pipeline(ctx: RunCtx, from: VideoStep): Promise<void> {
 		const work = path.join(/* turbopackIgnore: true */ videoDir(id), "intermediate");
 		fs.mkdirSync(work, { recursive: true });
 		await checkSandbox(videoPython(), { writeDir: work, signal: ctx.signal, onChild: ctx.onChild, ...ownSandbox() });
-		const main = () => { const e = engineFor("teacher"); if (!e) throw new Error("Set a Main model in Settings → Models."); return withStallRetry(e); };
+		const main = () => withStallRetry(appEngine());
 		let record = read(id)!;
 		const runPython = (paths: ProjectPaths) => async (code: string) => {
 			fs.mkdirSync(paths.intermediate, { recursive: true });
@@ -710,9 +703,9 @@ function makeCoderTools(record: VideoRecord, paths: ProjectPaths, ctx: RunCtx, p
 			try { pngs = fs.readdirSync(review).filter((n) => n.endsWith(".png")).sort().map((n) => path.join(review, n)).filter((p) => !claimed.has(p)); } catch { /* none */ }
 			let frames: (string | { png: string; note: string })[] = [...noted, ...pngs];
 			if (frames.length === 0 && !part) frames = await timed(record.id, "cue_frames", undefined, cueFrames);
-			const vision = engineFor("pdfReader");
-			if (!vision || !vision.model.input.includes("image")) return `${frames.length} screenshots captured; no Vision model that reads images is set, so nobody reviewed them.`;
-			return reviewScreenshots(frames, { engine: withStallRetry(vision), kind: record.kind, legend: record.script?.legend, signal: ctx.signal, onStep: usageInto(record.id, "reviewer") });
+			const engine = appEngine();
+			if (!readsImages(engine)) return `${frames.length} screenshots captured; the model can't read images, so nobody reviewed them.`;
+			return reviewScreenshots(frames, { engine: withStallRetry(engine), kind: record.kind, legend: record.script?.legend, signal: ctx.signal, onStep: usageInto(record.id, "reviewer") });
 		},
 		loadCheck: async (code) => {
 			const header = sceneHeader({ toolsRoot: toolsRoot(), durations: paths.durations, kind: record.kind });

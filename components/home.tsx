@@ -102,8 +102,8 @@ export function Home({
 			setSetupOpen(true);
 			return;
 		}
-		const strong = catalog?.slots.strong?.model;
-		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) {
+		const model = catalog?.choice?.model;
+		if (selectedModelUnavailable(catalog, model ? `${model.provider}:${model.id}` : undefined)) {
 			openModelPicker();
 			return; // Preserve the draft and never create an orphan session.
 		}
@@ -116,7 +116,7 @@ export function Home({
 		setStartError(false);
 		try {
 			// Picks ride the creation as graphContext (a separate message before the learner's first), so the prompt stays the learner's own words.
-			const target = await starterRef.current.start({ title: t }, fetch, JSON.stringify(catalog?.slots.strong));
+			const target = await starterRef.current.start({ title: t }, fetch, JSON.stringify(catalog?.choice));
 			router.push(target);
 		} catch {
 			startingRef.current = false;
@@ -141,7 +141,7 @@ export function Home({
 							onClick={() => setSetupOpen(true)}
 							className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors duration-100 hover:bg-jlt-hover"
 						>
-							Set up your models
+							Choose a model
 						</button>
 					)}
 				</div>

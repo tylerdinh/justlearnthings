@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatSettings, ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
+import type { ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
 import { ModelMenuList, ThinkingMenuList } from "@/components/settings/model-menu";
-import { composeSlotModel } from "@/components/settings/slot-model";
+import { composeModelChoice, emptyModelsNote } from "@/components/settings/model-choice";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { isInputShortcutScopeEligible } from "@/components/interaction-scope";
@@ -22,38 +22,23 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
 	return new Map(catalog.models.flatMap((m) => m.contextWindow === null ? [] : [[`${m.provider}:${m.id}`, m.contextWindow] as const]));
 }
 
-/**
- * With a chatId, reads and writes that session's own settings (a legacy record without settings displays the strong slot).
- * Without one (home, /chat/new), it edits the strong slot, which is the new-session default.
- */
-export function ModelControl({ chatId, onModelChange }: { chatId?: string; onModelChange?: (model: string | undefined) => void }) {
+/** The app's one model and its thinking level. A change applies everywhere, from the next message on. */
+export function ModelControl({ onModelChange }: { onModelChange?: (model: string | undefined) => void }) {
 	const { catalog, refresh } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | undefined>();
-	// A successful read with no settings is a legacy session; undefined
-	// means no session record is known yet, not permission to inherit Strong.
-	const [session, setSession] = useState<{ settings?: ChatSettings }>();
 	const [open, setOpen] = useState<"model" | "thinking" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const interactions = useInteractionLayers();
 
-	// Chat mode reads the session record and the models section (the display fallback for a legacy session).
 	const readRecord = useCallback(() => {
-		if (chatId) {
-			fetch(`/api/chats/${chatId}?view=settings`)
-				.then((r) => { if (!r.ok) throw new Error(`session read failed: ${r.status}`); return r.json() as Promise<{ settings?: ChatSettings }>; })
-				.then((body) => setSession({ settings: body.settings }))
-				.catch(() => {
-					/* stays read-only */
-				});
-		}
 		fetch("/api/settings")
 			.then((r) => r.json() as Promise<{ settings: { models?: ModelsSettings } | null }>)
 			.then((body) => setModels(body.settings?.models ?? undefined))
 			.catch(() => {
 				/* stays read-only ("—" triggers, closed menus) */
 			});
-	}, [chatId]);
+	}, []);
 
 	useEffect(() => {
 		readRecord();
@@ -63,20 +48,13 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 		if (section === "models") readRecord();
 	});
 
-	// An unresolved or failed record read must not show the global strong model as this session's (the Send guard reads this too).
-	const strong = models?.strong;
-	const override: ChatSettings | undefined = chatId
-		? session ? {
-				model: session.settings?.model ?? strong?.model,
-				thinkingLevel: session.settings?.thinkingLevel ?? strong?.thinkingLevel,
-			} : undefined
-		: strong;
-	const effectiveId = override?.model?.id;
-	const effectiveProvider = override?.model?.provider;
+	const choice = models?.strong;
+	const effectiveId = choice?.model?.id;
+	const effectiveProvider = choice?.model?.provider;
 	useEffect(() => {
 		onModelChange?.(effectiveProvider && effectiveId ? `${effectiveProvider}:${effectiveId}` : undefined);
 	}, [effectiveProvider, effectiveId, onModelChange]);
-	const storedLevel = override?.thinkingLevel;
+	const storedLevel = choice?.thinkingLevel;
 	const entry = catalog?.models.find(
 		(m) => m.id === effectiveId && m.provider === effectiveProvider,
 	);
@@ -103,7 +81,6 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 		};
 	}, [open, interactions]);
 
-	// composeSlotModel preserves the other slots and the strong slot's other field.
 	const save = useCallback(
 		async (next: ModelsSettings) => {
 			setError(null);
@@ -132,41 +109,11 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 		[],
 	);
 
-	// The server clamps the level, so show the response. No notifySettingsSaved: only this session's record changed.
-	const saveChat = useCallback(
-		async (next: ChatSettings) => {
-			setError(null);
-			try {
-				const res = await fetch(`/api/chats/${chatId}/settings`, {
-					method: "PUT",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(next),
-				});
-				if (!res.ok) {
-					const body = (await res.json().catch(() => ({}))) as { error?: string };
-					setError(body.error ?? `settings rejected (${res.status})`);
-					return;
-				}
-				const stored = (await res.json().catch(() => null)) as { settings?: ChatSettings } | null;
-				setSession({ settings: stored?.settings ?? next });
-				setOpen(null);
-			} catch {
-				setError("Could not reach the server — try again.");
-			}
-		},
-		[chatId],
-	);
-
 	const apply = useCallback(
 		(provider: string, id: string, level: ThinkingLevel | undefined) => {
-			if (chatId) {
-				void saveChat({ model: { provider, id }, thinkingLevel: level });
-			} else {
-				// Empty string means no level.
-				void save(composeSlotModel(models, "strong", provider, id, level ?? ""));
-			}
+			void save(composeModelChoice(models, provider, id, level));
 		},
-		[chatId, models, save, saveChat],
+		[models, save],
 	);
 
 	useEffect(() => {
@@ -251,7 +198,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 						effectiveId={effectiveId}
 						effectiveProvider={effectiveProvider}
 						onPick={pickModel}
-						footer={catalog && catalog.models.length === 0 ? "No models — add a provider key in Keys" : undefined}
+						footer={emptyModelsNote(catalog?.models)}
 					/>
 				</MenuShell>
 			)}

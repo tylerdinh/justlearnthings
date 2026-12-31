@@ -22,7 +22,7 @@ Output is excluded; one-hour writes are a subset of writes and are not counted t
 
 ## Prompt-cache retention
 
-Under **Settings → Models → Show advanced settings**, each Strong/Cheap/Vision slot has a **Cache** dropdown. Hiding advanced settings does not reset it.
+**Settings → Models → Show advanced settings** has a **Cache** dropdown. Hiding advanced settings does not reset it.
 
 | Choice | Request behavior |
 | --- | --- |
@@ -33,7 +33,7 @@ Under **Settings → Models → Show advanced settings**, each Strong/Cheap/Visi
 
 These are **provider-dependent preferences**, not fixed-duration or cache-hit promises. Some adapters ignore them, subscription transports may omit them, and custom endpoints may reject unsupported parameters. Just Learn Things does not retry with a different preference.
 
-Sessions inherit Strong's retention preference while keeping their own model choices. Background roles inherit their assigned slot's preference, even with a model override; summarization uses the conversation preference. Changes apply at the next model request, including an existing loop, without altering an in-flight call or issuing warm-up calls. Explicit choices override Pi's retention environment preference; Pi default removes the explicit choice.
+The preference applies to sessions, side questions, summaries and a session's background work. Changes apply at the next model request, including an existing loop, without altering an in-flight call or issuing warm-up calls. Explicit choices override Pi's retention environment preference; Pi default removes the explicit choice.
 
 For supported Anthropic routes, Short/Long map to five minutes/one hour, with cache writes costing 1.25×/2× ordinary input; reads use discounted cache-read pricing. Longer retention can help across pauses but cost more for a single call or short job. Other providers differ. Consult [Anthropic caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [OpenAI caching](https://developers.openai.com/api/docs/guides/prompt-caching) for current mappings/prices.
 

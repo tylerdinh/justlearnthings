@@ -5,8 +5,8 @@ Just Learn Things can use an externally installed **Claude Code CLI** as a model
 ## Set up
 
 1. [Install and authenticate Claude Code](https://code.claude.com/docs/en/setup) outside Just Learn Things, on **the machine running the Just Learn Things server**, under its OS user. No always-running CLI process is needed.
-2. Open Just Learn Things. If no models are chosen yet and no other provider is connected, it starts on Claude Code by itself: `opus` for Main, `haiku` for Light and `sonnet` for Vision. There is no key to enter. If it was open already, click **Connect Claude** in the setup dialog. When Claude Code isn't found there, the dialog shows the command that installs it and the command that signs in, for the server's system. The Claude desktop app is not Claude Code and is not looked for.
-3. Change the models in Settings: `opus`, `sonnet`, `haiku`, or `fable`. These are CLI aliases, not pinned underlying versions.
+2. Open Just Learn Things. If no model is chosen yet and no other provider is connected, it starts on Claude Code by itself, with `opus`. There is no key to enter. If it was open already, click **Connect Claude** in the setup dialog. When Claude Code isn't found there, the dialog shows the command that installs it and the command that signs in, for the server's system. The Claude desktop app is not Claude Code and is not looked for.
+3. Change the model in Settings: `opus`, `sonnet`, `haiku`, or `fable`. These are CLI aliases, not pinned underlying versions.
 
 The app looks for the executable in the server's `PATH`, the native installer's folder, Homebrew, npm's global folder, WinGet's folders, Nix, Volta, Bun, pnpm, and the Node versions of nvm, fnm, asdf and mise, because an app opened from the desktop doesn't get a terminal's `PATH`. On Windows it runs `claude.exe`, also from inside an npm install, never `claude.cmd`. The installer there doesn't always add its folder (`.local\bin` in the home folder) to `PATH`, so a terminal may not know `claude` although the app finds it: the app's messages then name the file in full.
 
@@ -44,7 +44,7 @@ Abort terminates the child and active stream. Cancelling a queued tool request p
 
 ## Usage and troubleshooting
 
-Tokens come from CLI stream usage, including cache counts (5-minute and 1-hour cache writes). A model slot's cache retention sets the CLI's cache lifetime: short is 5 minutes, long is 1 hour, none turns caching off; unset keeps the CLI's own (1 hour on a Claude subscription). A best-effort local CLI query may report an effective context budget; it can be lower than the nominal model window because of CLI auto-compaction. Missing metadata leaves the maximum unknown, not guessed.
+Tokens come from CLI stream usage, including cache counts (5-minute and 1-hour cache writes). The model's cache retention sets the CLI's cache lifetime: short is 5 minutes, long is 1 hour, none turns caching off; unset keeps the CLI's own (1 hour on a Claude subscription). A best-effort local CLI query may report an effective context budget; it can be lower than the nominal model window because of CLI auto-compaction. Missing metadata leaves the maximum unknown, not guessed.
 
 Dollar costs remain **unpriced** and menus say **CLI billing**. Just Learn Things does not import successful CLI result-line dollar totals; internal zero rates are placeholders, not free inference. Check actual charges and entitlements independently. See [accounting](compaction-accounting.md).
 

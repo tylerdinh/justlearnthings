@@ -8,11 +8,10 @@ import {
 } from "../core/walkthroughs.ts";
 import { pronunciationsForText } from "../core/pronunciations.ts";
 import { accumulateJobUsage, piUsageToStep } from "../core/contracts/jobs.ts";
-import { extractionEnabled, resolveRoleSpec } from "../core/settings-resolution.ts";
+import { extractionEnabled } from "../core/settings-resolution.ts";
 import { ModelsNotConfiguredError, ProviderKeyMissingError } from "../core/settings.ts";
 import { deleteSourcesTraces, type ChatDeleteMode } from "../core/graph-deletion.ts";
 import { abortExtraction } from "../agent/subagents/extraction.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { writeWalkthrough, type WriterClaim, type WriterSource } from "../agent/walkthrough/writer.ts";
 import { openPdfBytes, pdfExtract } from "../agent/subagents/pdf-ops.ts";
 import { MAX_UPLOAD_BYTES, sniffFileKind } from "../store/practice.ts";
@@ -20,6 +19,7 @@ import {
 	chapterAudioDir, claimWalkthroughFiles, deleteWalkthroughRecord, listWalkthroughRecords, newWalkthroughId, readWalkthrough,
 	stageWalkthroughUpload, sweepStagedWalkthroughUploads, walkthroughDir, walkthroughFilePath, writeWalkthrough as saveRecord,
 } from "../store/walkthroughs.ts";
+import { appEngine } from "./engine.ts";
 import { extractPptx } from "./video-sources.ts";
 import { narrateScenes } from "./video-media.ts";
 import { refreshRuntimeStatus, runtimeStatus } from "./runtime/setup.ts";
@@ -31,7 +31,6 @@ export const WALKTHROUGH_SOURCE_CAP = 60_000;
 const MAX_LINKED_CLAIMS = 200;
 /** Long enough for a long chapter on a slow processor. */
 const CHAPTER_NARRATION_TIMEOUT_MS = 20 * 60_000;
-const NO_MAIN = "Set a Main model in Settings → Models.";
 
 export class WalkthroughInputError extends Error {}
 
@@ -61,11 +60,6 @@ function run(id: string, work: (signal: AbortSignal) => Promise<void>): void {
 function reconcile(r: WalkthroughRecord): WalkthroughRecord {
 	if (r.status === "writing" && !W.running.has(r.id)) return save({ ...r, status: "failed", progress: undefined, error: { message: "Interrupted. Try again." } });
 	return r;
-}
-
-function engineFor(role: "teacher"): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
-	return spec ? piEngineForSpec(spec, true) : undefined;
 }
 
 /** Ends `from` and starts `to`: the step times the progress screen shows. */
@@ -184,8 +178,7 @@ async function generate(id: string, signal: AbortSignal): Promise<void> {
 	try {
 		const r = read(id);
 		if (!r) return;
-		const engine = engineFor("teacher");
-		if (!engine) throw new Error(NO_MAIN);
+		const engine = appEngine();
 		const config = r.config;
 		const claims = linkedClaims(config.topics.flatMap((t) => t.claimIds)).slice(0, MAX_LINKED_CLAIMS);
 		const sources = capTexts(await Promise.all(config.sources.map(async (f) => ({ name: f.name, text: await fileText(id, f) }))), WALKTHROUGH_SOURCE_CAP);

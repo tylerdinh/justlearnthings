@@ -1,23 +1,18 @@
 "use client";
 // Only provider keys count (tool keys like Deepgram unlock no models). The keys pill takes precedence
-// over the models setup CTA, since model pickers list only what keys unlock.
+// over the model setup CTA, since model pickers list only what keys unlock.
 
 import { useEffect, useState } from "react";
-import { MODEL_SLOTS, type ModelCatalogResponse } from "@/src/core";
+import type { ModelCatalogResponse } from "@/src/core";
 import { useModelCatalog } from "@/components/model-catalog";
 
-/** Completeness is saved identity, not current provider availability. */
-export function savedSlotsConfigured(slots: ModelCatalogResponse["slots"] | undefined): boolean {
-	return MODEL_SLOTS.every((slot) => !!slots?.[slot]?.model);
-}
-
-/** Keep the last known completeness during connection invalidation, but
- * follow ordinary slot repairs as soon as their shared snapshot arrives. */
+/** Whether a model is chosen, not whether its provider is available. Keeps the last known answer
+ *  while a connection change reloads the catalog. */
 export function useModelSetup(initialConfigured: boolean) {
 	const { catalog } = useModelCatalog();
 	const [lastConfigured, setLastConfigured] = useState(initialConfigured);
-	const configured = catalog ? savedSlotsConfigured(catalog.slots) : lastConfigured;
-	useEffect(() => { if (catalog) setLastConfigured(savedSlotsConfigured(catalog.slots)); }, [catalog]);
+	const configured = catalog ? !!catalog.choice : lastConfigured;
+	useEffect(() => { if (catalog) setLastConfigured(!!catalog.choice); }, [catalog]);
 	return { catalog, configured, zeroKeys: catalog ? !catalog.providers.some((p) => p.keyPresent) : false };
 }
 

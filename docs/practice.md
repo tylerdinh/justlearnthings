@@ -12,7 +12,7 @@ Fix or clear highlighted fields before submitting. Leave both fields empty to sk
 
 ## Working on paper
 
-Write one final value in the answer box and include the units in their own box when provided. Upload a PDF or photos of your work. The vision model transcribes the answer. The app checks the number using the same rules as for typed answers.
+Write one final value in the answer box and include the units in their own box when provided. Upload a PDF or photos of your work. The model transcribes the answer. The app checks the number using the same rules as for typed answers.
 
 If the reader reports an unclear answer or conflicting final answers, grading pauses. Remove the affected upload, add a clearer copy showing one final answer and select **Grade my work** again. Keep the other pages in the submission.
 

@@ -23,9 +23,7 @@ interface ImportResult {
 	stats?: EmissionStats;
 	error?: string;
 	code?: typeof MODELS_NOT_CONFIGURED_CODE | typeof PROVIDER_KEY_MISSING_CODE;
-	missing?: string[];
 	provider?: string;
-	slots?: string[];
 	notice?: string;
 }
 
@@ -103,10 +101,10 @@ export async function POST(request: Request) {
 			} catch (err) {
 				if (err instanceof ModelsNotConfiguredError) {
 					results.push({ filePath, ok: false, requestIndex, outcome: "failed", error: err.envelope.error,
-						code: MODELS_NOT_CONFIGURED_CODE, missing: err.envelope.missing });
+						code: MODELS_NOT_CONFIGURED_CODE });
 				} else if (err instanceof ProviderKeyMissingError) {
 					results.push({ filePath, ok: false, requestIndex, outcome: "failed", error: err.envelope.error,
-						code: PROVIDER_KEY_MISSING_CODE, provider: err.envelope.provider, slots: err.envelope.slots });
+						code: PROVIDER_KEY_MISSING_CODE, provider: err.envelope.provider });
 				} else {
 					results.push({ filePath, requestIndex, ok: false,
 						outcome: err instanceof NotesImportError ? err.outcome : "failed",

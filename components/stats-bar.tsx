@@ -38,7 +38,7 @@ export function StatsBar({
 	contextTokens?: number | null;
 	cliContextWindow?: ReturnType<typeof cliContextWindowOf>;
 	pricing?: SessionPricing;
-	/** Present in a session (the model control binds its record); absent on drafts, where it binds the strong slot. */
+	/** Absent on drafts. */
 	chatId?: string;
 	onModelChange?: (model: string | undefined) => void;
 	dictationSlot?: ReactNode;
@@ -82,7 +82,7 @@ export function StatsBar({
 			)}
 			{facts && <span data-testid="stats-facts" className="flex min-w-0 items-center gap-[18px]">{facts.filter(Boolean).map((f) => <span key={f as string} className="truncate tabular-nums">{f}</span>)}</span>}
 			{/* `turns` still folds the models actually billed, whatever the picker says. */}
-			{!facts && <ModelControl chatId={chatId} onModelChange={modelChanged} />}
+			{!facts && <ModelControl onModelChange={modelChanged} />}
 			{!facts && (contextTokens !== null || costLabel !== "—") && (
 			<div ref={barRef} className="relative">
 			<button
