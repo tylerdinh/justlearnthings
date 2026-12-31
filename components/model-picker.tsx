@@ -216,6 +216,8 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			>
 				<ModelPickerPill
 					data-testid="stats-model"
+					// Still there to anchor the menu when no model is known.
+					className={effectiveId ? undefined : "invisible"}
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
 				>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
@@ -227,6 +229,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			>
 				<ModelPickerPill
 					data-testid="stats-thinking"
+					className={effectiveLevel === undefined ? "invisible" : undefined}
 					onClick={() => {
 						if (entry === undefined) return;
 						openMenu("thinking");

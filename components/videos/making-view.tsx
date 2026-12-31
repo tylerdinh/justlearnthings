@@ -1,12 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ProgressScreen, StepList, spanMs, useNow } from "@/components/flow/step-list";
 import { DetailLabel } from "@/components/flow/list-detail";
 import { isLive, isWritingScript, makingSince, makingSteps, progressFacts, writingSince } from "./video-view-model";
 import { fileUrl, type VideoResponse } from "./video-api";
 
 /** Writing the script and making the video: the steps, a clock, and the layout-check frames as they're made. */
-export function MakingView({ data, error }: { data: VideoResponse; error: string | null }) {
+export function MakingView({ data, error, retry }: { data: VideoResponse; error: string | null; retry: ReactNode }) {
 	const v = data.video;
 	const live = isLive(v);
 	const now = useNow(live);
@@ -15,7 +16,7 @@ export function MakingView({ data, error }: { data: VideoResponse; error: string
 	const elapsed = live && since.at ? spanMs({ startedAt: since.at }, now) : null;
 	return (
 		<ProgressScreen title={writing ? "Writing the script" : "Making the video"} facts={progressFacts(v)} elapsedMs={elapsed} elapsedLabel={since.approved ? "since you approved" : "so far"}>
-			<StepList steps={makingSteps(v, now)} testid="making-steps" />
+			<StepList steps={makingSteps(v, now)} testid="making-steps" retry={retry} />
 			{error && <p role="alert" className="mt-4 font-ui text-xs text-error">{error}</p>}
 			{data.frames.length > 0 && <>
 				<DetailLabel>Latest layout-check frames</DetailLabel>

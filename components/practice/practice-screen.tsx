@@ -1,5 +1,6 @@
 "use client";
 
+import { PageNotice } from "@/components/flow/page-layout";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,7 +67,7 @@ function RetryError({ message }: { message: string | null }) {
 	return message ? <p role="alert" className="mt-4 font-ui text-[13px] text-error">{message}</p> : null;
 }
 
-function WritingScreen({ set, retryError }: { set: PracticeSet; retryError: string | null }) {
+function WritingScreen({ set, retryError, retry }: { set: PracticeSet; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(set.status === "generating");
 	const { problems, types, mix, timeLimitMin } = set.config;
 	const start = set.steps?.write?.startedAt ?? set.createdAt;
@@ -83,13 +84,13 @@ function WritingScreen({ set, retryError }: { set: PracticeSet; retryError: stri
 			]}
 			elapsedMs={runMs(set, start, now)}
 		>
-			<StepList testid="practice-progress" steps={runSteps(set, ["write", "typeset"], fallback, now)} />
+			<StepList testid="practice-progress" steps={runSteps(set, ["write", "typeset"], fallback, now)} retry={retry} />
 			<RetryError message={retryError} />
 		</ProgressScreen>
 	);
 }
 
-function GradingScreen({ set, retryError }: { set: PracticeSet; retryError: string | null }) {
+function GradingScreen({ set, retryError, retry }: { set: PracticeSet; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(set.status === "grading");
 	const sub = set.submission;
 	const uploaded = !!sub && "files" in sub;
@@ -102,7 +103,7 @@ function GradingScreen({ set, retryError }: { set: PracticeSet; retryError: stri
 			facts={[`${n} ${n === 1 ? "problem" : "problems"}`, uploaded ? "work on paper" : "answered in the app"]}
 			elapsedMs={runMs(set, start, now)}
 		>
-			<StepList testid="grade-progress" steps={runSteps(set, order, order[0]!, now)} />
+			<StepList testid="grade-progress" steps={runSteps(set, order, order[0]!, now)} retry={retry} />
 			<RetryError message={retryError} />
 		</ProgressScreen>
 	);
@@ -148,19 +149,18 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const model = shortModel(set?.status === "graded" || gradingRun ? set?.models?.grade ?? set?.models?.read : set?.models?.write);
 	const cost = costLabel(data?.cost ?? null);
 
-	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} />
-		: set?.status === "failed" && !needsUpload ? <Button variant="main" type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button>
-		: null;
+	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} /> : null;
+	const retryButton = set?.status === "failed" && !needsUpload && <Button type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button>;
 
 	return (
 		<div className="flex h-dvh flex-col">
 			<PageBar section={{ label: "Practice", href: "/practice/new" }} title={set?.title ?? (missing ? "Not found" : "")} titleTestId="practice-title" actions={actions} />
 			<div className="relative flex min-h-0 flex-1 flex-col">
-				{missing && <Centered>That practice set is gone. <Link href="/practice/new" className="text-foreground underline-offset-2 hover:underline">Start a new one</Link></Centered>}
-				{!set && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
-				{set && writingRun && <WritingScreen set={set} retryError={retryError} />}
+				{missing && <PageNotice>That practice set is gone. <Link href="/practice/new" className="text-foreground underline-offset-2 hover:underline">Start a new one</Link></PageNotice>}
+				{!set && !missing && error && <PageNotice>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></PageNotice>}
+				{set && writingRun && <WritingScreen set={set} retryError={retryError} retry={retryButton} />}
 				{set && needsUpload && <WorkView set={set} mode="paper" onMode={setPicked} onChange={setData} />}
-				{set && gradingRun && !needsUpload && <GradingScreen set={set} retryError={retryError} />}
+				{set && gradingRun && !needsUpload && <GradingScreen set={set} retryError={retryError} retry={retryButton} />}
 				{set?.status === "ready" && (
 					mode === null
 						? <ModeChooser set={set} onPick={setPicked} />
@@ -171,8 +171,4 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 			<StatsBar turns={[]} facts={[set?.status === "graded" && set.results && `Graded in ${formatClock(set.results.seconds * 1000)}`, model, cost]} />
 		</div>
 	);
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-	return <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 font-ui text-sm text-jlt-mute">{children}</div>;
 }

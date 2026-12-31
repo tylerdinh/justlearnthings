@@ -1,14 +1,14 @@
 "use client";
 
+import { ShortPage } from "@/components/flow/page-layout";
+import { TopBar } from "@/components/top-bar";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Composer } from "@/components/composer";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./interaction-scope";
-import { SidebarToggle } from "@/components/sidebar";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
 import { StatsBar } from "@/components/stats-bar";
@@ -27,7 +27,6 @@ export type DraftPick = { id: string; name: string; statement: string };
 
 // A session exists only once the first message is sent; that message becomes its title.
 
-const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 
 /** Storage or creation failures leave the caller's draft intact. An unchanged retry reuses the already-created session. */
 export async function startDraftSession(
@@ -110,60 +109,37 @@ export function DraftShell({
 		}
 	}, [dictation.active, controller]);
 	return (
-		<div className="relative flex h-dvh">
-			{/* Must be first in the DOM: no-drag regions subtract in DOM order. */}
-			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
-			<div className="flex min-w-0 flex-1 flex-col">
-				<div className="relative flex min-h-0 flex-1">
-					{/* pointer-events-none so the wrapper doesn't block the empty state; its children re-enable it. */}
-					<div className="pointer-events-none sticky bottom-0 mt-auto w-full">
-						<Conversation className="h-full min-w-0 flex-1" initial="instant">
-							<ConversationContent className="min-h-full gap-0 p-0">
-								<ConversationEmptyState
-									title={mode === "practice" ? "New practice session" : "New session"}
-								/>
-							</ConversationContent>
-						</Conversation>
-						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
-						<div className="bg-background pb-4">
-							<div className={DOCK}>
-								<ComposerActions
-									picker={(picks.length > 0 || mode === "practice") && (
-										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
-									)}
-									setup={setupCta}
-								/>
-								{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-								<div data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
-									<Composer
-										busy={busy}
-										value={text}
-										onChange={onChange}
-										onSend={handleSend}
-										onStop={() => {}}
-										canSend={canSend}
-										inputRef={composerInputRef}
-										attachPickerRef={attachPickerRef}
-										autoFocus
-										onEscape={dictation.active ? dictation.cancel : undefined}
-										placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
-									/>
-								</div>
-								<StatsBar
-									dictationSlot={<DictationBar dictation={dictation} />}
-									turns={[]}
-								/>
-							</div>
-						</div>
+		<div className="flex h-dvh flex-col">
+			<TopBar />
+			<div className="relative flex min-h-0 flex-1">
+				<ShortPage>
+					<h1 className="mb-5 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{mode === "practice" ? "New practice session" : "New session"}</h1>
+					<ComposerActions
+						picker={(picks.length > 0 || mode === "practice") && (
+							<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
+						)}
+						setup={setupCta}
+					/>
+					{startError && <p role="alert" className="mb-2 text-ui text-error">{OPENING_PROMPT_FAILURE}</p>}
+					<div data-attachment-composer="" className="overflow-hidden rounded-md border border-border bg-card">
+						<Composer
+							busy={busy}
+							value={text}
+							onChange={onChange}
+							onSend={handleSend}
+							onStop={() => {}}
+							canSend={canSend}
+							inputRef={composerInputRef}
+							attachPickerRef={attachPickerRef}
+							autoFocus
+							onEscape={dictation.active ? dictation.cancel : undefined}
+							placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
+						/>
 					</div>
-					{overlay}
-				</div>
+				</ShortPage>
+				{overlay}
 			</div>
-			<header className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
-				<div className="pointer-events-auto">
-					<SidebarToggle />
-				</div>
-			</header>
+			<StatsBar dictationSlot={<DictationBar dictation={dictation} />} turns={[]} />
 		</div>
 	);
 }

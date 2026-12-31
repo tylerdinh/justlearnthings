@@ -82,8 +82,15 @@ Dark only. Ink is the only accent.
 - **Spacing:** 4, 8, 16, 24 or 40px.
 - **Corners:** 3px (`rounded-sm`) for buttons and fields, 4px (`rounded-md`) for cards, 6px (`rounded-lg`) for windows and menus.
 - **Depth:** no shadows or gradients. Use the card color and a line.
-- **Layout:** one column for lessons, forms and results.
 - **Buttons:** one main button on a screen, and it stays enabled. Buttons are 32px high, or 28px in tight places such as toolbars.
+
+## Position
+
+- **One column.** Text and forms are 672px wide at most and centered, whatever the window. Only finished videos grow with it.
+- **One starting height.** A page's content starts 40px below the top bar.
+- **Short pages sit a little above the middle.** That's a page with one thing on it: Home before there's any work, New lesson, a single choice, or a message such as "That deck is gone". A page with a form, a list or progress starts at the top.
+- **Things that belong together stay together.** A question follows its text, and "Try again" sits under the error. When a question and its text don't fit on screen together, the question stays at the bottom.
+- **Nothing is shown for a value that doesn't exist:** no dash, and no empty card.
 
 ## Learning screens
 
@@ -115,6 +122,7 @@ Each of these exists once. Use it instead of copying its styles.
 | Card | `components/ui/card.tsx` | |
 | Form page, field, choices, number | `components/flow/form-parts.tsx` | `useMissing` says what's missing when the start button is pressed |
 | Option row | `OptionsRow`, same file | Pass only what differs from the usual |
+| Page layout | `components/flow/page-layout.tsx` | `pageColumn`, `pageTop`, `ShortPage`, `PageNotice` |
 | Page header | `components/flow/page-bar.tsx` | Leave the title out when the page shows it as its heading |
 | Dialog | `components/host-dialog.tsx` | |
 

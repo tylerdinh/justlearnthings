@@ -1,15 +1,17 @@
 "use client";
 
+import { pageColumn } from "@/components/flow/page-layout";
 import type { ReactNode } from "react";
 import { sectionLabel } from "./styles";
 
-/** Script review, practice results and watch: a list of about 16rem and a 44rem reading column. */
-export function ListDetail({ listLabel, list, children, detailTestId }: { listLabel: string; list: ReactNode; children: ReactNode; detailTestId?: string }) {
+/** Script review and watch: a list of about 16rem beside the page's column. `wide` goes above the column and may outgrow it: a video. */
+export function ListDetail({ listLabel, list, wide, children, detailTestId }: { listLabel: string; list: ReactNode; wide?: ReactNode; children: ReactNode; detailTestId?: string }) {
 	return (
 		<div className="flex min-h-0 flex-1">
 			<nav aria-label={listLabel} className="flex w-64 shrink-0 flex-col overflow-auto border-r border-border px-2.5 py-4">{list}</nav>
-			<section data-testid={detailTestId} className="min-w-0 flex-1 overflow-auto px-10 pt-7 pb-10">
-				<div className="mx-auto w-full max-w-[44rem]">{children}</div>
+			<section data-testid={detailTestId} className="min-w-0 flex-1 overflow-auto pt-10 pb-10">
+				{wide && <div className="px-8">{wide}</div>}
+				<div className={pageColumn}>{children}</div>
 			</section>
 		</div>
 	);

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageNotice } from "@/components/flow/page-layout";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,7 +37,7 @@ function runSteps(r: WalkthroughRecord, now: number): FlowStep[] {
 	});
 }
 
-function WritingScreen({ r, retryError }: { r: WalkthroughRecord; retryError: string | null }) {
+function WritingScreen({ r, retryError, retry }: { r: WalkthroughRecord; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(r.status === "writing");
 	const len = WALKTHROUGH_LENGTHS[r.config.length];
 	const start = r.steps?.sources?.startedAt ?? r.createdAt;
@@ -47,7 +48,7 @@ function WritingScreen({ r, retryError }: { r: WalkthroughRecord; retryError: st
 			facts={[`${len.label}, ${len.chapters.join("–")} chapters`, r.config.sources.length > 0 && `${r.config.sources.length} ${r.config.sources.length === 1 ? "file" : "files"} of notes`]}
 			elapsedMs={elapsed}
 		>
-			<StepList testid="walkthrough-progress" steps={runSteps(r, now)} />
+			<StepList testid="walkthrough-progress" steps={runSteps(r, now)} retry={retry} />
 			{retryError && <p role="alert" className="mt-4 font-ui text-[13px] text-error">{retryError}</p>}
 		</ProgressScreen>
 	);
@@ -111,20 +112,20 @@ export function WalkthroughScreen({ id, initial }: { id: string; initial?: Walkt
 		void lesson.start(`I just watched a walkthrough, "${r.title}".${score} Help me check that I understand it.`, claims);
 	};
 
-	const actions = r?.status === "failed" ? <Button variant="main" type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button> : null;
+	const retryButton = r?.status === "failed" && <Button type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button>;
 	const model = shortModel(r?.models?.write);
 	const cost = costLabel(data?.cost ?? null);
 
 	return (
 		<div className="flex h-dvh flex-col">
-			<PageBar section={{ label: "Walkthroughs", href: "/walkthroughs/new" }} title={r?.title ?? (missing ? "Not found" : "")} titleTestId="walkthrough-title" actions={actions} />
+			<PageBar section={{ label: "Walkthroughs", href: "/walkthroughs/new" }} title={r?.title ?? (missing ? "Not found" : "")} titleTestId="walkthrough-title" />
 			<div className="relative flex min-h-0 flex-1 flex-col">
-				{missing && <Centered>That walkthrough is gone. <Link href="/walkthroughs/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></Centered>}
-				{!r && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
-				{r && r.status !== "ready" && <WritingScreen r={r} retryError={retryError} />}
+				{missing && <PageNotice>That walkthrough is gone. <Link href="/walkthroughs/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></PageNotice>}
+				{!r && !missing && error && <PageNotice>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></PageNotice>}
+				{r && r.status !== "ready" && <WritingScreen r={r} retryError={retryError} retry={retryButton} />}
 				{r?.status === "ready" && r.walkthrough && (
 					<div className="min-h-0 flex-1 overflow-auto">
-						<div className="mx-auto w-full max-w-[68rem] px-8 py-6">
+						<div className="mx-auto w-full max-w-[68rem] px-8 pt-10 pb-6">
 							<WalkthroughPlayer
 								id={r.id}
 								walkthrough={r.walkthrough}
@@ -142,8 +143,4 @@ export function WalkthroughScreen({ id, initial }: { id: string; initial?: Walkt
 			{lesson.dialog}
 		</div>
 	);
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-	return <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 font-ui text-sm text-jlt-mute">{children}</div>;
 }

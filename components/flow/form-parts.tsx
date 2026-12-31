@@ -1,14 +1,15 @@
 "use client";
 
+import { pageColumn, pageTop } from "@/components/flow/page-layout";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronDownIcon, CornerDownLeftIcon, MinusIcon, PlusIcon } from "lucide-react";
 
-/** A form's page: its heading, then the fields in a 44rem column. */
+/** A form's page: its heading, then the fields in the page's column. */
 export function FormPage({ title, onSubmit, testid, children, ref }: { title: string; onSubmit: () => void; testid?: string; children: ReactNode; ref?: Ref<HTMLDivElement> }) {
 	return (
 		<div ref={ref} className="min-h-0 flex-1 overflow-auto">
-			<form data-testid={testid} className="mx-auto w-full max-w-[44rem] px-8 pt-10 pb-16" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+			<form data-testid={testid} className={`${pageColumn} ${pageTop} pb-16`} onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
 				<h1 className="mb-7 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{title}</h1>
 				<div className="flex flex-col gap-7">{children}</div>
 			</form>

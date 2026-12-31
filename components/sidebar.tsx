@@ -255,7 +255,7 @@ export function RenameRow({ chat, onCommit, onCancel }: { chat: ChatListItem; on
 function SessionSection({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
 		<div className="pb-2" data-testid={`session-section-${label.toLowerCase()}`}>
-			<div className="px-3 pt-3 pb-1 text-xs font-medium text-jlt-faint">{label}</div>
+			<div className="px-2 pt-3 pb-1 text-xs font-medium text-jlt-mute">{label}</div>
 			{children}
 		</div>
 	);
@@ -484,9 +484,9 @@ function SessionsSidebar() {
 					{walkthroughs && walkthroughs.length > 0 && <SessionSection label="Walkthroughs"><WalkthroughRows walkthroughs={walkthroughs} /></SessionSection>}
 					{decks && decks.length > 0 && <SessionSection label="Flashcards"><DeckRows decks={decks} /></SessionSection>}
 					{shown === null ? (
-						<div className="px-3 py-4 text-xs text-jlt-faint">Loading</div>
+						<div className="px-2 py-4 text-xs text-jlt-mute">Loading</div>
 					) : shown.length === 0 && (practiceSets?.length ?? 0) === 0 && (videos?.length ?? 0) === 0 && (walkthroughs?.length ?? 0) === 0 && (decks?.length ?? 0) === 0 && (
-						<div className="px-3 py-4 text-xs text-jlt-faint">No sessions yet</div>
+						<div className="px-2 py-4 text-xs text-jlt-mute">No sessions yet</div>
 					)}
 				</OverlayScrollArea>
 

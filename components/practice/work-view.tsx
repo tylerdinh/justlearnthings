@@ -1,5 +1,6 @@
 "use client";
 
+import { pageColumn, pageTop } from "@/components/flow/page-layout";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inputBox, sectionLabel } from "@/components/flow/styles";
@@ -37,7 +38,7 @@ function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange
 
 	return (
 		<div className="flex min-h-0 flex-1">
-			<div className="min-w-0 flex-1 overflow-auto bg-jlt-sunk px-8 py-8">
+			<div className="min-w-0 flex-1 overflow-auto bg-jlt-sunk px-8 pt-10 pb-8">
 				<PaperView set={set} />
 				<div className="mx-auto mt-4 flex max-w-[44rem] items-center gap-2">
 					<Button asChild variant="quiet"><a href={`/api/practice/${set.id}/pdf?download=1`}>Download PDF</a></Button>
@@ -136,7 +137,7 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 
 	return (
 		<div className="min-h-0 min-w-0 flex-1 overflow-auto">
-			<div className="mx-auto w-full max-w-[44rem] px-8 py-8">
+			<div className={`${pageColumn} ${pageTop} pb-16`}>
 				<div className="mb-7 flex items-baseline justify-between">
 					<p className="font-ui text-[13px] text-jlt-mute">{`${answered} of ${set.problems.length} answered`}</p>
 					<ChangeMode onClick={onChangeMode} />

@@ -197,7 +197,7 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 	const suffix = numeric && ` ${numericExpectation(numeric)}`;
 	const feedback = suffix && result?.wrong?.endsWith(suffix) ? result.wrong.slice(0, -suffix.length) : result?.wrong;
 	return (
-		<div data-testid="result-detail" className="my-auto w-full max-w-[44rem]">
+		<div data-testid="result-detail" className="my-auto w-full max-w-[42rem]">
 			<h2 className="mb-[18px] flex items-baseline gap-3 font-ui text-[13px] text-jlt-mute">
 				<span className="min-w-0 flex-1">
 					{`Question ${problem.n} · `}<MathInline text={problem.title} className="text-jlt-strong" />

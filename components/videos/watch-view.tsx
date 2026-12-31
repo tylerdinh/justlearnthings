@@ -82,8 +82,9 @@ export function WatchView({ data }: { data: VideoResponse }) {
 					{shortError && <p role="alert" className="font-ui text-[12.5px] text-jlt-mute">{shortError}</p>}
 				</div>
 			</ListSection>
-		</>}>
-			<div className={`overflow-hidden rounded-sm border border-border bg-[#0c0c0f] ${vertical ? "mx-auto max-w-[22rem]" : ""}`}>
+		</>} wide={
+			/* As large as the window allows, with the takeaways still in view. */
+			<div className={`overflow-hidden rounded-sm border border-border bg-[#0c0c0f] mx-auto w-full ${vertical ? "max-w-[calc((100dvh-11rem)*9/16)]" : "max-w-[calc((100dvh-11rem)*16/9)]"}`}>
 				{/* Captions are burned in; the .srt also rides as a track for screen readers. */}
 				<video ref={player} controls playsInline preload="metadata" className={`block w-full ${vertical ? "aspect-[9/16]" : "aspect-video"}`}
 					src={fileUrl(v.id, playing)} poster={v.outputs?.cover ? fileUrl(v.id, base(v.outputs.cover)) : undefined} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
@@ -91,6 +92,7 @@ export function WatchView({ data }: { data: VideoResponse }) {
 					{v.outputs?.srt && <track kind="captions" srcLang="en" label="English" src={fileUrl(v.id, base(v.outputs.srt).replace(/\.srt$/, ".vtt"))} />}
 				</video>
 			</div>
+		}>
 			{trouble && (
 				<p role="alert" data-testid="video-trouble" className="font-ui text-[12.5px] text-jlt-mute">
 					{trouble === "silent" ? "Sound couldn't start on this computer, so the video is playing without it." : "This video couldn't be played here. Download MP4 still gives you the file."}

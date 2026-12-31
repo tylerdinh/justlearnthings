@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useChatSession } from "@/components/session";
 import { type BuiltinSubmissionCapture, type PrepareBuiltinSubmission, type PrepareThinkingSubmission } from "./question-dock";
 import { SubmittedImages } from "./submitted-images";
@@ -1128,6 +1129,7 @@ export function Chat({
 	// The spacer inside the scroller renders the tail the dock (outside it) reports.
 	// 208 ≈ gradient(96) + composer(~112), a pre-hydration guess replaced before paint.
 	const [dockReserve, setDockReserve] = useState(208);
+	const [questionFollows, setQuestionFollows] = useState(false);
 	const statsRequest = useRef<AbortController | null>(null);
 	const syncTurns = useCallback(async () => {
 		statsRequest.current?.abort();
@@ -1599,7 +1601,7 @@ export function Chat({
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
-						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
+						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 ${paged ? "pt-8" : "pt-10"}`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState title="New session" />
 							)}
@@ -1676,7 +1678,7 @@ export function Chat({
 						</div>
 
 						{/* Keeps at-rest transcript content scrolling clear of the overlay. */}
-						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />
+						<div aria-hidden data-testid="dock-spacer" style={{ height: questionFollows ? 0 : dockReserve }} />
 				</ConversationContent>
 				{/* An overlay sibling of the scroller (the use-stick-to-bottom pattern). */}
 				<DockOverlay
@@ -1702,6 +1704,8 @@ export function Chat({
 					onReadingThinking={applyReadingThinking}
 					phase={phases.at(-1) ?? "probe"}
 					onReserve={setDockReserve}
+					onLivePage={!paged || selectedPart === livePart}
+					onFollows={setQuestionFollows}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={
@@ -1905,6 +1909,42 @@ export function shouldStampGeometryMute(nextH: number, prevH: number, pending: b
 	return pending && nextH > prevH + 1;
 }
 
+/** Between a lesson's text and the question that follows it, px. */
+const QUESTION_GAP = 24;
+
+/**
+ * How far to raise the dock from the bottom so a waiting question follows the text. Null when the two don't fit
+ * on screen together: the page scrolls, and the question has to stay in reach at the bottom.
+ */
+function useDockLift(follow: boolean, scrollRef: { current: HTMLElement | null }, blockRef: { current: HTMLElement | null }): number | null {
+	const [lift, setLift] = useState<number | null>(null);
+	const observer = useRef<ResizeObserver | null>(null);
+	const observed = useRef<Element | null>(null);
+	const measure = useEffectEvent(() => {
+		const scroller = scrollRef.current;
+		const block = blockRef.current;
+		const text = scroller?.querySelector("[data-session-find-root]")?.lastElementChild;
+		if (!follow || !scroller || !block || !text) { setLift(null); return; }
+		// From the top of the content, so scrolling doesn't change it.
+		const end = text.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop;
+		const room = Math.round(scroller.clientHeight - end - QUESTION_GAP - block.getBoundingClientRect().height);
+		setLift(room >= 0 ? room : null);
+	});
+	// Every render: new text, a turned page or a new question all arrive as one. Resizes in between (an image
+	// loading, the answer field growing) come from the observer.
+	useIsoLayoutEffect(() => {
+		measure();
+		const text = scrollRef.current?.querySelector("[data-session-find-root]")?.lastElementChild ?? null;
+		if (!scrollRef.current || !blockRef.current || (observer.current && observed.current === text)) return;
+		observer.current?.disconnect();
+		observer.current = new ResizeObserver(() => measure());
+		observed.current = text;
+		for (const el of [scrollRef.current, blockRef.current, text]) if (el) observer.current.observe(el);
+	});
+	useEffect(() => () => { observer.current?.disconnect(); observer.current = null; }, []);
+	return lift;
+}
+
 /** Its ref lands after first render, so poll until StickToBottom attaches it. */
 function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLElement | null) => void }) {
 	const { scrollRef } = useStickToBottomContext();
@@ -1948,6 +1988,8 @@ export function DockOverlay({
 	dictationCancel,
 	setupCta,
 	queuedSteers,
+	onLivePage,
+	onFollows,
 }: {
 	pending: ReturnType<typeof pendingQuestionOf>;
 	onPrepareBuiltin: PrepareBuiltinSubmission;
@@ -1982,6 +2024,10 @@ export function DockOverlay({
 	dictationCancel?: () => void;
 	/** Already filtered to undrained steers. */
 	queuedSteers: QueuedSteerLine[];
+	/** The page on screen is the one the question belongs to. */
+	onLivePage: boolean;
+	/** Whether the question follows the text, so the transcript needs no room for the dock. */
+	onFollows: (follows: boolean) => void;
 	setupCta?: React.ReactNode;
 }) {
 	const controller = useInteractionLayers();
@@ -2272,9 +2318,14 @@ export function DockOverlay({
 		if (el) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
 	});
 
+	const lift = useDockLift(ownsDock && onLivePage, scrollRef, blockRef);
+	const follows = lift !== null;
+	useIsoLayoutEffect(() => onFollows(follows), [follows, onFollows]);
+
 	return (
-		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
-			<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
+		<div className="pointer-events-none absolute inset-x-0" style={{ right: sbInset, bottom: lift ?? 0 }}>
+			{/* Fades text that scrolls under the dock; nothing does when it follows the text. */}
+			<div className={cn("h-24 bg-gradient-to-t from-background via-background/85 to-transparent", follows && "invisible")} />
 			<div ref={blockRef} className="relative bg-background pb-5">
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
