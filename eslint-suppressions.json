@@ -1,0 +1,999 @@
+{
+  "app/api/graph/status/route.ts": {
+    "ui/no-middle-dot": {
+      "count": 1
+    }
+  },
+  "components/abort-turn-dialog.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/ai-elements/conversation.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/ai-elements/message.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/ai-elements/reasoning.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/answered-card.tsx": {
+    "ui/text-size": {
+      "count": 18
+    }
+  },
+  "components/artifacts/demo-card.tsx": {
+    "ui/corner": {
+      "count": 3
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/artifacts/dispatch-card.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/artifacts/image-card.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/artifacts/job-card.tsx": {
+    "ui/corner": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 10
+    }
+  },
+  "components/artifacts/live-tool-card.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/artifacts/probe-done-card.tsx": {
+    "ui/corner": {
+      "count": 3
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/artifacts/steer-card.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/no-middle-dot": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/artifacts/tool-call-card.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/artifacts/visual-card.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/artifacts/worker-result-presentation.tsx": {
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/attach-files-button.tsx": {
+    "ui/no-shadow": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/background-work-line.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/chain-table.tsx": {
+    "ui/no-middle-dot": {
+      "count": 2
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 14
+    }
+  },
+  "components/chat.tsx": {
+    "ui/text-size": {
+      "count": 12
+    }
+  },
+  "components/citation-chip.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/citation-comment-editor.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/citation-comment-popover.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/command-palette.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/compaction-divider.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/composer-actions.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/composer.tsx": {
+    "ui/faint-text": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/delete-node-dialog.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 9
+    }
+  },
+  "components/delete-session-dialog.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/delete-source-dialog.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/dictation-language.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/dictation.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/file-path-chip.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/file-path-drop-zone.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/flashcards/card-view.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/flashcards/create-form.tsx": {
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/flashcards/deck-practice.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/flashcards/deck-screen.tsx": {
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/flashcards/sidebar-flashcards.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/flow/chip-field.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 9
+    }
+  },
+  "components/flow/form-parts.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/faint-text": {
+      "count": 3
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/flow/list-detail.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/flow/page-bar.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/flow/step-list.tsx": {
+    "ui/faint-text": {
+      "count": 2
+    },
+    "ui/no-middle-dot": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/flow/styles.ts": {
+    "ui/faint-text": {
+      "count": 5
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/graph-context-card.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/graph-screen.tsx": {
+    "ui/faint-text": {
+      "count": 2
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/graph/claim-panel.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 12
+    }
+  },
+  "components/graph/group-panel.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 19
+    }
+  },
+  "components/home-continue.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/home-knowledge.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/home.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/host-markdown.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/keyboard-shortcuts.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/lesson-outline.tsx": {
+    "ui/faint-text": {
+      "count": 5
+    },
+    "ui/text-size": {
+      "count": 10
+    }
+  },
+  "components/malformed-question.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/md-blocks.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/mermaid-error.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/model-picker-pill.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/model-picker.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/no-shadow": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/new-session.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/notes-import.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/path-progress.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/phase-divider.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/plan-block.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/practice-cards.tsx": {
+    "ui/corner": {
+      "count": 3
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 9
+    }
+  },
+  "components/practice-dock.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/practice/create-form.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/practice/file-drop.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/practice/mode-chooser.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/practice/numeric-result.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/practice/paper-view.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/practice/practice-screen.tsx": {
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/practice/results-rail.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/practice/results-summary.tsx": {
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/practice/results-view.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/faint-text": {
+      "count": 3
+    },
+    "ui/no-middle-dot": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 14
+    }
+  },
+  "components/practice/sidebar-practice.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/practice/work-view.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 12
+    }
+  },
+  "components/question-dock.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/faint-text": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 16
+    }
+  },
+  "components/queued-steers.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/reading-thinking.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/reference-material-check.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/runtime-status.tsx": {
+    "ui/no-middle-dot": {
+      "count": 2
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/selection-toolbar.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/session-find.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/session-overlay.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/settings/agent-section.tsx": {
+    "ui/corner": {
+      "count": 4
+    },
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/no-shadow": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 19
+    }
+  },
+  "components/settings/chatgpt-connection.tsx": {
+    "ui/text-size": {
+      "count": 16
+    }
+  },
+  "components/settings/claude-code-status.tsx": {
+    "ui/no-middle-dot": {
+      "count": 3
+    },
+    "ui/text-size": {
+      "count": 9
+    }
+  },
+  "components/settings/connection-controls.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/settings/controls.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/settings/dictation-page.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/settings/field-list.tsx": {
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/settings/graph-sources.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/settings/keyboard-section.tsx": {
+    "ui/text-size": {
+      "count": 6
+    }
+  },
+  "components/settings/keys-section.tsx": {
+    "ui/corner": {
+      "count": 1
+    },
+    "ui/no-middle-dot": {
+      "count": 5
+    },
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 43
+    }
+  },
+  "components/settings/model-menu.tsx": {
+    "ui/no-middle-dot": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/settings/prompt-segment-dialog.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/settings/prompt-segment-row.tsx": {
+    "ui/text-size": {
+      "count": 3
+    }
+  },
+  "components/settings/prompt-text.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/settings/settings-dialog-body.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 5
+    }
+  },
+  "components/settings/subscription-connections.tsx": {
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/settings/tools-page.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/settings/usage-page.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 17
+    }
+  },
+  "components/setup-cta.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/setup-dialog.tsx": {
+    "ui/text-size": {
+      "count": 19
+    }
+  },
+  "components/side-thread.tsx": {
+    "ui/text-size": {
+      "count": 12
+    }
+  },
+  "components/sidebar.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/source-folder-tree.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/stats-bar.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 4
+    }
+  },
+  "components/thinking-block.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/tree-presentation.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/ui/button.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/ui/search-field.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/ui/status-badge.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/ui/textarea.tsx": {
+    "ui/no-shadow": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/ui/tooltip.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/usage-format.ts": {
+    "ui/no-middle-dot": {
+      "count": 1
+    }
+  },
+  "components/videos/create-form.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/videos/making-view.tsx": {
+    "ui/text-size": {
+      "count": 1
+    }
+  },
+  "components/videos/script-review.tsx": {
+    "ui/corner": {
+      "count": 2
+    },
+    "ui/faint-text": {
+      "count": 6
+    },
+    "ui/no-middle-dot": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 14
+    }
+  },
+  "components/videos/sidebar-videos.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/videos/video-screen.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/no-middle-dot": {
+      "count": 3
+    },
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/videos/watch-view.tsx": {
+    "ui/faint-text": {
+      "count": 4
+    },
+    "ui/text-size": {
+      "count": 7
+    }
+  },
+  "components/walkthroughs/create-form.tsx": {
+    "ui/text-size": {
+      "count": 2
+    }
+  },
+  "components/walkthroughs/sidebar-walkthroughs.tsx": {
+    "ui/faint-text": {
+      "count": 1
+    },
+    "ui/text-size": {
+      "count": 8
+    }
+  },
+  "components/walkthroughs/walkthrough-player.tsx": {
+    "ui/no-middle-dot": {
+      "count": 5
+    },
+    "ui/text-size": {
+      "count": 14
+    }
+  },
+  "components/walkthroughs/walkthrough-screen.tsx": {
+    "ui/text-size": {
+      "count": 5
+    }
+  }
+}

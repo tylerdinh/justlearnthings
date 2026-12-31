@@ -86,7 +86,7 @@ These variables isolate app records/saved keys, **not every external effect**. A
 
 Do not commit `.env.local`, credentials, or learning records. Do not copy a personal profile into a fixture. Avoid separate writers against live profiles; store initialization and maintenance scripts can mutate data or invoke model stages. Inspect scripts before using them. See [storage and compatibility](architecture.md#storage-and-notifications) before changing formats.
 
-Read the relevant installed Next guide under `node_modules/next/dist/docs/` before framework-facing changes. The import restrictions live in `eslint.config.mjs`; they do not enforce every architectural convention. [Architecture's code map](architecture.md#code-boundaries) and [prompt composition](../src/agent/prompts/README.md) identify the main entry points.
+Read the relevant installed Next guide under `node_modules/next/dist/docs/` before framework-facing changes. The import restrictions live in `eslint.config.mjs`, and the interface rules in `eslint-ui.mjs`; they do not enforce every architectural convention. [Architecture's code map](architecture.md#code-boundaries) and [prompt composition](../src/agent/prompts/README.md) identify the main entry points.
 
 ## Debugging
 
@@ -109,10 +109,14 @@ For frontend failures, inspect the actual UI, requests, console, and state. A st
 
 ```sh
 npm run typecheck      # tsc --noEmit
-npm run lint           # ESLint, including import restrictions
+npm run lint           # ESLint: import restrictions and the interface rules
 npm test               # unit tests in tests/, no model or network
 npm run build          # Next production build
 ```
+
+The linter checks part of the [interface spec](ui.md): text sizes, faint text, corners, shadows and middle dots. Violations from before the rules are counted per file in `eslint-suppressions.json`, so old code passes and anything new fails. After fixing old ones, run `npm run lint:prune` and commit the smaller file. Don't add to it.
+
+The rules don't see `globals.css` or inline styles.
 
 Additional runtime gates have prerequisites:
 
