@@ -10,6 +10,7 @@ import { costLabel, shortModel } from "@/components/flow/facts";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { CARD_TYPES_LABEL, type CardContent, type DeckRecord } from "@/src/core";
 import { CardForm, CardItem, type ClaimRef } from "./card-view";
+import { DeckPractice } from "./deck-practice";
 import { deckActions, exportUrl, useDeck, type DeckResponse } from "./flashcard-api";
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -41,6 +42,7 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 	const { data, accept, missing, error, reload } = useDeck(id, initial);
 	const { snapshot } = useGraphSnapshot();
 	const names = useMemo(() => new Map(snapshot?.propositions.map((p) => [p.id, p.name])), [snapshot]);
+	const [practice, setPractice] = useState<DeckRecord | null>(null);
 	const [adding, setAdding] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [startError, setStartError] = useState<string | null>(null);
@@ -60,10 +62,16 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 	const retry = <button type="button" className={button.primary} onClick={() => void start(deckActions.retry)} disabled={starting}>Try again</button>;
 	const waiting = deck !== null && deck.cards.length === 0 && deck.status !== "ready";
 	const actions = waiting && deck.status === "failed" ? retry
-		: deck && deck.cards.length > 0 ? <a href={exportUrl(id)} download data-testid="deck-export" className={button.primary}>Export to Anki</a> : null;
+		: deck && deck.cards.length > 0 ? (
+			<>
+				<a href={exportUrl(id)} download data-testid="deck-export" className={button.quiet}>Export to Anki</a>
+				<button type="button" className={button.primary} onClick={() => setPractice(deck)}>Practice this set</button>
+			</>
+		) : null;
 
 	return (
 		<div className="flex h-dvh flex-col">
+			{practice && !missing && <DeckPractice deck={practice} onExit={() => setPractice(null)} />}
 			<PageBar section={{ label: "Flashcards", href: "/flashcards/new" }} title={deck?.title ?? (missing ? "Not found" : "")} titleTestId="deck-title" actions={actions} />
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				{missing && <Centered>That deck is gone. <Link href="/flashcards/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></Centered>}
