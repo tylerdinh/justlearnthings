@@ -1,5 +1,9 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "driver.js/dist/driver.css";
+/* Scan UI sources only. Unrelated file writes can otherwise trigger repeated
+   stylesheet rebuilds while dev tabs reconnect to Turbopack. */
+@source "./";
+@source "../components";
 /* .container is unused; its breakpoints still cost layout work on long transcripts. */
 @source not inline("container");
 
