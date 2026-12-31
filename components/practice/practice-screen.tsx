@@ -1,6 +1,7 @@
 "use client";
 
 import { PageNotice } from "@/components/flow/page-layout";
+import { ReadFromNotes } from "@/components/flow/notes-dialog";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,14 +69,15 @@ function RetryError({ message }: { message: string | null }) {
 
 function WritingScreen({ set, retryError, retry }: { set: PracticeSet; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(set.status === "generating");
-	const start = set.steps?.write?.startedAt ?? set.createdAt;
+	const start = set.steps?.notes?.startedAt ?? set.steps?.write?.startedAt ?? set.createdAt;
+	const order: PracticeStep[] = set.steps?.notes ? ["notes", "write", "typeset"] : ["write", "typeset"];
 	const fallback: PracticeStep = set.problems.length > 0 ? "typeset" : "write";
 	return (
 		<ProgressScreen
 			title="Writing the practice set"
 			elapsedMs={runMs(set, start, now)}
 		>
-			<StepList testid="practice-progress" steps={runSteps(set, ["write", "typeset"], fallback, now)} retry={retry} />
+			<StepList testid="practice-progress" steps={runSteps(set, order, fallback, now)} retry={retry} />
 			<RetryError message={retryError} />
 		</ProgressScreen>
 	);
@@ -138,7 +140,9 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const model = shortModel(set?.status === "graded" || gradingRun ? set?.models?.grade ?? set?.models?.read : set?.models?.write);
 	const cost = costLabel(data?.cost ?? null);
 
-	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} /> : null;
+	const showNotes = !!set?.notes?.pages && (set.status === "ready" || set.status === "graded" || set.status === "failed");
+	const showClock = set?.status === "ready" && !!set.config.timeLimitMin;
+	const actions = showNotes || showClock ? <>{showClock && <Countdown set={set} />}{showNotes && <ReadFromNotes src={`/api/practice/${id}/notes`} />}</> : null;
 	const retryButton = set?.status === "failed" && !needsUpload && <Button type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button>;
 
 	return (

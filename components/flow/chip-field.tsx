@@ -1,13 +1,17 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PaperclipIcon, XIcon } from "lucide-react";
 
 /** One accepted-file list for every notes field: notes, slides and papers. */
 export const NOTES_ACCEPT = ".pdf,.pptx,.tex,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown";
 
-export type Chip = { key: string; label: string; meta: string };
+/** Where photos count as notes too. */
+export const NOTES_AND_PHOTOS_ACCEPT = `${NOTES_ACCEPT},.png,.jpg,.jpeg,image/png,image/jpeg`;
+
+/** `metaNode` replaces `meta` where the detail can be changed, such as the pages of a file. */
+export type Chip = { key: string; label: string; meta: string; metaNode?: ReactNode };
 /** A suggestion: what it adds, plus its label and a short kind ("Lesson", "Field, 12 claims"). */
 export type ChipSuggestion<T> = { label: string; meta: string; value: T };
 
@@ -90,7 +94,7 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 				{chips.map((c) => (
 					<span key={c.key} data-testid="chip" className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-jlt-active py-1 pr-1 pl-2 font-ui text-ui text-foreground">
 						<span className="truncate">{c.label}</span>
-						<span className="shrink-0 text-meta text-jlt-mute">{c.meta}</span>
+						{c.metaNode ?? <span className="shrink-0 text-meta text-jlt-mute">{c.meta}</span>}
 						<button type="button" aria-label={`Remove ${c.label}`} onClick={(e) => { e.stopPropagation(); onRemove(c.key); }}
 							className="flex size-4 shrink-0 items-center justify-center rounded-sm text-jlt-mute hover:text-foreground">
 							<XIcon className="size-3" />

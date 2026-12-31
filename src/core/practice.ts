@@ -1,5 +1,6 @@
 // "Math text" is prose with `$…$` inline math, `$$…$$` display math, `**bold**`
 // and `*italic*`, paragraphs split by blank lines. Nothing else.
+import { pageRange, type PageRange } from "./notes.ts";
 import { validateNumericAnswer, type NumericAnswer } from "./numeric.ts";
 import type { JobUsage } from "./contracts/jobs.ts";
 
@@ -40,9 +41,10 @@ export function runSpan(run: MixRun): string {
 
 export type PracticeStatus = "generating" | "ready" | "grading" | "graded" | "failed";
 
-/** Writing runs write → typeset; grading runs read (uploaded work only) → grade. */
-export type PracticeStep = "write" | "typeset" | "read" | "grade";
+/** Writing runs notes (when there are any) → write → typeset; grading runs read (uploaded work only) → grade. */
+export type PracticeStep = "notes" | "write" | "typeset" | "read" | "grade";
 export const PRACTICE_STEP_LABEL: Record<PracticeStep, string> = {
+	notes: "Reading your notes",
 	write: "Writing problems",
 	typeset: "Typesetting",
 	read: "Reading your work",
@@ -59,9 +61,11 @@ export interface PracticeFile {
 	id: string;
 	name: string;
 	kind: PracticeFileKind;
-	/** Page count for PDFs; 1 for images, text and slides. */
+	/** Pages in a PDF, slides in a deck; 1 for images and text. */
 	pages: number;
 	bytes: number;
+	/** Notes only: the pages to use. Absent = all. */
+	use?: PageRange;
 }
 export type PracticeFileKind = "pdf" | "image" | "text" | "pptx";
 
@@ -165,9 +169,11 @@ export interface PracticeSet {
 	startedAt?: string;
 	submission?: { files: PracticeFile[]; at: string } | { answers: Record<string, InAppAnswer>; at: string };
 	results?: PracticeResults;
-	usage: { write?: JobUsage; read?: JobUsage; grade?: JobUsage };
+	/** What reading the notes left behind; the text of each page is in the set's folder. */
+	notes?: { /** Saved readings this set uses, by file contents. */ hashes: string[]; /** Lines for the learner: what wasn't used. */ problems: string[]; /** Pages worth showing. */ pages: number };
+	usage: { notes?: JobUsage; write?: JobUsage; read?: JobUsage; grade?: JobUsage };
 	/** provider:id per role. */
-	models?: { write?: string; read?: string; grade?: string };
+	models?: { notes?: string; write?: string; read?: string; grade?: string };
 }
 
 export interface PracticeSummary {
@@ -220,8 +226,8 @@ export function parsePracticeConfig(raw: unknown): { ok: true; config: PracticeC
 	const types = mix
 		? QUESTION_TYPES.filter((t) => mix[t] !== undefined)
 		: Array.isArray(r.types) ? QUESTION_TYPES.filter((t) => (r.types as unknown[]).includes(t)) : [];
-	const scope = Array.isArray(r.scope) ? r.scope.filter(isFileRef).slice(0, 12) : [];
-	const style = isFileRef(r.style) ? r.style : null;
+	const scope = Array.isArray(r.scope) ? r.scope.filter(isFileRef).slice(0, 12).map(notesFile) : [];
+	const style = isFileRef(r.style) ? notesFile(r.style) : null;
 	if (types.length === 0) return { ok: false, error: "Pick at least one question type." };
 	if (topics.length === 0 && scope.length === 0) return { ok: false, error: "Add a topic or some notes to draw from." };
 	const config: PracticeConfig = {
@@ -251,6 +257,12 @@ function parseMix(raw: unknown): QuestionMix | null {
 		if (Number.isFinite(n) && n >= 1) mix[t] = n;
 	}
 	return Object.keys(mix).length > 0 ? mix : null;
+}
+
+function notesFile(f: PracticeFile): PracticeFile {
+	const { use: raw, ...file } = f;
+	const use = pageRange(raw, f.pages);
+	return use ? { ...file, use } : file;
 }
 
 function isFileRef(v: unknown): v is PracticeFile {

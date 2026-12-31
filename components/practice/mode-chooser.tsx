@@ -22,6 +22,11 @@ export function ModeChooser({ set, onPick }: { set: PracticeSet; onPick: (mode: 
 						<span className="font-ui text-ui font-medium text-foreground">Work on paper</span>
 					</button>
 				</div>
+				{!!set.notes?.problems.length && (
+					<ul data-testid="notes-problems" className="mt-6 flex w-full flex-col gap-1 font-ui text-ui text-jlt-mute">
+						{set.notes.problems.map((line) => <li key={line}>{line}</li>)}
+					</ul>
+				)}
 		</ShortPage>
 	);
 }

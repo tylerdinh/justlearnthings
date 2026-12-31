@@ -3,29 +3,32 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	downloadName, practiceSummary, practiceTex, totalPoints,
+	PRACTICE_STEP_LABEL, downloadName, practiceSummary, practiceTex, totalPoints,
 	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
+import { notesProblems, type NotesFile } from "../core/notes.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
 import { writePractice, type WriterClaim, type WriterSource } from "../agent/practice/writer.ts";
+import type { readNotesPage } from "../agent/notes/page-reader.ts";
 import { gradeWork, readPage, type PageItem } from "../agent/practice/grader.ts";
 import { getHeadless } from "../agent/subagents/headless.ts";
-import { openPdfBytes, pdfExtract } from "../agent/subagents/pdf-ops.ts";
+import { openPdfBytes } from "../agent/subagents/pdf-ops.ts";
 import {
 	MAX_UPLOAD_BYTES, claimFiles, deletePracticeSet, listPracticeSets, newPracticeId, practiceDir, practiceFilePath,
 	readPracticeSet, sniffFileKind, stageUpload, sweepStagedUploads, writePracticeSet,
 } from "../store/practice.ts";
+import { contentHash, dropUnusedReadings } from "../store/readings.ts";
 import { appEngine, NO_IMAGES_MESSAGE, readsImages } from "./engine.ts";
 import { gradeInApp, gradeScans, UnclearScanError, type ScannedItem } from "./practice-grading.ts";
 import { compileTex } from "./latex.ts";
-import { extractPptx } from "./video-sources.ts";
+import { mapLimit } from "./map-limit.ts";
+import { fitNotes, notesRoom, pdfHasText, readNotes, type NotesSource } from "./notes-reader.ts";
+import type { extractSlides } from "./video-sources.ts";
 import { recheckOwnCopies } from "./own-tools.ts";
 import { runtimeStatus, type FeatureStage } from "./runtime/setup.ts";
 import { jobCost } from "./pricing.ts";
 import { stores } from "./stores.ts";
 
-export const SCOPE_CHAR_CAP = 60_000;
-export const STYLE_CHAR_CAP = 20_000;
 export const MAX_WORK_PAGES = 30;
 export const MAX_LINKED_CLAIMS = 200;
 
@@ -125,7 +128,14 @@ function setupProblem(): string | null {
 	return stage === "failed" && failure ? failure : `LaTeX is still being set up (${Math.min(99, percent)}%). Try again in a minute.`;
 }
 
-export async function stagePracticeUpload(name: string, bytes: Uint8Array): Promise<PracticeFile> {
+/** How many slides a deck has, from the file list at the end of its zip. */
+function slideCount(bytes: Uint8Array): number {
+	const names = Buffer.from(bytes).toString("latin1").match(/PK\x01\x02[\s\S]{42}ppt\/slides\/slide\d+\.xml/g);
+	return Math.max(1, names?.length ?? 1);
+}
+
+/** `notes`: the file is something to write from, not work to grade, so it's refused when nothing in it could be used. */
+export async function stagePracticeUpload(name: string, bytes: Uint8Array, notes = false): Promise<PracticeFile> {
 	if (bytes.byteLength === 0) throw new PracticeInputError("That file is empty.");
 	if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new PracticeInputError("That file is over 40 MB.");
 	const kind = sniffFileKind(name, bytes);
@@ -134,8 +144,14 @@ export async function stagePracticeUpload(name: string, bytes: Uint8Array): Prom
 	let pages = 1;
 	if (kind === "pdf") {
 		try { pages = await pdfPageCount(bytes); } catch { throw new PracticeInputError("That PDF couldn't be opened."); }
-	}
+	} else if (kind === "pptx") pages = slideCount(bytes);
+	if (notes && cannotLook() && (kind === "image" || (kind === "pdf" && !(await pdfHasText(bytes))))) throw new PracticeInputError(NO_IMAGES_MESSAGE);
 	return stageUpload(name, bytes, kind, pages);
+}
+
+/** A model is chosen and it can't read images. With none chosen, setup comes first. */
+function cannotLook(): boolean {
+	try { return !readsImages(appEngine()); } catch { return false; }
 }
 
 function provisionalTitle(config: PracticeConfig): string {
@@ -154,21 +170,27 @@ function moveStep(steps: PracticeSet["steps"], from: PracticeStep | null, to: Pr
 
 /** A grading run keeps the writing run's times and starts afresh: reading first for uploaded work. */
 function gradingSteps(set: PracticeSet): PracticeSet["steps"] {
-	const { write, typeset } = set.steps ?? {};
+	const { notes, write, typeset } = set.steps ?? {};
 	const first: PracticeStep = set.submission && "files" in set.submission ? "read" : "grade";
-	return { ...(write ? { write } : {}), ...(typeset ? { typeset } : {}), [first]: { startedAt: new Date().toISOString() } };
+	return { ...(notes ? { notes } : {}), ...(write ? { write } : {}), ...(typeset ? { typeset } : {}), [first]: { startedAt: new Date().toISOString() } };
+}
+
+/** Where a writing run starts: with the notes when there are any. */
+function firstStep(hasNotes: boolean, now: string): Pick<PracticeSet, "progress" | "steps"> {
+	const step: PracticeStep = hasNotes ? "notes" : "write";
+	return { progress: PRACTICE_STEP_LABEL[step], steps: { [step]: { startedAt: now } } };
 }
 
 export function createPractice(config: PracticeConfig): PracticeSet {
-	const problem = setupProblem();
+	const problem = practiceDeps.setup();
 	if (problem) throw new PracticeSetupError(problem);
 	const id = newPracticeId();
 	const now = new Date().toISOString();
-	const scope = claimFiles(id, config.scope.filter((f) => f.kind !== "image"));
-	const style = config.style && config.style.kind !== "image" ? claimFiles(id, [config.style])[0] ?? null : null;
+	const scope = claimFiles(id, config.scope);
+	const style = config.style ? claimFiles(id, [config.style])[0] ?? null : null;
 	const set = save({
 		version: 1, id, title: provisionalTitle(config), createdAt: now, updatedAt: now,
-		config: { ...config, scope, style }, status: "generating", progress: "Writing problems", steps: { write: { startedAt: now } }, problems: [], usage: {},
+		config: { ...config, scope, style }, status: "generating", ...firstStep(scope.length > 0 || style !== null, now), problems: [], usage: {},
 	});
 	run(id, () => generate(id));
 	return set;
@@ -186,7 +208,8 @@ export function retakePractice(id: string): PracticeSet | null {
 function copyFileTo(fromSet: string, file: PracticeFile): PracticeFile | null {
 	const from = practiceFilePath(file, fromSet);
 	if (!from) return null;
-	return stageUpload(file.name, fs.readFileSync(from), file.kind, file.pages);
+	const copy = stageUpload(file.name, fs.readFileSync(from), file.kind, file.pages);
+	return file.use ? { ...copy, use: file.use } : copy;
 }
 
 const onUsage = (id: string, phase: keyof PracticeSet["usage"]) => (usage: Usage, model: string) => {
@@ -197,24 +220,88 @@ const onUsage = (id: string, phase: keyof PracticeSet["usage"]) => (usage: Usage
 	}));
 };
 
-function capTexts(sources: WriterSource[], cap: number): WriterSource[] {
-	const per = Math.floor(cap / Math.max(1, sources.length));
-	return sources.map((s) => ({ name: s.name, text: s.text.length > per ? `${s.text.slice(0, per)}\n[…the rest is cut for length]` : s.text }));
+const NOTES_FILE = "notes.json";
+
+/** Reads the notes and the past paper, saves what came of it for the learner to see, and returns the writer's text. */
+async function gatherNotes(id: string, claims: readonly WriterClaim[]): Promise<{ scope: WriterSource[]; style: WriterSource | null } | null> {
+	const { config } = read(id)!;
+	const wanted = [...(config.style ? [config.style] : []), ...config.scope];
+	if (wanted.length === 0) return { scope: [], style: null };
+	const sources = wanted.flatMap((file): NotesSource[] => {
+		const from = practiceFilePath(file, id);
+		return from ? [{ file, path: from, slidesDir: path.join(/* turbopackIgnore: true */ practiceDir(id), "slides", file.id) }] : [];
+	});
+	// Named before anything is read, so deleting another set meanwhile keeps these readings.
+	const hashes = [...new Set(sources.map((s) => contentHash(fs.readFileSync(s.path))))];
+	if (!update(id, (s) => ({ ...s, notes: { hashes, problems: [], pages: 0 } }))) return null;
+	const stop = new AbortController();
+	const engine = appEngine();
+	const { files, error } = await readNotes(sources, {
+		engine, signal: stop.signal, onStep: onUsage(id, "notes"), look: practiceDeps.look, slides: practiceDeps.slides,
+		onProgress: (done, total) => {
+			// The set was deleted: stop reading for it.
+			if (!update(id, (s) => ({ ...s, progress: `${PRACTICE_STEP_LABEL.notes}: ${done} of ${total} ${total === 1 ? "page" : "pages"}` }))) stop.abort();
+		},
+	}).catch((e: unknown) => { if (stop.signal.aborted) return { files: null, error: null }; throw e; });
+	if (!files) return null;
+	const other = claims.reduce((n, c) => n + c.id.length + c.name.length + c.statement.length + 6, 0) + config.instructions.length;
+	const room = notesRoom(engine, other);
+	// The past paper goes first but takes a quarter at most, so it never crowds out the notes.
+	const paper = fitNotes(files.filter((f) => f.id === config.style?.id), room === null ? null : Math.floor(room / 4));
+	const taken = paper.texts.reduce((n, t) => n + t.text.length, 0);
+	const notes = fitNotes(files.filter((f) => f.id !== config.style?.id), room === null ? null : room - taken);
+	const all = [...notes.files, ...paper.files];
+	const problems = notesProblems(all);
+	const shown = all.filter((f) => f.kind !== "text").reduce((n, f) => n + f.pages.length, 0);
+	fs.writeFileSync(path.join(/* turbopackIgnore: true */ practiceDir(id), NOTES_FILE), JSON.stringify(all));
+	if (!update(id, (s) => ({ ...s, notes: { hashes, problems, pages: shown } }))) return null;
+	if (config.scope.length > 0 && !notes.texts.some((t) => t.text)) throw new Error(error ?? problems[0] ?? "There's nothing to read in your notes.");
+	const style = paper.texts[0]?.text ? paper.texts[0] : null;
+	return { scope: notes.texts.filter((t) => t.text), style };
 }
 
-async function fileText(setId: string, file: PracticeFile): Promise<string> {
-	const p = practiceFilePath(file, setId);
-	if (!p) return "";
-	if (file.kind === "text") return fs.readFileSync(p, "utf8");
-	if (file.kind === "pdf") return pdfExtract(p, "all");
-	if (file.kind === "pptx") return extractPptx(p, path.join(/* turbopackIgnore: true */ practiceDir(setId), "slides", file.id));
-	return "";
+/** What was read on each page of the set's notes, for "Read from notes". */
+export function practiceNotes(id: string): NotesFile[] | null {
+	const set = read(id);
+	if (!set) return null;
+	try { return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ practiceDir(id), NOTES_FILE), "utf8")) as NotesFile[]; } catch { return []; }
+}
+
+/** One page of the notes as a picture, or null when there is none (a slide without LibreOffice or pictures). */
+export async function practiceNotesImage(id: string, fileId: string, page: number): Promise<{ bytes: Buffer; mimeType: string } | null> {
+	const set = read(id);
+	const file = set && [...set.config.scope, ...(set.config.style ? [set.config.style] : [])].find((f) => f.id === fileId);
+	const source = file && practiceFilePath(file, id);
+	if (!source || !Number.isInteger(page) || page < 1 || page > file.pages) return null;
+	if (file.kind === "image") {
+		const bytes = fs.readFileSync(source);
+		return { bytes, mimeType: bytes[0] === 0x89 ? "image/png" : "image/jpeg" };
+	}
+	if (file.kind === "pptx") {
+		const dir = path.join(/* turbopackIgnore: true */ practiceDir(id), "slides", file.id);
+		for (const name of [`renders/slide${page}.png`, `pictures/slide${page}_1.png`, `pictures/slide${page}_1.jpg`]) {
+			const at = path.join(/* turbopackIgnore: true */ dir, name);
+			if (fs.existsSync(at)) return { bytes: fs.readFileSync(at), mimeType: name.endsWith("png") ? "image/png" : "image/jpeg" };
+		}
+		return null;
+	}
+	if (file.kind !== "pdf") return null;
+	const cached = path.join(/* turbopackIgnore: true */ practiceDir(id), "note-pages", `${file.id}-${page}.png`);
+	if (!fs.existsSync(cached)) {
+		const png = await renderPage(source, page);
+		fs.mkdirSync(path.dirname(cached), { recursive: true });
+		fs.writeFileSync(cached, png);
+	}
+	return { bytes: fs.readFileSync(cached), mimeType: "image/png" };
 }
 
 function fail(id: string, during: "generating" | "grading", error: unknown) {
 	const message = error instanceof Error ? error.message : String(error);
 	update(id, (s) => ({ ...s, status: "failed", progress: undefined, error: { message, during, ...(error instanceof UnclearScanError ? { needsUpload: true } : {}) } }));
 }
+
+/** Replaced in tests, which have no model or LaTeX. */
+export const practiceDeps: { write: typeof writePractice; compile: typeof compileTex; setup: typeof setupProblem; look?: typeof readNotesPage; slides?: typeof extractSlides } = { write: writePractice, compile: compileTex, setup: setupProblem };
 
 async function generate(id: string): Promise<void> {
 	try {
@@ -225,24 +312,21 @@ async function generate(id: string): Promise<void> {
 		const engine = appEngine();
 		const config = set.config;
 		const claims = linkedClaims(config.topics.flatMap((t) => t.claimIds)).slice(0, MAX_LINKED_CLAIMS);
-		const [scopeTexts, styleText] = await Promise.all([
-			Promise.all(config.scope.map(async (f) => ({ name: f.name, text: await fileText(id, f) }))),
-			config.style ? fileText(id, config.style) : null,
-		]);
-		const scope = capTexts(scopeTexts, SCOPE_CHAR_CAP);
-		const style = config.style && styleText !== null ? capTexts([{ name: config.style.name, text: styleText }], STYLE_CHAR_CAP)[0]! : null;
-		const input = { config, claims, scope, style };
-		let written = await writePractice({ ...input, engine, onStep: onUsage(id, "write") });
+		const notes = await gatherNotes(id, claims);
+		if (!notes) return;
+		if (!update(id, (s) => ({ ...s, progress: PRACTICE_STEP_LABEL.write, steps: s.steps?.notes ? moveStep(s.steps, "notes", "write") : s.steps }))) return;
+		const input = { config, claims, ...notes };
+		let written = await practiceDeps.write({ ...input, engine, onStep: onUsage(id, "write") });
 		const dir = practiceDir(id);
 		for (let attempt = 0; ; attempt++) {
 			// A typesetting repair rewrites the problems but stays in the typeset step.
 			if (!update(id, (s) => ({ ...s, title: written.title, problems: written.problems, progress: "Typesetting", steps: attempt === 0 ? moveStep(s.steps, "write", "typeset") : s.steps }))) return;
 			fs.writeFileSync(path.join(dir, "set.tex"), practiceTex({ title: written.title, config, problems: written.problems }));
-			const compiled = await compileTex(dir, "set");
+			const compiled = await practiceDeps.compile(dir, "set");
 			if (compiled.ok) break;
 			if (attempt >= 1 || compiled.log === "") throw new Error(`Couldn't typeset the PDF: ${compiled.error.split("\n")[0]}`);
 			update(id, (s) => ({ ...s, progress: "Fixing the typesetting" }));
-			written = await writePractice({ ...input, engine, repair: { title: written.title, problems: written.problems, error: compiled.error }, onStep: onUsage(id, "write") });
+			written = await practiceDeps.write({ ...input, engine, repair: { title: written.title, problems: written.problems, error: compiled.error }, onStep: onUsage(id, "write") });
 		}
 		update(id, (s) => ({ ...s, status: "ready", progress: undefined, error: undefined, steps: moveStep(s.steps, "typeset", null) }));
 	} catch (error) {
@@ -260,7 +344,9 @@ export function renamePractice(id: string, title: string): PracticeSet | null {
 }
 
 export function deletePractice(id: string): boolean {
-	return deletePracticeSet(id);
+	if (!deletePracticeSet(id)) return false;
+	dropUnusedReadings(new Set(listPracticeSets().flatMap((s) => s.notes?.hashes ?? [])));
+	return true;
 }
 
 export function submitPracticeWork(id: string, files: readonly PracticeFile[]): PracticeSet {
@@ -277,7 +363,7 @@ export function submitPracticeWork(id: string, files: readonly PracticeFile[]): 
 	if (pages > MAX_WORK_PAGES) throw new PracticeInputError(`That's ${pages} pages; the most it reads is ${MAX_WORK_PAGES}.`);
 	fs.rmSync(path.join(/* turbopackIgnore: true */ practiceDir(id), "pages"), { recursive: true, force: true });
 	const submitted = { ...set, submission: { files: claimed, at: new Date().toISOString() } };
-	const next = save({ ...submitted, status: "grading", progress: "Reading your work", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
+	const next = save({ ...submitted, status: "grading", progress: "Reading your work", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { notes: set.usage.notes, write: set.usage.write } });
 	run(id, () => grade(id));
 	return next;
 }
@@ -301,7 +387,7 @@ export function submitPracticeAnswers(id: string, raw: unknown): PracticeSet {
 		answers[String(p.n)] = { ...(choices ? { choices } : {}), ...(text ? { text } : {}), ...(unit ? { unit } : {}) };
 	}
 	const submitted = { ...set, submission: { answers, at: new Date().toISOString() } };
-	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { write: set.usage.write } });
+	const next = save({ ...submitted, status: "grading", progress: "Grading", steps: gradingSteps(submitted), error: undefined, results: undefined, usage: { notes: set.usage.notes, write: set.usage.write } });
 	run(id, () => grade(id));
 	// Local grading finishes before the first await. Return it without a polling delay.
 	return read(id) ?? next;
@@ -315,29 +401,15 @@ export function retryPractice(id: string): PracticeSet | null {
 		run(id, () => grade(id));
 		return next;
 	}
-	const problem = setupProblem();
+	const problem = practiceDeps.setup();
 	if (problem) throw new PracticeSetupError(problem);
-	const next = save({ ...set, status: "generating", progress: "Writing problems", steps: { write: { startedAt: new Date().toISOString() } }, error: undefined, problems: [], usage: {} });
+	const next = save({ ...set, status: "generating", ...firstStep(set.config.scope.length > 0 || set.config.style !== null, new Date().toISOString()), error: undefined, problems: [], usage: {} });
 	run(id, () => generate(id));
 	return next;
 }
 
 const PAGE_CACHE = "pages";
 const PAGE_READS_AT_ONCE = 4;
-
-// Promise.all semantics: rejects on the first failure; callers stop the rest through their own signal.
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
-	const out: R[] = new Array(items.length);
-	let next = 0;
-	const worker = async () => {
-		while (next < items.length) {
-			const i = next++;
-			out[i] = await fn(items[i]!, i);
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-	return out;
-}
 
 export async function practicePageImage(id: string, fileIndex: number, page: number): Promise<{ bytes: Buffer; mimeType: string } | null> {
 	return pageImage(id, fileIndex, page);
