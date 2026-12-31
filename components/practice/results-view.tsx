@@ -15,7 +15,6 @@ import { useLessonStart, type LessonClaim } from "./use-lesson-start";
 import { ResultsSummaryPane } from "./results-summary";
 import { NumericResult } from "./numeric-result";
 import { ResultsRail, type RailEntry } from "./results-rail";
-import { Tour } from "@/components/tour";
 
 /** Wheel events further apart than this start a new gesture. */
 const GESTURE_GAP_MS = 220;
@@ -179,7 +178,6 @@ export function ResultsView({ set, onRetake, retaking }: { set: PracticeSet; onR
 			</div>
 			<ResultsRail entries={rail} current={current} onPick={goTo} />
 			{lesson.dialog}
-			<Tour id="results" ready={current === 0} />
 		</div>
 	);
 }
@@ -200,8 +198,7 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 		<div data-testid="result-detail" className="my-auto w-full max-w-[42rem]">
 			<h2 className="mb-[18px] flex items-baseline gap-3 font-ui text-[13px] text-jlt-mute">
 				<span className="min-w-0 flex-1">
-					{`Question ${problem.n} · `}<MathInline text={problem.title} className="text-jlt-strong" />
-					{problem.keywords?.length ? <>{" · "}<MathInline text={problem.keywords.join(", ")} /></> : null}
+					{`Question ${problem.n}, `}<MathInline text={problem.title} className="text-jlt-strong" />
 				</span>
 				<Mark score={score} />
 			</h2>

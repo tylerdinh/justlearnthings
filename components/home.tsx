@@ -20,7 +20,6 @@ import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
 import type { TurnUsage } from "@/src/core";
 import { seedPractice } from "@/components/practice/practice-seed";
-import { Tour } from "@/components/tour";
 import { canAttachLessonFiles, draftHasReferenceMaterial, useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 export function Home({
@@ -179,7 +178,7 @@ export function Home({
 							void start();
 						}
 					}}
-					placeholder={mode === "practice" ? "e.g. eigenvalues, diagonalization" : "e.g. why stochastic gradient descent converges"}
+					aria-label="What do you want to understand?"
 					autoFocus
 					className="field-sizing-content lh-input jlt-ui-input mb-3 max-h-48 min-h-7 w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-jlt-mute"
 				/>
@@ -234,7 +233,6 @@ export function Home({
 				</div>
 			) : <ShortPage>{startBox}</ShortPage>}
 			<StatsBar turns={[] as TurnUsage[]} />
-			<Tour id="home" ready={configured && !zeroKeys && !setupOpen} />
 			<SetupDialog
 				open={setupOpen}
 				onClose={() => setSetupOpen(false)}

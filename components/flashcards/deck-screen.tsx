@@ -10,7 +10,7 @@ import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow } from "@/components/flow/step-list";
 import { costLabel, shortModel } from "@/components/flow/facts";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
-import { CARD_TYPES_LABEL, type CardContent, type DeckRecord } from "@/src/core";
+import { type CardContent, type DeckRecord } from "@/src/core";
 import { CardForm, CardItem, type ClaimRef } from "./card-view";
 import { DeckPractice } from "./deck-practice";
 import { deckActions, exportUrl, useDeck, type DeckResponse } from "./flashcard-api";
@@ -23,7 +23,7 @@ function WritingScreen({ deck, error, retry }: { deck: DeckRecord; error: string
 	const now = useNow(writing);
 	const ms = spanMs({ startedAt: deck.startedAt, ...(writing ? {} : { endedAt: deck.updatedAt }) }, now);
 	return (
-		<ProgressScreen title={writing ? "Writing the cards" : "The cards weren't written"} facts={[plural(deck.pending.length, "claim"), deck.config.types !== "both" && CARD_TYPES_LABEL[deck.config.types]]} elapsedMs={ms}>
+		<ProgressScreen title={writing ? "Writing the cards" : "The cards weren't written"} elapsedMs={ms}>
 			<StepList testid="deck-progress" retry={writing ? null : retry} steps={[{ key: "write", label: "Write the cards", state: writing ? "now" : "failed", note: writing ? undefined : deck.error?.message ?? "Something went wrong.", ms }]} />
 			{error && <p role="alert" className="mt-4 font-ui text-[13px] text-error">{error}</p>}
 		</ProgressScreen>
@@ -81,13 +81,12 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 				{deck && !waiting && !missing && (
 					<div className="min-h-0 flex-1 overflow-auto">
 						<div className={`${pageColumn} ${pageTop} pb-16`}>
-							<h1 data-testid="deck-title" className="mb-1.5 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{deck.title}</h1>
-							<p data-testid="deck-count" className="mb-6 font-ui text-meta text-jlt-mute">{plural(deck.cards.length, "card")}</p>
+							<h1 data-testid="deck-title" className="mb-6 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{deck.title}</h1>
 							{deck.status === "writing" && <Notice testid="deck-writing">{`Writing cards, ${plural(deck.pending.length, "claim")} to go`}</Notice>}
-							{deck.status === "failed" && <Notice testid="deck-failed" action={retry}><span className="text-error">{deck.error?.message ?? "Something went wrong."}</span>{` ${plural(deck.pending.length, "claim")} still to write for.`}</Notice>}
+							{deck.status === "failed" && <Notice testid="deck-failed" action={retry}><span className="text-error">{deck.error?.message ?? "Something went wrong."}</span></Notice>}
 							{deck.status === "ready" && fresh > 0 && (
 								<Notice testid="deck-fresh" action={<Button variant="quiet" type="button" onClick={() => void start(deckActions.extend)} disabled={starting}>Write cards</Button>}>
-									{`${plural(fresh, "new claim")} in your graph since these cards were written`}
+									{plural(fresh, "new claim")}
 								</Notice>
 							)}
 							{startError && <p role="alert" className="mb-5 font-ui text-[13px] text-error">{startError}</p>}

@@ -77,7 +77,6 @@ export function ReadingThinkingField({
 						e.currentTarget.blur();
 					}
 				}}
-				placeholder="Whatever comes to mind as you read."
 				/* py-0.5: the 22px font box overflows the 20px line box by 1px, which a zero-padding textarea turns into a permanent scrollbar. */
 				className="field-sizing-content lh-input max-h-40 w-full resize-none bg-transparent py-0.5 outline-none placeholder:text-muted-foreground/70"
 			/>

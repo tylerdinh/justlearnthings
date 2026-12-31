@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type ScenePart, type VideoRecord } from "@/src/core";
+import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type VideoRecord } from "@/src/core";
 import { Button } from "@/components/ui/button";
 import { Tex } from "@/components/graph/claim-panel";
 import { DetailLabel, ListDetail, ListItem, ListSection, ListText } from "@/components/flow/list-detail";
@@ -9,7 +9,6 @@ import { inputBox } from "@/components/flow/styles";
 import { reviewLength, segmentTags } from "./video-view-model";
 import { videoActions, type VideoAct } from "./video-api";
 
-const PART_LABEL: Record<ScenePart, string> = { question: "Question", build: "Build", example: "Worked example", wrap: "Wrap" };
 const CUE_TAG = "mx-0.5 rounded-[3px] border border-border px-1 align-[2px] font-mono text-[10.5px] text-jlt-mute";
 const spoken = (words: number) => formatClock(reviewLength(words, 1).seconds * 1000);
 
@@ -21,7 +20,6 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 	const [feedback, setFeedback] = useState("");
 	useEffect(() => { if (scene >= script.scenes.length) setScene(0); }, [scene, script.scenes.length]);
 	const sc = script.scenes[Math.min(scene, script.scenes.length - 1)]!;
-	const sceneWords = sc.segments.reduce((n, s) => n + segmentWords(s.text), 0);
 	const saveEdit = async (key: string) => {
 		setEditing(null);
 		const before = sc.segments.find((s) => s.key === key)?.text;
@@ -32,7 +30,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 		<ListDetail listLabel="Outline" detailTestId="script-scene" list={<>
 			{video.settings.sources.length === 0 && (
 				<ListSection label="Sources" testid="script-no-sources">
-					<ListText>None: taught from the concept alone. Check its facts before you render.</ListText>
+					<ListText>None. Check its facts.</ListText>
 				</ListSection>
 			)}
 			{isApproach(script.approach) && (
@@ -50,7 +48,6 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 			<ListSection label="Scenes">
 				{script.scenes.map((s, i) => (
 					<ListItem key={s.name} active={i === scene} onClick={() => setScene(i)} meta={spoken(s.segments.reduce((n, x) => n + segmentWords(x.text), 0))}>
-						<span className="block text-[11px] text-jlt-faint">{PART_LABEL[s.part]}</span>
 						<span className="block truncate">{`${i + 1}. ${s.title}`}</span>
 					</ListItem>
 				))}
@@ -66,17 +63,11 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 				</ListSection>
 			) : null}
 		</>}>
-			<h2 className="mb-1 font-ui text-xl tracking-[-0.3px] text-foreground">{`${scene + 1}. ${sc.title}`}</h2>
-			<p className={`${sc.visual ? "mb-1" : "mb-4"} font-ui text-[12.5px] text-jlt-faint`}>{`${sc.segments.length} segments · ${sceneWords} words · ~${spoken(sceneWords)}`}</p>
-			{sc.visual && <p className="mb-4 font-ui text-[12.5px] text-jlt-mute">{`Visual: ${sc.visual}`}</p>}
+			<h2 className="mb-3 font-ui text-xl tracking-[-0.3px] text-foreground">{`${scene + 1}. ${sc.title}`}</h2>
+			{sc.visual && <p className="mb-4 font-ui text-[12.5px] text-jlt-mute">{sc.visual}</p>}
 			{sc.segments.map((sg) => {
-				const words = segmentWords(sg.text);
 				return (
 					<div key={sg.key} className="border-t border-border py-3.5">
-						<div className="mb-1.5 flex justify-between font-mono text-[11.5px] text-jlt-faint">
-							<span>{sg.key}{sg.edited ? " · edited" : ""}</span>
-							<span>{`${words} words · ${spoken(words)}`}</span>
-						</div>
 						{editing === sg.key ? (
 							<textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveEdit(sg.key)}
 								onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveEdit(sg.key); }}
@@ -105,7 +96,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 				<pre className="overflow-auto rounded-sm border border-border bg-jlt-sunk px-3 py-2.5 font-mono text-[12.5px] leading-5 text-jlt-strong">{script.check}</pre>
 			</>}
 			<div className="mt-7 flex items-center gap-2">
-				<input value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="Ask for changes" placeholder={'Ask for changes, like "slower in scene 4" or "use a hiker, not a hillside"'}
+				<input value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="Ask for changes" placeholder="Ask for changes"
 					onKeyDown={(e) => { if (e.key === "Enter" && feedback.trim() && !busy) revise(); }}
 					className={`${inputBox} h-8 min-w-0 flex-1`} />
 				<Button variant="quiet" type="button" disabled={!feedback.trim() || busy} onClick={revise}>Rewrite</Button>

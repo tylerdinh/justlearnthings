@@ -95,11 +95,9 @@ function NumericFields({ n, answer, needsUnit, issue, onChange }: {
 					</label>
 				)}
 			</div>
-			<p id={hint} aria-live="polite" className={`mt-1.5 ${issue ? "text-error" : ""}`}>
-				{issue?.message ?? "Use decimals, fractions or scientific notation, such as 0.5, 1/2 or 5e-3."}
-			</p>
+			<p id={hint} aria-live="polite" className="mt-1.5 text-error">{issue?.message}</p>
 			{needsUnit && <details className="mt-1"><summary className="cursor-pointer">Supported units</summary>
-				<p className="mt-1">{NUMERIC_UNITS.join(", ")}. You can type ^2 for ² and ^3 for ³.</p>
+				<p className="mt-1">{NUMERIC_UNITS.join(", ")}</p>
 			</details>}
 		</div>
 	);
@@ -146,7 +144,7 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 					const a = answers[String(p.n)] ?? {};
 					return (
 						<section key={p.n} data-testid="answer-problem" className="mb-9">
-							<h2 className="mb-2 font-ui text-[13px] text-jlt-mute">{`Question ${p.n} · `}<MathInline text={p.title} className="text-jlt-strong" /></h2>
+							<h2 className="mb-2 font-ui text-[13px] text-jlt-mute">{`Question ${p.n}`}</h2>
 							<MathText text={p.statement} className="mb-3 font-prose text-[17px] leading-7 text-foreground" />
 							{p.type === "numeric" ? (
 								<NumericFields n={p.n} answer={a} needsUnit={!!p.answer.numeric?.unit}
@@ -171,7 +169,7 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 									<textarea value={a.text ?? ""} aria-label={`Answer to question ${p.n}`}
 										onChange={(e) => put(p.n, { text: e.target.value })}
 										rows={p.type === "free" ? 6 : 1}
-										placeholder={p.type === "free" ? "Your answer. Write math as $x^2$." : "Your answer"}
+										placeholder="Your answer"
 										className={`${inputBox} field-sizing-content block w-full resize-none py-2`} />
 									{a.text?.includes("$") && <MathText text={a.text} className="mt-2 border-l border-border pl-3 font-prose text-[15px] text-jlt-strong" />}
 								</>

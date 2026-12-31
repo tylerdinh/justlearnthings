@@ -25,12 +25,6 @@ export function HomeKnowledge() {
 			<div className="pointer-events-none relative h-72" aria-hidden="true">
 				{hasClaims && <GraphStage model={model} preview />}
 			</div>
-			{hasClaims && (
-					<div className="flex gap-[18px] px-4 pb-3 font-mono text-[11px] text-jlt-faint">
-						<span>{`${model.claims.length} ${model.claims.length === 1 ? "claim" : "claims"}`}</span>
-						<span>{`${model.args.length} ${model.args.length === 1 ? "link" : "links"}`}</span>
-					</div>
-			)}
 		</Link>
 	);
 }

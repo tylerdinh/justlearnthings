@@ -14,7 +14,7 @@ import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { seedPractice } from "@/components/practice/practice-seed";
 import { useLessonStart, type LessonClaim } from "@/components/practice/use-lesson-start";
 import {
-	WALKTHROUGH_LENGTHS, WALKTHROUGH_STEPS, WALKTHROUGH_STEP_LABEL, predictionScore,
+	WALKTHROUGH_STEPS, WALKTHROUGH_STEP_LABEL, predictionScore,
 	type WalkthroughRecord, type WalkthroughStep,
 } from "@/src/core";
 import { WalkthroughPlayer } from "./walkthrough-player";
@@ -39,13 +39,11 @@ function runSteps(r: WalkthroughRecord, now: number): FlowStep[] {
 
 function WritingScreen({ r, retryError, retry }: { r: WalkthroughRecord; retryError: string | null; retry: React.ReactNode }) {
 	const now = useNow(r.status === "writing");
-	const len = WALKTHROUGH_LENGTHS[r.config.length];
 	const start = r.steps?.sources?.startedAt ?? r.createdAt;
 	const elapsed = r.status === "writing" ? spanMs({ startedAt: start }, now) : r.steps ? spanMs({ startedAt: start, endedAt: r.updatedAt }, now) : null;
 	return (
 		<ProgressScreen
 			title={r.status === "failed" ? "The walkthrough wasn't written" : "Writing the walkthrough"}
-			facts={[`${len.label}, ${len.chapters.join("–")} chapters`, r.config.sources.length > 0 && `${r.config.sources.length} ${r.config.sources.length === 1 ? "file" : "files"} of notes`]}
 			elapsedMs={elapsed}
 		>
 			<StepList testid="walkthrough-progress" steps={runSteps(r, now)} retry={retry} />
@@ -68,7 +66,6 @@ function EndCard({ r, replay, onPractice, onDiscuss }: { r: WalkthroughRecord; r
 	const { right, total } = predictionScore(r);
 	return (
 		<div data-testid="walkthrough-end" className="flex w-[min(28rem,90%)] flex-col items-center gap-4 rounded-md border border-border bg-card px-6 py-6 text-center">
-			<p className="font-ui text-[13px] text-jlt-mute">End of the walkthrough</p>
 			{total > 0 && (
 				<p data-testid="walkthrough-score" className="font-prose text-[22px] text-foreground">
 					{`${right} of ${total} ${total === 1 ? "prediction" : "predictions"} right`}

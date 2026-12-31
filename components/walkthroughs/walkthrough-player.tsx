@@ -132,14 +132,11 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 		onAnswer?.(snap.chapter, snap.line, choice);
 	};
 
-	const caption = !snap ? "" : snap.state === "loading" ? "Preparing the narration…" : started ? snap.caption : walkthrough.summary ?? "Press play to start.";
+	const caption = !snap ? "" : snap.state === "loading" ? "Preparing the narration…" : started ? snap.caption : "";
 
 	return (
 		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-testid="walkthrough-player" style={sceneStyle as CSSProperties} className="wt-player flex flex-col gap-3 outline-none">
-			<p className="font-ui text-[13px] text-jlt-mute">
-				{`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}${browserVoice ? " · narrated by your browser's voice" : ""}`}
-				{browserVoice && <NarrationSetup status={runtime} />}
-			</p>
+			{browserVoice && <p className="flex gap-4 font-ui text-ui text-jlt-mute">Browser voice <NarrationSetup status={runtime} /></p>}
 
 			<div className={`wt-main ${pause ? "is-predicting" : ""}`}>
 				<div ref={stageRef} className="wt-stage" data-layout={chapters[0]?.layout ?? "split"}>
@@ -150,7 +147,6 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 							<Button variant="main" type="button" data-testid="walkthrough-start" onClick={start} disabled={!player}>
 								<PlayIcon className="size-4" />{player ? "Play the walkthrough" : failed ? "The player couldn't load" : "Loading…"}
 							</Button>
-							<small className="max-w-[34ch] text-center font-ui text-[12px] text-jlt-mute">Turn your sound on. Captions run underneath.</small>
 						</div>
 					)}
 					{started && snap?.state === "done" && end && <div className="wt-overlay">{end(() => player?.play())}</div>}
@@ -158,7 +154,6 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 
 				{pause && (
 					<aside data-testid="walkthrough-pause" className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-card p-4">
-						<p className="font-ui text-xs font-medium uppercase tracking-wide text-jlt-mute">Your turn</p>
 						<p className="font-prose text-[16px] leading-6 text-foreground">{pause.prompt}</p>
 						<div role="radiogroup" aria-label="Your prediction" className="flex flex-col gap-1.5">
 							{pause.choices.map((c, i) => {
@@ -192,7 +187,6 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 					{playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}
 				</button>
 				<button type="button" aria-label="Skip to the next line" onClick={() => player?.next()} disabled={!player} className="wt-icon-btn"><SkipForwardIcon className="size-4" /></button>
-				{snap && chapter && <span className="ml-1 font-ui text-[13px] text-jlt-mute">{`${snap.chapter + 1}/${chapters.length} · ${chapter.title}`}</span>}
 				<span className="flex-1" />
 				<label className="flex items-center gap-1.5 font-ui text-[13px] text-jlt-mute">Speed
 					<select value={rate} aria-label="Narration speed" onChange={(e) => { const r = Number(e.target.value); setRate(r); player?.setRate(r); }}
@@ -233,11 +227,11 @@ function NarrationSetup({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status) || !status.supports.videos) return null;
 	switch (status.stage.videos) {
 		case "needs-choice":
-			return <>{" · "}<button type="button" data-testid="walkthrough-narration-setup" onClick={request} disabled={pending} className="text-foreground underline-offset-2 hover:underline disabled:opacity-50">Set up natural narration</button></>;
+			return <button type="button" data-testid="walkthrough-narration-setup" onClick={request} disabled={pending} className="text-foreground underline-offset-2 hover:underline disabled:opacity-50">Set up natural narration</button>;
 		case "setting-up":
-			return <span data-testid="walkthrough-narration-progress">{` · Setting up narration (${status.percent.videos}%)`}</span>;
+			return <span data-testid="walkthrough-narration-progress">{`Setting up narration (${status.percent.videos}%)`}</span>;
 		case "failed":
-			return <>{" · "}<button type="button" onClick={() => open("tools")} className="text-foreground underline-offset-2 hover:underline">Narration setup failed</button></>;
+			return <button type="button" onClick={() => open("tools")} className="text-foreground underline-offset-2 hover:underline">Narration setup failed</button>;
 		default:
 			return null;
 	}

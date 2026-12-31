@@ -1,5 +1,4 @@
 @import "tailwindcss" source(none);
-@import "driver.js/dist/driver.css";
 /* Scan UI sources only. Unrelated file writes can otherwise trigger repeated
    stylesheet rebuilds while dev tabs reconnect to Turbopack. */
 @source "./";
@@ -859,65 +858,6 @@ input[type="search"]::-webkit-search-decoration {
 	color: #2a2f45;
 }
 .jlt-work-scan .katex { color: #2a2f45; }
-
-.driver-popover.jlt-tour {
-	background: var(--card);
-	color: var(--foreground);
-	border: 1px solid var(--border);
-	border-radius: 6px;
-	box-shadow: none;
-	padding: 14px 16px 12px;
-	min-width: 260px;
-	max-width: 300px;
-	font-family: var(--font-inter), system-ui, sans-serif;
-}
-.driver-popover.jlt-tour .driver-popover-title {
-	font: 500 14px/20px var(--font-inter), system-ui, sans-serif;
-	color: var(--foreground);
-}
-.driver-popover.jlt-tour .driver-popover-description {
-	margin-top: 4px;
-	font: 400 13px/19px var(--font-inter), system-ui, sans-serif;
-	color: var(--color-jlt-strong);
-}
-.driver-popover.jlt-tour .driver-popover-description b { color: var(--foreground); font-weight: 500; }
-.driver-popover.jlt-tour kbd {
-	font: 400 11px var(--font-mono, ui-monospace), monospace;
-	color: var(--color-jlt-mute);
-}
-.driver-popover.jlt-tour .driver-popover-progress-text {
-	font: 400 11px var(--font-mono, ui-monospace), monospace;
-	color: var(--color-jlt-faint);
-}
-.driver-popover.jlt-tour .driver-popover-footer { margin-top: 12px; gap: 10px; }
-.driver-popover.jlt-tour .jlt-tour-skips { display: flex; gap: 12px; }
-.driver-popover.jlt-tour .jlt-tour-skips:empty { display: none; }
-/* Words, not boxes: only Next looks like a button. */
-.driver-popover.jlt-tour .driver-popover-footer button {
-	text-shadow: none;
-	font: 400 12px/20px var(--font-inter), system-ui, sans-serif;
-	color: var(--color-jlt-mute);
-	background: transparent;
-	border: 0;
-	border-radius: 3px;
-	padding: 2px 0;
-}
-.driver-popover.jlt-tour .driver-popover-footer button:hover,
-.driver-popover.jlt-tour .driver-popover-footer button:focus-visible { color: var(--foreground); background: transparent; }
-.driver-popover.jlt-tour .driver-popover-footer .driver-popover-prev-btn { margin-right: 8px; }
-.driver-popover.jlt-tour .driver-popover-footer .driver-popover-prev-btn.driver-popover-btn-disabled { display: none !important; }
-.driver-popover.jlt-tour .driver-popover-footer .driver-popover-next-btn {
-	background: var(--foreground);
-	color: var(--background);
-	font-weight: 500;
-	padding: 2px 10px;
-}
-.driver-popover.jlt-tour .driver-popover-footer .driver-popover-next-btn:hover,
-.driver-popover.jlt-tour .driver-popover-footer .driver-popover-next-btn:focus-visible { opacity: 0.9; color: var(--background); background: var(--foreground); }
-.driver-popover.jlt-tour .driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--card); }
-.driver-popover.jlt-tour .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--card); }
-.driver-popover.jlt-tour .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--card); }
-.driver-popover.jlt-tour .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--card); }
 
 @keyframes jlt-reveal-in {
 	from { opacity: 0; transform: translateY(4px); }

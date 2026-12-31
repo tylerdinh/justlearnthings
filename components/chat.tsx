@@ -116,7 +116,6 @@ import {
 import { pendingQuestionOf, malformedQuestionsOf, endsInFailedTurn } from "@/src/core/questions";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { toggleAllDisclosures } from "@/components/disclosure-store";
-import { Tour } from "@/components/tour";
 
 // The dock is deliberately narrower than the prose column.
 const COLUMN = "lh-transcript-column mx-auto w-full px-6";
@@ -1613,7 +1612,7 @@ export function Chat({
 									// closing it opens the page of the match.
 									? lessonPartList.map((part, index) => (
 										<section key={part.key} data-lesson-part={index} className="flex flex-col gap-4">
-											<PartHeading label={partLabel(part, planStepList.length)} title={partTitle(part, titleText, planStepList.length)} />
+											<PartHeading title={partTitle(part, titleText, planStepList.length)} />
 											{pageRows(messages, lessonPartList, index).map((row) => renderRow(messages[row.mi]!, row.mi, row.from, row.to))}
 										</section>
 									))
@@ -1632,7 +1631,6 @@ export function Chat({
 												className="jlt-page flex flex-col gap-4"
 											>
 												<PartHeading
-													label={partLabel(part, planStepList.length)}
 													title={partTitle(part, titleText, planStepList.length)}
 													onPrevious={selectedPart > 0 ? () => openPart(selectedPart - 1) : undefined}
 													onNext={selectedPart < livePart ? () => openPart(selectedPart + 1, selectedPart + 1 === livePart ? "bottom" : "top") : undefined}
@@ -1743,7 +1741,7 @@ export function Chat({
 							// The placeholder is the hint for Enter-on-empty.
 							nextProblem={nextReady}
 							onNext={sendNext}
-							placeholder={nextReady ? "Ask anything, or press Enter for the next one" : composerPlaceholder(busy)}
+							placeholder={composerPlaceholder(busy)}
 						/>
 					}
 					onSubmitAnswer={(output) => {
@@ -1805,7 +1803,6 @@ export function Chat({
 				)}
 				{planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
-				<Tour id="lesson" ready={kind !== "practice" && messages.length > 1 && !busy} />
 				{citationEdit && (
 					<CitationCommentPopover
 						key={`${citationEdit.start}:${citationEdit.link}`}

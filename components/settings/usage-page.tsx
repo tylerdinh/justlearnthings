@@ -72,7 +72,7 @@ export function UsagePage() {
 	const money = (n: number | null) => (n === null ? "—" : formatUsd(n));
 	return (
 		<div data-testid="usage-page">
-			<p className="mb-5 text-[13px] text-jlt-mute">Estimated from API prices. Subscriptions and local models are not counted.</p>
+			<p className="mb-5 text-[13px] text-jlt-mute">Estimated from API prices</p>
 			<div className="mb-6 flex gap-10">
 				<div>
 					<div className="text-xs text-jlt-mute">This week</div>

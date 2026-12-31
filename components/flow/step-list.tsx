@@ -11,7 +11,7 @@ export type FlowStep = {
 	key: string;
 	label: string;
 	state: StepState;
-	/** One short line under the label: what it's doing now, what it made, or why it failed. */
+	/** One short line under the label: what it's doing now, or why it failed. */
 	note?: string;
 	/** How long it took (done) or has taken so far (now); null when unknown. */
 	ms?: number | null;
@@ -55,7 +55,7 @@ export function StepList({ steps, testid, retry }: { steps: FlowStep[]; testid?:
 					<Marker state={s.state} n={i + 1} />
 					<div className="min-w-0 flex-1">
 						<div className={`font-ui text-sm ${s.state === "todo" ? "text-jlt-faint" : "font-medium text-foreground"}`}>{s.label}</div>
-						{s.note && s.state !== "todo" && <div className={`mt-0.5 font-ui text-[13px] ${s.state === "failed" ? "text-error" : "text-jlt-mute"}`}>{s.note}</div>}
+						{s.note && (s.state === "now" || s.state === "failed") && <div className={`mt-0.5 font-ui text-[13px] ${s.state === "failed" ? "text-error" : "text-jlt-mute"}`}>{s.note}</div>}
 						{retry && i === failed && <div className="mt-3 mb-1">{retry}</div>}
 					</div>
 					<span className="shrink-0 pt-0.5 font-mono text-xs text-jlt-mute tabular-nums">{s.state !== "todo" && s.ms != null ? formatClock(s.ms) : ""}</span>
@@ -67,25 +67,15 @@ export function StepList({ steps, testid, retry }: { steps: FlowStep[]; testid?:
 	);
 }
 
-/** A progress screen: its heading, one line of facts ending in the elapsed clock, then the steps and anything below them. */
-export function ProgressScreen({ title, facts, elapsedMs, elapsedLabel = "so far", children }: {
-	title: string;
-	/** Short facts before the clock. */
-	facts: (string | null | false | undefined)[];
-	elapsedMs: number | null;
-	/** What the clock counts: "so far", "since you approved". */
-	elapsedLabel?: string;
-	children: ReactNode;
-}) {
-	const shown = facts.filter((f): f is string => !!f);
+/** A progress screen: its heading, the clock while it runs, then the steps and anything below them. */
+export function ProgressScreen({ title, elapsedMs, children }: { title: string; elapsedMs: number | null; children: ReactNode }) {
 	return (
 		<div className="min-h-0 flex-1 overflow-auto">
 			<div className={`${pageColumn} ${pageTop} pb-16`}>
-				<h1 className="font-ui text-title font-medium tracking-[-0.5px] text-foreground">{title}</h1>
-				<p className="mt-1.5 mb-6 font-ui text-ui text-jlt-mute">
-					{shown.join(", ")}
-					{elapsedMs !== null && <>{shown.length ? ", " : ""}<span data-testid="step-elapsed" className="text-foreground tabular-nums">{formatClock(elapsedMs)}</span>{` ${elapsedLabel}`}</>}
-				</p>
+				<h1 className="mb-6 flex items-baseline justify-between gap-4 font-ui text-title font-medium tracking-[-0.5px] text-foreground">
+					{title}
+					{elapsedMs !== null && <span data-testid="step-elapsed" className="text-ui font-normal tracking-normal text-jlt-mute tabular-nums">{formatClock(elapsedMs)}</span>}
+				</h1>
 				{children}
 			</div>
 		</div>

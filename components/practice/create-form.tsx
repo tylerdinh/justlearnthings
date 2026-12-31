@@ -20,7 +20,6 @@ import { useTopicSuggestions, type TopicSuggestion } from "./topic-suggestions";
 import { FileDrop, FileRow } from "./file-drop";
 import { takePracticeSeed } from "./practice-seed";
 import { createPractice, uploadPracticeFile } from "./practice-api";
-import { Tour } from "@/components/tour";
 import { useReferenceMaterialCheck } from "@/components/reference-material-check";
 
 function missingFrom(config: Pick<PracticeConfig, "types" | "topics" | "scope">, runtime: RuntimeStatus | null): Missing | null {
@@ -182,17 +181,16 @@ export function PracticeCreate() {
 							min={PRACTICE_LIMITS.minutes[0]} max={PRACTICE_LIMITS.minutes[1]} onChange={(v) => set("timeLimitMin", v)} />
 					</Field>
 					<label className="flex cursor-pointer items-center gap-2.5 font-ui text-[13px] text-jlt-strong">
-						<Toggle label="Only ask about what my notes cover, in their notation" checked={config.scopeOnly} onChange={(v) => set("scopeOnly", v)} />
-						Only ask about what my notes cover, in their notation
+						<Toggle label="Only ask about my notes" checked={config.scopeOnly} onChange={(v) => set("scopeOnly", v)} />
+						Only ask about my notes
 					</label>
 					<Field label="Past paper">
 						{config.style
 							? <FileRow file={config.style} onRemove={() => set("style", null)} />
-							: <FileDrop accept={NOTES_ACCEPT} multiple={false} testid="style-drop" upload={uploadNotes} onAdded={(f) => set("style", f)} label="Add a past paper to copy the style of" />}
+							: <FileDrop accept={NOTES_ACCEPT} multiple={false} testid="style-drop" upload={uploadNotes} onAdded={(f) => set("style", f)} label="Add a past paper" />}
 					</Field>
 					<Field label="Instructions" id="practice-instructions">
 						<textarea id="practice-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
-							placeholder="Focus on derivations, and include one proof"
 							className={`${inputBox} field-sizing-content block min-h-16 w-full resize-none py-2`} />
 					</Field>
 				</OptionsRow>
@@ -207,7 +205,6 @@ export function PracticeCreate() {
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />
-			<Tour id="practice" />
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
 			{materialDialog}
 		</div>

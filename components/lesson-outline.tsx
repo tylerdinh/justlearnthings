@@ -108,23 +108,19 @@ export function LessonOutlineList({
 export function LessonRail({ children }: { children: ReactNode }) {
 	return (
 		<aside aria-label="Lesson outline" data-testid="lesson-rail" className="jlt-slide-in flex w-60 shrink-0 flex-col border-l border-border bg-background">
-			<div className="px-4 pb-1 pt-4 font-ui text-xs text-jlt-faint">In this lesson</div>
-			<OverlayScrollArea className="px-2 pb-4">
+			<OverlayScrollArea className="px-2 py-4">
 				{children}
 			</OverlayScrollArea>
 		</aside>
 	);
 }
 
-/** The top of a page: "Step 3 of 6" over the step's name, with quiet
- *  previous/next arrows at the right. */
+/** The top of a page: the step's name, with quiet previous/next arrows at the right. */
 export function PartHeading({
-	label,
 	title,
 	onPrevious,
 	onNext,
 }: {
-	label: string;
 	title: string;
 	onPrevious?: () => void;
 	onNext?: () => void;
@@ -133,8 +129,7 @@ export function PartHeading({
 	return (
 		<header data-testid="part-heading" className="jlt-part-heading mb-2 flex items-start gap-3 pt-2">
 			<div className="min-w-0 flex-1">
-				<div className="font-mono text-[11px] uppercase tracking-wider text-jlt-faint">{label}</div>
-				<h2 className="mt-1 text-balance font-ui text-[26px] font-normal leading-tight tracking-[-0.015em] text-foreground">{title}</h2>
+				<h2 className="text-balance font-ui text-[26px] font-normal leading-tight tracking-[-0.015em] text-foreground">{title}</h2>
 			</div>
 			{(onPrevious || onNext) && (
 				<div className="flex shrink-0 gap-0.5 pt-0.5">

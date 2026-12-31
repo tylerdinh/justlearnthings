@@ -9,13 +9,12 @@ const card = "flex flex-1 flex-col gap-2 rounded-md border border-border bg-jlt-
 
 /** How to take a set: answer it here or work on the PDF. Asked on every visit until it is handed in (ADR 0002). */
 export function ModeChooser({ set, onPick }: { set: PracticeSet; onPick: (mode: WorkMode) => void }) {
-	const count = `${set.problems.length} ${set.problems.length === 1 ? "problem" : "problems"}`;
 	const minutes = set.config.timeLimitMin;
 	return (
 		<ShortPage testid="mode-chooser" className="flex flex-col items-center">
 				<h2 className="font-ui text-section font-medium text-foreground">How do you want to take it?</h2>
-				<p className="mt-1 mb-6 font-ui text-ui text-jlt-mute">{minutes ? `${count}, ${minutes} minutes` : count}</p>
-				<div className="flex w-full gap-3">
+				{minutes && <p className="mt-1 font-ui text-ui text-jlt-mute">{`${minutes} minutes`}</p>}
+				<div className="mt-6 flex w-full gap-3">
 					<button type="button" data-testid="mode-app" className={card} onClick={() => onPick("app")}>
 						<span className="font-ui text-ui font-medium text-foreground">Take it in the app</span>
 					</button>

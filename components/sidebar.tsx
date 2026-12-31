@@ -483,11 +483,6 @@ function SessionsSidebar() {
 					{videos && videos.length > 0 && <SessionSection label="Videos"><VideoRows videos={videos} /></SessionSection>}
 					{walkthroughs && walkthroughs.length > 0 && <SessionSection label="Walkthroughs"><WalkthroughRows walkthroughs={walkthroughs} /></SessionSection>}
 					{decks && decks.length > 0 && <SessionSection label="Flashcards"><DeckRows decks={decks} /></SessionSection>}
-					{shown === null ? (
-						<div className="px-2 py-4 text-xs text-jlt-mute">Loading</div>
-					) : shown.length === 0 && (practiceSets?.length ?? 0) === 0 && (videos?.length ?? 0) === 0 && (walkthroughs?.length ?? 0) === 0 && (decks?.length ?? 0) === 0 && (
-						<div className="px-2 py-4 text-xs text-jlt-mute">No sessions yet</div>
-					)}
 				</OverlayScrollArea>
 
 				<RuntimeSetupLine />

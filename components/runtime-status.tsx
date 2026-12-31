@@ -90,7 +90,7 @@ export function ReasonLine({ reason, className = "" }: { reason: string | null |
 }
 
 export function SetupFailed({ reason }: { reason: string | null | undefined }) {
-	return <><span className="block">Setup failed · <RetryButton /></span><ReasonLine reason={reason} /></>;
+	return <><span className="block">Setup failed. <RetryButton /></span><ReasonLine reason={reason} /></>;
 }
 
 export function RuntimeSetupView({ status }: { status: RuntimeStatus | null }) {
@@ -103,7 +103,7 @@ export function RuntimeSetupView({ status }: { status: RuntimeStatus | null }) {
 	return (
 		<p data-testid="runtime-setup" className="flex items-center gap-1.5 px-3 pb-1 font-ui text-xs text-jlt-mute">
 			<BrailleSpinner label="Setting up" className="text-jlt-mute" />
-			{`Setting up · ${gb(status.doneBytes)} of ${gb(status.totalBytes)} GB`}
+			{`Setting up, ${gb(status.doneBytes)} of ${gb(status.totalBytes)} GB`}
 		</p>
 	);
 }
@@ -155,7 +155,7 @@ function VideoSetupCard({ testid = "video-setup-card", className = "mt-5", child
 export function VideoSetupNote({ status }: { status: RuntimeStatus | null }) {
 	if (!setupShown(status)) return null;
 	if (!status.supports.videos) return <p role="alert" className={NOTE}>{platformNeeds("Videos", "videos")}</p>;
-	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need about 1.1 GB of tools<br />(Python, Manim, ffmpeg, the narrator, the speech model).</VideoSetupCard>;
+	if (status.stage.videos === "needs-choice") return <VideoSetupCard>Videos need a 1.1 GB download.</VideoSetupCard>;
 	return <SetupNote status={status} feature="videos" />;
 }
 
@@ -165,7 +165,7 @@ export function WalkthroughSetupNote({ status }: { status: RuntimeStatus | null 
 	if (status.stage.videos === "needs-choice") {
 		return (
 			<VideoSetupCard testid="walkthrough-setup-card" className="">
-				Narration in a natural voice needs the video tools, about 1.1 GB (Python, ffmpeg, the narrator, the speech model). Until they&apos;re in, your browser&apos;s voice reads it.
+				A natural voice needs a 1.1 GB download.
 			</VideoSetupCard>
 		);
 	}
