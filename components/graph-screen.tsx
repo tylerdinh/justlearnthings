@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { PanelLeftIcon } from "lucide-react";
 import { useInteractionLayer } from "./interaction-layers";
 import { usePopoverDismiss } from "./popover-dismiss";
+import { Button } from "@/components/ui/button";
 import { TopBar } from "@/components/top-bar";
 import { buildGraphModel, groupKey } from "@/components/graph/graph-model";
 import { GraphStage, type GraphStageApi } from "@/components/graph/graph-stage";
@@ -16,7 +17,6 @@ import { UNSORTED, disciplineColors, fieldBranches, fieldGroupOf, useFieldTags }
 import { usePracticeLaunch } from "@/components/practice/use-practice-launch";
 import { seedVideo } from "@/components/videos/video-seed";
 import { seedWalkthrough } from "@/components/walkthroughs/walkthrough-seed";
-import { button } from "@/components/flow/styles";
 import { seedDeck } from "@/components/flashcards/deck-seed";
 import { kbdEventForAction, type DeckOrigin } from "@/src/core";
 import { useElementWidth } from "@/components/use-element-width";
@@ -173,10 +173,10 @@ export function GraphScreen({ initialConfigured = true }: { initialConfigured?: 
 							<span role="status" className="font-ui text-[13px] text-jlt-strong">
 								{deckClaims.size} {deckClaims.size === 1 ? "claim" : "claims"} selected
 							</span>
-							<button type="button" className={button.link} onClick={() => setDeckClaims(new Set())}>Clear</button>
-							<button type="button" className={button.primary} onClick={() => makeFlashcards({
+							<Button variant="link" type="button" onClick={() => setDeckClaims(new Set())}>Clear</Button>
+							<Button variant="main" type="button" onClick={() => makeFlashcards({
 								kind: "claims", ids: [...deckClaims], label: deckClaims.size === 1 ? "Selected claim" : "Selected claims",
-							})}>Make flashcards</button>
+							})}>Make flashcards</Button>
 						</div>
 					)}
 					{empty && <p data-testid="graph-empty" className="absolute inset-0 flex items-center justify-center font-ui text-sm text-jlt-mute">Nothing here yet.</p>}

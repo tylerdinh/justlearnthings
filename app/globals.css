@@ -172,8 +172,11 @@
 	--color-jlt-mute: var(--jlt-mute);
 }
 
-* {
-	border-color: var(--color-border);
+/* In the base layer, so border color classes win over it. */
+@layer base {
+	* {
+		border-color: var(--color-border);
+	}
 }
 
 body {

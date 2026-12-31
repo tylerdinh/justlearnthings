@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { choiceLetter, numericExpectation, questionScore, resultsSummary, type PracticeProblem, type PracticeSet, type QuestionResult, type WorkLocation } from "@/src/core";
@@ -7,7 +8,7 @@ import { buildGraphModel } from "@/components/graph/graph-model";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
 import { Tex } from "@/components/graph/claim-panel";
-import { button } from "@/components/flow/styles";
+
 import { cn } from "@/lib/utils";
 import { MathInline, MathText } from "./math-text";
 import { useLessonStart, type LessonClaim } from "./use-lesson-start";
@@ -195,7 +196,6 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 	// Numeric feedback includes the key for lesson follow-ups. The comparison already shows it here.
 	const suffix = numeric && ` ${numericExpectation(numeric)}`;
 	const feedback = suffix && result?.wrong?.endsWith(suffix) ? result.wrong.slice(0, -suffix.length) : result?.wrong;
-	const lessonButton = cn(button.quiet, "h-10 px-4");
 	return (
 		<div data-testid="result-detail" className="my-auto w-full max-w-[44rem]">
 			<h2 className="mb-[18px] flex items-baseline gap-3 font-ui text-[13px] text-jlt-mute">
@@ -252,8 +252,8 @@ function QuestionSlide({ set, problem, result, score, tested, onLesson }: {
 			</>}
 
 			<div className="mt-12 flex flex-wrap gap-3">
-				{tested.length > 0 && <button type="button" className={lessonButton} onClick={() => onLesson(`Help me review these ideas, which "${problem.title}" tests.`, tested)}>Lesson on these claims</button>}
-				<button type="button" className={lessonButton} onClick={() => onLesson(askOpening(problem, result), tested)}>Lesson on this question</button>
+				{tested.length > 0 && <Button type="button" variant="quiet" onClick={() => onLesson(`Help me review these ideas, which "${problem.title}" tests.`, tested)}>Lesson on these claims</Button>}
+				<Button type="button" variant="quiet" onClick={() => onLesson(askOpening(problem, result), tested)}>Lesson on this question</Button>
 			</div>
 		</div>
 	);

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { PaperclipIcon, XIcon } from "lucide-react";
 
@@ -87,9 +88,9 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 				className={`flex min-h-11 flex-wrap items-center gap-1.5 rounded-sm border bg-jlt-sunk px-2 py-1.5 transition-colors focus-within:border-jlt-faint ${over ? "border-jlt-mute bg-jlt-hover" : "border-border"}`}
 			>
 				{chips.map((c) => (
-					<span key={c.key} data-testid="chip" className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-jlt-active py-1 pr-1 pl-2 font-ui text-[13px] text-foreground">
+					<span key={c.key} data-testid="chip" className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-jlt-active py-1 pr-1 pl-2 font-ui text-ui text-foreground">
 						<span className="truncate">{c.label}</span>
-						<span className="shrink-0 font-mono text-[10.5px] text-jlt-faint">{c.meta}</span>
+						<span className="shrink-0 text-meta text-jlt-mute">{c.meta}</span>
 						<button type="button" aria-label={`Remove ${c.label}`} onClick={(e) => { e.stopPropagation(); onRemove(c.key); }}
 							className="flex size-4 shrink-0 items-center justify-center rounded-sm text-jlt-mute hover:text-foreground">
 							<XIcon className="size-3" />
@@ -97,8 +98,8 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 					</span>
 				))}
 				{uploading.map((name, i) => (
-					<span key={`${name}:${i}`} className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-dashed border-jlt-track py-1 px-2 font-ui text-[13px] text-jlt-mute">
-						<span className="truncate">{name}</span><span className="shrink-0 font-mono text-[10.5px] text-jlt-faint">uploading</span>
+					<span key={`${name}:${i}`} className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-dashed border-jlt-track py-1 px-2 font-ui text-ui text-jlt-mute">
+						<span className="truncate">{name}</span><span className="shrink-0 text-meta text-jlt-mute">uploading</span>
 					</span>
 				))}
 				<input
@@ -116,25 +117,24 @@ export function ChipField<T, F>({ label, chips, onRemove, suggestions, onPick, t
 						else if (e.key === "Backspace" && !query && chips.length) onRemove(chips.at(-1)!.key);
 						else if (e.key === "Escape" && shown) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
 					}}
-					className="h-7 min-w-40 flex-1 bg-transparent px-1 font-ui text-sm text-foreground outline-none placeholder:text-jlt-faint"
+					className="h-7 min-w-40 flex-1 bg-transparent px-1 font-ui text-ui text-foreground outline-none placeholder:text-jlt-mute"
 				/>
 				{files && (
-					<button type="button" onClick={(e) => { e.stopPropagation(); picker.current?.click(); }}
-						className="ml-auto inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm border border-border px-2.5 font-ui text-[13px] text-jlt-strong transition-colors hover:bg-jlt-hover hover:text-foreground">
+					<Button type="button" variant="quiet" size="small" className="ml-auto" onClick={(e) => { e.stopPropagation(); picker.current?.click(); }}>
 						<PaperclipIcon aria-hidden="true" className="size-3.5" />Files
-					</button>
+					</Button>
 				)}
 			</div>
 			{files && <input ref={picker} type="file" accept={files.accept} multiple hidden onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = ""; }} />}
-			{error && <p role="alert" className="mt-1.5 font-ui text-xs text-error">{error}</p>}
+			{error && <p role="alert" className="mt-1.5 font-ui text-ui text-error">{error}</p>}
 			{shown && (
 				<div role="listbox" aria-label={`${label} suggestions`} className="lh-pop absolute top-full right-0 left-0 z-30 mt-1 flex flex-col gap-0.5 rounded-md border bg-card p-1">
 					{rows.map((r, i) => (
 						<button key={r.kind === "pick" ? `${r.s.label}:${r.s.meta}` : `typed:${r.text}`} type="button" role="option" aria-selected={i === active}
 							onMouseDown={(e) => { e.preventDefault(); choose(r); }} onMouseEnter={() => setActive(i)}
-							className={`flex items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 text-left font-ui text-[13px] ${i === active ? "bg-jlt-active text-foreground" : "text-jlt-strong"}`}>
+							className={`flex items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 text-left font-ui text-ui ${i === active ? "bg-jlt-active text-foreground" : "text-jlt-strong"}`}>
 							<span className="min-w-0 truncate">{r.kind === "pick" ? r.s.label : r.text}</span>
-							<span className="shrink-0 text-xs text-jlt-faint">{r.kind === "pick" ? r.s.meta : typed?.meta}</span>
+							<span className="shrink-0 text-meta text-jlt-mute">{r.kind === "pick" ? r.s.meta : typed?.meta}</span>
 						</button>
 					))}
 				</div>

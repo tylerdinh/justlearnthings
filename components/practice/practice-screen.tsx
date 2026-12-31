@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { StatsBar } from "@/components/stats-bar";
 import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow, type FlowStep } from "@/components/flow/step-list";
-import { button } from "@/components/flow/styles";
 import {
 	PRACTICE_STEP_LABEL, QUESTION_TYPE_LABEL, formatClock, mixRuns, timeLeftMs,
 	type PracticeSet, type PracticeStep,
@@ -149,7 +149,7 @@ export function PracticeScreen({ id, initial }: { id: string; initial?: SetRespo
 	const cost = costLabel(data?.cost ?? null);
 
 	const actions = set?.status === "ready" && set.config.timeLimitMin ? <Countdown set={set} />
-		: set?.status === "failed" && !needsUpload ? <button type="button" className={button.primary} onClick={() => void retry()} disabled={retrying}>Try again</button>
+		: set?.status === "failed" && !needsUpload ? <Button variant="main" type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button>
 		: null;
 
 	return (

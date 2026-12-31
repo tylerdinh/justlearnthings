@@ -58,7 +58,7 @@ A keyword whose questions scored below 75%.
 ### Flashcards
 
 **Flashcard**:
-One idea to review in Anki, written from claims in the knowledge graph or added by the learner. It's either front/back or a cloze card. "Card" is fine where the meaning is clear.
+One idea to review in the app or in Anki, written from claims in the knowledge graph or added by the learner. It's either front/back or a cloze card. "Card" is fine where the meaning is clear.
 _Avoid_: Note (Anki's word for it), question
 
 **Deck**:

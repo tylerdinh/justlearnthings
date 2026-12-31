@@ -894,10 +894,10 @@ function QuestionDockForm({
 				{(toolName === "probe" || toolName === "recall") && (
 					<Button
 						type="button"
-						variant="ghost"
+						variant="plain"
 						disabled={compactionRunning || preparing}
 						onClick={() => onSubmit(buildAnswer(qd, { skipped: true }, toolName))}
-						className="h-9 shrink-0 rounded-sm px-3.5 font-ui text-sm text-jlt-mute"
+						className="mb-0.5 text-jlt-mute"
 					>
 						Skip: start from the basics
 					</Button>
@@ -906,7 +906,7 @@ function QuestionDockForm({
 					type="submit"
 					disabled={!canSubmit || compactionRunning || preparing}
 					title={compactionRunning ? "Compacting the session" : undefined}
-					className="h-9 shrink-0 rounded-sm px-3.5 font-ui text-sm font-medium"
+					className="mb-0.5"
 				>
 					Submit ↵
 				</Button>

@@ -39,7 +39,7 @@ function Command({ text, testid }: { text: string; testid: string }) {
 	};
 	return <div className="mt-1 flex items-center gap-2">
 		<code data-testid={testid} className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-sm border border-border bg-jlt-sunk px-2 py-1 font-mono text-xs text-foreground select-all">{text}</code>
-		<Button type="button" size="xs" variant="outline" className="cursor-pointer" onClick={() => void copy()} data-testid={`${testid}-copy`}>{copied ? "Copied" : "Copy"}</Button>
+		<Button type="button" size="small" variant="quiet" className="cursor-pointer" onClick={() => void copy()} data-testid={`${testid}-copy`}>{copied ? "Copied" : "Copy"}</Button>
 	</div>;
 }
 
@@ -76,7 +76,7 @@ export function ClaudeCodeSetup({ onFound }: { onFound: () => void }) {
 		<h3 className="font-ui text-sm text-foreground">Claude</h3>
 		<p className="text-xs text-muted-foreground">No key needed: the app uses your Claude account through Claude Code. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Install Claude Code ↗</a> and sign in, then connect.</p>
 		<div className="flex items-center gap-3">
-			<Button type="button" size="xs" variant="outline" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void check()} data-testid="setup-claude-connect">{busy ? "Checking…" : "Connect Claude"}</Button>
+			<Button type="button" size="small" variant="quiet" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void check()} data-testid="setup-claude-connect">{busy ? "Checking…" : "Connect Claude"}</Button>
 			{result === "failed" && <span role="status" data-testid="setup-claude-failed" className="text-xs text-muted-foreground">Couldn&apos;t check for Claude Code. Try again.</span>}
 			{result && result !== "failed" && <span role="status" className="text-xs text-muted-foreground">Claude Code wasn&apos;t found on this computer.</span>}
 		</div>
@@ -175,7 +175,7 @@ export function ClaudeCodeInstallationStatus() {
 				{!busy && (status?.state === "not-found" || status?.state === "update-required") && <span className="text-xs text-muted-foreground">
 					Requires v{CLAUDE_CODE_MINIMUM_VERSION}+ · <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Setup ↗</a>
 				</span>}
-				<Button type="button" size="xs" variant="outline" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void refresh()} data-testid="claude-code-check-again">Check again</Button>
+				<Button type="button" size="small" variant="quiet" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void refresh()} data-testid="claude-code-check-again">Check again</Button>
 			</div>
 		</>}
 	</div>;

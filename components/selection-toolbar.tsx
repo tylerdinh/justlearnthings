@@ -43,11 +43,11 @@ export function SelectionToolbarButtons({ capture, actions, onDone }: {
 					<Button
 						key={action.id}
 						type="button"
-						size="xs"
-						variant="ghost"
+						size="small"
+						variant="plain"
 						disabled={disabled !== null}
 						aria-label={disabled ?? action.ariaLabel}
-						className="rounded-sm px-2.5 font-ui text-sm text-foreground hover:bg-jlt-active"
+						className="text-foreground"
 						// Keep the learner's selection alive through the click.
 						onPointerDown={(event) => event.preventDefault()}
 						onClick={() => { if (runSelectionAction(action, capture)) onDone(); }}

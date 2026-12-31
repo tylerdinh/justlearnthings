@@ -125,7 +125,6 @@ export function PracticeDock({ problemCallId, input, expanded, onExpand, onSubmi
 						"field-sizing-content lh-input max-h-64 min-h-16 w-full resize-none bg-transparent px-2.5 pb-2 outline-none placeholder:text-muted-foreground",
 					)}
 				/>
-				{/* Radii are concentric: shell 16 − m-1.5 (6) = field 10 − p-1 (4) = button 6. */}
 				<div className="flex items-center justify-between gap-2 p-1">
 					{compactionRunning && <span aria-hidden className="pl-1.5 text-xs text-muted-foreground">compacting session…</span>}
 					<Button
@@ -133,7 +132,7 @@ export function PracticeDock({ problemCallId, input, expanded, onExpand, onSubmi
 						data-testid="practice-send"
 						disabled={!thinking.trim() || compactionRunning || preparing}
 						onClick={() => submit()}
-						className="ml-auto h-9 rounded-[6px] px-3.5 text-sm font-medium"
+						className="ml-auto"
 					>
 						Submit thinking
 					</Button>

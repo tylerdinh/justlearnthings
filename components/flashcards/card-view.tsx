@@ -1,9 +1,11 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/flow/form-parts";
-import { button, fieldLabel, inputBox, sectionLabel } from "@/components/flow/styles";
+import { fieldLabel, inputBox, sectionLabel } from "@/components/flow/styles";
 import { Tex } from "@/components/graph/claim-panel";
 import { MathInline, MathText, mathTextHtml } from "@/components/practice/math-text";
 import type { CardContent, ClozeContent, Flashcard } from "@/src/core";
@@ -55,7 +57,7 @@ export function CardForm({ card, kind = "basic", onSave, onCancel }: {
 		</label>
 	);
 	return (
-		<form data-testid="card-form" className="flex flex-col gap-4 rounded-md border border-jlt-faint px-5 py-4"
+		<Card asChild className="flex flex-col gap-4 border-jlt-faint"><form data-testid="card-form"
 			onSubmit={(e) => { e.preventDefault(); void save(); }}
 			onKeyDown={(e) => {
 				if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
@@ -72,10 +74,10 @@ export function CardForm({ card, kind = "basic", onSave, onCancel }: {
 			</>}
 			{error && <p role="alert" className="font-ui text-[13px] text-error">{error}</p>}
 			<div className="flex gap-2">
-				<button type="submit" disabled={busy} className={button.primary}>{card ? "Save" : "Add card"}</button>
-				<button type="button" onClick={onCancel} className={button.quiet}>Cancel</button>
+				<Button variant="main" type="submit" disabled={busy}>{card ? "Save" : "Add card"}</Button>
+				<Button variant="quiet" type="button" onClick={onCancel}>Cancel</Button>
 			</div>
-		</form>
+		</form></Card>
 	);
 }
 
@@ -91,13 +93,13 @@ export function CardItem({ card, claims, onSave, onDelete }: {
 	const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
 	const [error, setError] = useState<string | null>(null);
 	if (mode === "edit") return <li><CardForm card={card} onCancel={() => setMode("view")} onSave={async (content) => { await onSave(content); setMode("view"); }} /></li>;
-	const prose = "font-prose text-[17px] leading-relaxed";
+	const prose = "font-prose text-read";
 	return (
-		<li data-testid="flashcard" data-kind={card.kind} className="rounded-md border border-border px-5 py-4">
+		<Card asChild><li data-testid="flashcard" data-kind={card.kind}>
 			{card.kind === "basic" ? <>
 				<div className={sectionLabel}>Front</div>
 				<MathText text={card.front} className={`${prose} text-foreground`} />
-				<div className={`${sectionLabel} mt-3.5 border-t border-border pt-3.5`}>Back</div>
+				<div className={`${sectionLabel} mt-3.5 border-t border-jlt-track pt-3.5`}>Back</div>
 				<MathText text={card.back} className={`${prose} text-jlt-strong`} />
 			</> : <>
 				<div className={sectionLabel}>Cloze</div>
@@ -115,16 +117,16 @@ export function CardItem({ card, claims, onSave, onDelete }: {
 						Delete this card?
 						<button type="button" autoFocus data-testid="card-delete-confirm" className="font-medium text-foreground underline-offset-2 hover:underline"
 							onClick={() => { setError(null); onDelete().catch((e: unknown) => { setMode("view"); setError(e instanceof Error ? e.message : "Couldn't delete it."); }); }}>Delete</button>
-						<button type="button" className={button.link} onClick={() => setMode("view")}>Keep</button>
+						<Button variant="link" type="button" onClick={() => setMode("view")}>Keep</Button>
 					</div>
 				) : (
 					<div className="flex shrink-0 gap-3">
-						<button type="button" className={button.link} onClick={() => setMode("edit")}>Edit</button>
-						<button type="button" className={button.link} onClick={() => setMode("delete")}>Delete</button>
+						<Button variant="link" type="button" onClick={() => setMode("edit")}>Edit</Button>
+						<Button variant="link" type="button" onClick={() => setMode("delete")}>Delete</Button>
 					</div>
 				)}
 			</div>
 			{error && <p role="alert" className="mt-2 font-ui text-[13px] text-error">{error}</p>}
-		</li>
+		</li></Card>
 	);
 }

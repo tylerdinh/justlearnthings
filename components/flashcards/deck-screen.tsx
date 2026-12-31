@@ -1,11 +1,12 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { StatsBar } from "@/components/stats-bar";
 import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow } from "@/components/flow/step-list";
-import { button } from "@/components/flow/styles";
 import { costLabel, shortModel } from "@/components/flow/facts";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
 import { CARD_TYPES_LABEL, type CardContent, type DeckRecord } from "@/src/core";
@@ -31,10 +32,10 @@ function WritingScreen({ deck, error }: { deck: DeckRecord; error: string | null
 /** A line above the cards with something to do about the deck. */
 function Notice({ testid, children, action }: { testid: string; children: ReactNode; action?: ReactNode }) {
 	return (
-		<div data-testid={testid} className="mb-5 flex items-center gap-4 rounded-md border border-border bg-jlt-sunk px-4 py-2.5 font-ui text-[13px] text-jlt-strong">
+		<Card data-testid={testid} className="mb-5 flex items-center gap-4 py-2.5 font-ui text-ui text-jlt-strong">
 			<span className="min-w-0 flex-1">{children}</span>
 			{action}
-		</div>
+		</Card>
 	);
 }
 
@@ -59,20 +60,20 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 	const add = async (content: CardContent) => { accept(await deckActions.addCard(id, content)); setAdding(false); };
 	const claimsOf = (ids: string[]): ClaimRef[] => ids.flatMap((c) => { const name = names.get(c); return name === undefined ? [] : [{ id: c, name }]; });
 
-	const retry = <button type="button" className={button.primary} onClick={() => void start(deckActions.retry)} disabled={starting}>Try again</button>;
+	const retry = <Button variant="main" type="button" onClick={() => void start(deckActions.retry)} disabled={starting}>Try again</Button>;
 	const waiting = deck !== null && deck.cards.length === 0 && deck.status !== "ready";
 	const actions = waiting && deck.status === "failed" ? retry
 		: deck && deck.cards.length > 0 ? (
 			<>
-				<a href={exportUrl(id)} download data-testid="deck-export" className={button.quiet}>Export to Anki</a>
-				<button type="button" className={button.primary} onClick={() => setPractice(deck)}>Practice this set</button>
+				<Button asChild variant="quiet"><a href={exportUrl(id)} download data-testid="deck-export">Export to Anki</a></Button>
+				<Button variant="main" type="button" onClick={() => setPractice(deck)}>Practice this deck</Button>
 			</>
 		) : null;
 
 	return (
 		<div className="flex h-dvh flex-col">
 			{practice && !missing && <DeckPractice deck={practice} onExit={() => setPractice(null)} />}
-			<PageBar section={{ label: "Flashcards", href: "/flashcards/new" }} title={deck?.title ?? (missing ? "Not found" : "")} titleTestId="deck-title" actions={actions} />
+			<PageBar section={{ label: "Flashcards", href: "/flashcards/new" }} title={missing ? "Not found" : waiting ? deck.title : undefined} titleTestId="deck-title" actions={actions} />
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				{missing && <Centered>That deck is gone. <Link href="/flashcards/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></Centered>}
 				{!deck && !missing && error && <Centered>{error} <button type="button" onClick={() => void reload()} className="text-foreground underline-offset-2 hover:underline">Retry</button></Centered>}
@@ -80,12 +81,12 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 				{deck && !waiting && !missing && (
 					<div className="min-h-0 flex-1 overflow-auto">
 						<div className="mx-auto w-full max-w-[44rem] px-8 pt-8 pb-16">
-							<h1 className="mb-1.5 font-ui text-[26px] font-medium tracking-[-0.5px] text-foreground">{deck.title}</h1>
-							<p data-testid="deck-count" className="mb-6 font-ui text-[13px] text-jlt-mute">{plural(deck.cards.length, "card")}</p>
+							<h1 data-testid="deck-title" className="mb-1.5 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{deck.title}</h1>
+							<p data-testid="deck-count" className="mb-6 font-ui text-meta text-jlt-mute">{plural(deck.cards.length, "card")}</p>
 							{deck.status === "writing" && <Notice testid="deck-writing">{`Writing cards, ${plural(deck.pending.length, "claim")} to go`}</Notice>}
 							{deck.status === "failed" && <Notice testid="deck-failed" action={retry}><span className="text-error">{deck.error?.message ?? "Something went wrong."}</span>{` ${plural(deck.pending.length, "claim")} still to write for.`}</Notice>}
 							{deck.status === "ready" && fresh > 0 && (
-								<Notice testid="deck-fresh" action={<button type="button" className={button.quiet} onClick={() => void start(deckActions.extend)} disabled={starting}>Write cards</button>}>
+								<Notice testid="deck-fresh" action={<Button variant="quiet" type="button" onClick={() => void start(deckActions.extend)} disabled={starting}>Write cards</Button>}>
 									{`${plural(fresh, "new claim")} in your graph since these cards were written`}
 								</Notice>
 							)}
@@ -100,7 +101,7 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 							<div className="mt-3">
 								{adding
 									? <CardForm kind={deck.config.types === "cloze" ? "cloze" : "basic"} onSave={add} onCancel={() => setAdding(false)} />
-									: <button type="button" data-testid="deck-add-card" className={button.quiet} onClick={() => setAdding(true)}>Add card</button>}
+									: <Button variant="quiet" type="button" data-testid="deck-add-card" onClick={() => setAdding(true)}>Add card</Button>}
 							</div>
 						</div>
 					</div>

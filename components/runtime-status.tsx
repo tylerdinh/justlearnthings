@@ -1,5 +1,7 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotifyHub } from "@/components/server-events";
 import { BrailleSpinner } from "@/components/braille-spinner";
@@ -119,7 +121,16 @@ export function practiceBlocked(status: RuntimeStatus | null): boolean {
 	return !status || (status.stage.practice !== "ready" && status.stage.practice !== "unavailable");
 }
 
-const NOTE = "mt-5 font-ui text-[13px] text-jlt-mute";
+/** Why a form that needs these tools can't start yet, to say beside their status. */
+export function toolsMessage(status: RuntimeStatus | null, feature: Feature): string {
+	if (!setupShown(status)) return "Still checking the tools. Try again in a moment.";
+	const stage = status.stage[feature];
+	if (stage === "needs-choice") return "Download the tools first.";
+	if (stage === "failed") return "Setup has to work first.";
+	return stage === "setting-up" ? "Setup has to finish first." : "";
+}
+
+const NOTE = "mt-5 font-ui text-ui text-jlt-mute";
 
 /** Progress or failure above a Create button; nothing while unchecked, ready or unavailable. */
 function SetupNote({ status, feature }: { status: RuntimeStatus; feature: Feature }) {
@@ -133,11 +144,11 @@ function VideoSetupCard({ testid = "video-setup-card", className = "mt-5", child
 	const { pending, request } = useRequestFeature("videos");
 	const { open } = useSettingsDialog();
 	return (
-		<div data-testid={testid} className={`${className} rounded-md border border-border bg-jlt-sunk px-3 py-2.5 font-ui text-[13px] text-jlt-strong`}>
+		<Card data-testid={testid} className={cn("font-ui text-ui text-jlt-strong", className)}>
 			<p>{children}</p>
-			<Button type="button" size="xs" variant="outline" className="mt-2.5 cursor-pointer" disabled={pending} onClick={request}>Download tools</Button>
+			<Button type="button" size="small" variant="quiet" className="mt-2.5 cursor-pointer" disabled={pending} onClick={request}>Download tools</Button>
 			<button type="button" onClick={() => open("tools")} className="mt-2.5 block text-jlt-mute underline underline-offset-2 hover:text-foreground">Use my own tools…</button>
-		</div>
+		</Card>
 	);
 }
 

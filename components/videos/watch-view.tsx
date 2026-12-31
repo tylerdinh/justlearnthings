@@ -10,12 +10,12 @@ import { fieldGroupOf, useFieldTags } from "@/components/graph/use-field-tags";
 import { Tex } from "@/components/graph/claim-panel";
 import { seedPractice } from "@/components/practice/practice-seed";
 import { DetailLabel, ListDetail, ListItem, ListSection } from "@/components/flow/list-detail";
-import { button } from "@/components/flow/styles";
 import { currentSentence } from "./video-view-model";
 import { fileUrl, videoActions, type VideoResponse } from "./video-api";
 import { Tour } from "@/components/tour";
 
-const more = button.list;
+/** A full-width action in the list beside the video; its label can wrap. */
+const more = "flex min-h-8 w-full items-center rounded-sm border border-border px-3 py-1.5 text-left font-ui text-ui text-foreground transition-colors hover:bg-jlt-hover";
 // Outputs are full paths, and on Windows those are separated by "\".
 const base = (p?: string) => p?.split(/[\\/]/).at(-1) ?? "";
 

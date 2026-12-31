@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { HostDialog } from "@/components/host-dialog";
-import { button } from "@/components/flow/styles";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { parseFilePaths, type UserSettings } from "@/src/core";
 
@@ -82,8 +82,8 @@ export function useReferenceMaterialCheck(): {
 					<input type="checkbox" data-testid="reference-material-dont-ask" checked={dontAsk} onChange={(e) => setDontAsk(e.target.checked)} className="size-3.5 accent-primary" />
 					Don&apos;t ask again
 				</label>
-				<button type="button" data-testid="reference-material-go" className={button.quiet} onClick={() => pending && choose(pending.go)}>{pending?.goLabel}</button>
-				<button ref={addFilesRef} type="button" data-testid="reference-material-add" className={button.primary} onClick={() => pending && choose(pending.addFiles)}>Add files</button>
+				<Button variant="quiet" type="button" data-testid="reference-material-go" onClick={() => pending && choose(pending.go)}>{pending?.goLabel}</Button>
+				<Button variant="main" ref={addFilesRef} type="button" data-testid="reference-material-add" onClick={() => pending && choose(pending.addFiles)}>Add files</Button>
 			</div>
 		</HostDialog>
 	);

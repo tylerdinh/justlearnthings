@@ -1,26 +1,53 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Button } from "@/components/ui/button";
 import { ChevronDownIcon, CornerDownLeftIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { button, fieldLabel } from "./styles";
 
 /** A form's page: its heading, then the fields in a 44rem column. */
-export function FormPage({ title, onSubmit, testid, children }: { title: string; onSubmit: () => void; testid?: string; children: ReactNode }) {
+export function FormPage({ title, onSubmit, testid, children, ref }: { title: string; onSubmit: () => void; testid?: string; children: ReactNode; ref?: Ref<HTMLDivElement> }) {
 	return (
-		<div className="min-h-0 flex-1 overflow-auto">
+		<div ref={ref} className="min-h-0 flex-1 overflow-auto">
 			<form data-testid={testid} className="mx-auto w-full max-w-[44rem] px-8 pt-10 pb-16" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-				<h1 className="mb-7 font-ui text-[26px] font-medium tracking-[-0.5px] text-foreground">{title}</h1>
+				<h1 className="mb-7 font-ui text-title font-medium tracking-[-0.5px] text-foreground">{title}</h1>
 				<div className="flex flex-col gap-7">{children}</div>
 			</form>
 		</div>
 	);
 }
 
-/** A labelled field. */
-export function Field({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
+/** What stops a form from starting: the `data-field` to go to, and what to say there. */
+export type Missing = { field: string; message: string };
+
+/** Says what's missing only once the learner tries to start, and takes them there. */
+export function useMissing(missing: Missing | null) {
+	const [asked, setAsked] = useState(false);
+	const form = useRef<HTMLDivElement>(null);
+	/** True when something is missing: it's shown, and the form shouldn't start. */
+	const stopped = (): boolean => {
+		if (!missing) return false;
+		setAsked(true);
+		const field = form.current?.querySelector<HTMLElement>(`[data-field="${missing.field}"]`);
+		field?.scrollIntoView({ block: "nearest" });
+		field?.querySelector<HTMLElement>("input:not([type=file]), textarea")?.focus();
+		return true;
+	};
+	const errorFor = (field: string): string | null => (asked && missing?.field === field ? missing.message : null);
+	return { form, stopped, errorFor };
+}
+
+export function FieldError({ children }: { children: string | null | undefined }) {
+	return children ? <p role="alert" data-testid="field-error" className="font-ui text-ui text-error">{children}</p> : null;
+}
+
+/** A labelled field. Its error sits beside the label, where a field's suggestions can't cover it. */
+export function Field({ label, children, id, name, error }: { label: string; children: ReactNode; id?: string; name?: string; error?: string | null }) {
 	return (
-		<div>
-			<label htmlFor={id} className={fieldLabel}>{label}</label>
+		<div data-field={name}>
+			<div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
+				<label htmlFor={id} className="font-ui text-ui text-jlt-strong">{label}</label>
+				<FieldError>{error}</FieldError>
+			</div>
 			{children}
 		</div>
 	);
@@ -32,7 +59,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 		<div role="radiogroup" aria-label={label} className="inline-flex rounded-sm border border-border bg-jlt-sunk p-0.5">
 			{options.map((o) => (
 				<button key={o.value} type="button" role="radio" aria-checked={value === o.value} data-testid={`choice-${o.value}`} onClick={() => onChange(o.value)}
-					className={`rounded-[2px] px-3.5 py-1 font-ui text-[13px] transition-colors ${value === o.value ? "bg-jlt-active font-medium text-foreground" : "text-jlt-mute hover:text-foreground"}`}>
+					className={`rounded-sm px-3.5 py-1 font-ui text-ui transition-colors ${value === o.value ? "bg-jlt-active font-medium text-foreground" : "text-jlt-mute hover:text-foreground"}`}>
 					{o.label}
 				</button>
 			))}
@@ -44,9 +71,9 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 export function Tile({ on, onClick, mode = "radio", disabled, testid, children }: { on: boolean; onClick: () => void; mode?: "radio" | "checkbox"; disabled?: boolean; testid?: string; children: ReactNode }) {
 	return (
 		<button type="button" role={mode} aria-checked={on} disabled={disabled} data-testid={testid} onClick={onClick}
-			className={`flex min-h-9 items-center gap-2.5 rounded-sm border px-3 py-2 text-left font-ui text-[13px] transition-colors disabled:opacity-50 ${on ? "border-jlt-mute bg-jlt-active text-foreground" : "border-border bg-jlt-sunk text-jlt-strong hover:border-jlt-faint"}`}>
+			className={`flex min-h-9 items-center gap-2.5 rounded-sm border px-3 py-2 text-left font-ui text-ui transition-colors disabled:opacity-50 ${on ? "border-jlt-mute bg-jlt-active text-foreground" : "border-border bg-jlt-sunk text-jlt-strong hover:border-jlt-faint"}`}>
 			{mode === "checkbox" && (
-				<span aria-hidden="true" className={`relative size-[14px] shrink-0 rounded-[3px] border-[1.5px] ${on ? "border-foreground bg-foreground" : "border-jlt-faint"}`}>
+				<span aria-hidden="true" className={`relative size-[14px] shrink-0 rounded-sm border-[1.5px] ${on ? "border-foreground bg-foreground" : "border-jlt-faint"}`}>
 					{on && <span className="absolute top-[0.5px] left-[3.5px] h-[7px] w-[4px] rotate-45 border-r-[1.5px] border-b-[1.5px] border-background" />}
 				</span>
 			)}
@@ -74,7 +101,7 @@ export function Stepper({ label, value, min, max, onChange, unit, allowEmpty = f
 		if (allowEmpty && n < min) { onChange(null); return; }
 		onChange(Math.min(max, Math.max(min, n)));
 	};
-	const box = "flex size-9 items-center justify-center text-jlt-mute transition-colors hover:bg-jlt-hover hover:text-foreground disabled:text-jlt-faint disabled:hover:bg-transparent";
+	const box = "flex size-9 items-center justify-center text-jlt-mute transition-colors hover:bg-jlt-hover hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent";
 	return (
 		<div className="flex items-center gap-2.5">
 			<div className="inline-flex items-stretch rounded-sm border border-border bg-jlt-sunk">
@@ -82,23 +109,23 @@ export function Stepper({ label, value, min, max, onChange, unit, allowEmpty = f
 				<input data-testid={testid} aria-label={label} inputMode="numeric" value={draft} placeholder={allowEmpty ? emptyLabel : undefined}
 					onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))} onBlur={commit}
 					onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); } }}
-					className="h-9 w-14 border-x border-border bg-transparent text-center font-mono text-sm text-foreground outline-none placeholder:font-ui placeholder:text-jlt-faint" />
+					className="h-9 w-14 border-x border-border bg-transparent text-center font-ui text-ui tabular-nums text-foreground outline-none placeholder:text-jlt-mute" />
 				<button type="button" aria-label={`More ${label.toLowerCase()}`} className={box} disabled={value !== null && value >= max} onClick={() => step(1)}><PlusIcon className="size-3.5" /></button>
 			</div>
-			{unit && value !== null && <span className="font-ui text-[13px] text-jlt-mute">{unit}</span>}
+			{unit && value !== null && <span className="font-ui text-ui text-jlt-mute">{unit}</span>}
 		</div>
 	);
 }
 
-/** Settings that rarely change: one row showing what's set, opening to change them. */
-export function OptionsRow({ label, summary, children, testid }: { label: string; summary: string; children: ReactNode; testid?: string }) {
+/** Settings that rarely change, in a row that opens. `changed` names only what differs from the usual. */
+export function OptionsRow({ label, changed, children, testid }: { label: string; changed: (string | null | false | undefined)[]; children: ReactNode; testid?: string }) {
 	const [open, setOpen] = useState(false);
 	return (
 		<div data-testid={testid} className="border-y border-border">
 			<button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-				className="flex w-full items-center gap-3 py-3 text-left font-ui text-[13px]">
+				className="flex w-full items-center gap-3 py-3 text-left font-ui text-ui">
 				<span className="shrink-0 font-medium text-foreground">{label}</span>
-				<span className="min-w-0 flex-1 truncate text-jlt-mute">{summary}</span>
+				<span className="min-w-0 flex-1 truncate text-jlt-mute">{changed.filter(Boolean).join(", ")}</span>
 				<ChevronDownIcon aria-hidden="true" className={`size-4 shrink-0 text-jlt-mute transition-transform ${open ? "rotate-180" : ""}`} />
 			</button>
 			{open && <div className="flex flex-col gap-6 pt-1 pb-5">{children}</div>}
@@ -106,15 +133,12 @@ export function OptionsRow({ label, summary, children, testid }: { label: string
 	);
 }
 
-/** The start button, left-aligned, with ↵ and a note beside it saying what's missing. */
-export function StartAction({ label, disabled, busy, missing, testid }: { label: string; disabled: boolean; busy: boolean; missing: string | null; testid?: string }) {
+/** The start button. It's always enabled until pressed; `useMissing` says what's missing. */
+export function StartAction({ label, busy, testid }: { label: string; busy: boolean; testid?: string }) {
 	return (
-		<div className="flex items-center gap-3">
-			<button type="submit" data-testid={testid} disabled={disabled || busy} className={`${button.primary} h-9 px-4 text-sm`}>
-				{label}
-				<CornerDownLeftIcon aria-hidden="true" className="size-3.5" />
-			</button>
-			{missing && <span data-testid="start-missing" className="font-ui text-[13px] text-jlt-faint">{missing}</span>}
-		</div>
+		<Button type="submit" data-testid={testid} disabled={busy} className="self-start">
+			{label}
+			<CornerDownLeftIcon aria-hidden="true" className="size-3.5" />
+		</Button>
 	);
 }

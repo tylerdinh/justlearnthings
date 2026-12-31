@@ -1,7 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { formatScore, type KeywordResult, type ResultsSummary } from "@/src/core";
-import { button } from "@/components/flow/styles";
 import { cn } from "@/lib/utils";
 import { MathInline } from "./math-text";
 
@@ -78,12 +78,12 @@ export function ResultsSummaryPane({ summary, onOpen, onNext, onReviewGrowth, on
 				<div className={cn("mt-20 grid w-full gap-x-20 gap-y-12", lists.length > 1 && "md:grid-cols-2")}>{lists}</div>
 			)}
 			<div className="mt-[72px] flex flex-wrap justify-center gap-3">
-				{summary.growth.length > 0 && <button type="button" className={cn(button.quiet, "h-11 px-[18px]")} onClick={onReviewGrowth}>Lesson on my growth areas</button>}
-				{onReviewMissed && <button type="button" className={cn(button.quiet, "h-11 px-[18px]")} onClick={onReviewMissed}>Lesson on what I missed</button>}
-				<button type="button" data-testid="retake" className={cn(button.primary, "h-11 px-[22px]")} onClick={onRetake} disabled={retaking}>Retake similar</button>
+				{summary.growth.length > 0 && <Button variant="quiet" type="button" onClick={onReviewGrowth}>Lesson on my growth areas</Button>}
+				{onReviewMissed && <Button variant="quiet" type="button" onClick={onReviewMissed}>Lesson on what I missed</Button>}
+				<Button variant="main" type="button" data-testid="retake" onClick={onRetake} disabled={retaking}>Retake similar</Button>
 			</div>
 			{lessonFailed && <p role="alert" className="mt-4 font-ui text-[13px] text-error">Couldn&apos;t open the lesson. Try again.</p>}
-			{onNext && <button type="button" data-testid="go-questions" className={cn(button.link, "mt-20 text-sm")} onClick={onNext}>Go through the questions ↓</button>}
+			{onNext && <Button variant="link" type="button" data-testid="go-questions" className="mt-20" onClick={onNext}>Go through the questions ↓</Button>}
 		</div>
 	);
 }

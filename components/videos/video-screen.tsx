@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatClock, scriptWords, wordTarget } from "@/src/core";
+import { Button } from "@/components/ui/button";
 import { PageBar } from "@/components/flow/page-bar";
-import { button } from "@/components/flow/styles";
 import { StatsBar } from "@/components/stats-bar";
 import { useVideo, videoActions, type VideoAct, type VideoResponse } from "./video-api";
 import { isLive, reviewLength } from "./video-view-model";
@@ -36,10 +36,10 @@ export function VideoScreen({ id, initial }: { id: string; initial?: VideoRespon
 					<span className={`font-mono text-xs tabular-nums ${total.state === "ok" ? "text-jlt-faint" : "text-foreground"}`}>
 						{`${total.words.toLocaleString()} words · ~${formatClock(total.seconds * 1000)}`}{total.state === "over" ? " · long" : total.state === "under" ? " · short" : ""}
 					</span>
-					<button type="button" data-testid="video-render" disabled={busy} onClick={() => void act(() => videoActions.approve(v.id))} className={button.primary}>Render</button>
+					<Button variant="main" type="button" data-testid="video-render" disabled={busy} onClick={() => void act(() => videoActions.approve(v.id))}>Render</Button>
 				</>}
-				{isLive(v) && <button type="button" onClick={() => void act(() => videoActions.stop(v.id))} className={button.quiet}>Stop</button>}
-				{(v.status === "failed" || v.status === "stopped") && <button type="button" disabled={busy} onClick={() => void act(() => videoActions.retry(v.id))} className={button.primary}>Try again</button>}
+				{isLive(v) && <Button variant="quiet" type="button" onClick={() => void act(() => videoActions.stop(v.id))}>Stop</Button>}
+				{(v.status === "failed" || v.status === "stopped") && <Button variant="main" type="button" disabled={busy} onClick={() => void act(() => videoActions.retry(v.id))}>Try again</Button>}
 			</>} />
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				{missing && <p className="m-auto font-ui text-sm text-jlt-mute">That video is gone. <Link href="/videos/new" className="text-foreground underline-offset-2 hover:underline">Make a new one</Link></p>}

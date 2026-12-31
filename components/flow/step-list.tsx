@@ -64,7 +64,7 @@ export function StepList({ steps, testid }: { steps: FlowStep[]; testid?: string
 /** A progress screen: its heading, one line of facts ending in the elapsed clock, then the steps and anything below them. */
 export function ProgressScreen({ title, facts, elapsedMs, elapsedLabel = "so far", children }: {
 	title: string;
-	/** Short facts before the clock, joined with "·". */
+	/** Short facts before the clock. */
 	facts: (string | null | false | undefined)[];
 	elapsedMs: number | null;
 	/** What the clock counts: "so far", "since you approved". */
@@ -75,10 +75,10 @@ export function ProgressScreen({ title, facts, elapsedMs, elapsedLabel = "so far
 	return (
 		<div className="min-h-0 flex-1 overflow-auto">
 			<div className="mx-auto w-full max-w-[44rem] px-8 pt-10 pb-16">
-				<h1 className="font-ui text-[26px] font-medium tracking-[-0.5px] text-foreground">{title}</h1>
-				<p className="mt-1.5 mb-6 font-ui text-[13px] text-jlt-mute">
-					{shown.join(" · ")}
-					{elapsedMs !== null && <>{shown.length ? " · " : ""}<span data-testid="step-elapsed" className="font-mono text-foreground tabular-nums">{formatClock(elapsedMs)}</span>{` ${elapsedLabel}`}</>}
+				<h1 className="font-ui text-title font-medium tracking-[-0.5px] text-foreground">{title}</h1>
+				<p className="mt-1.5 mb-6 font-ui text-ui text-jlt-mute">
+					{shown.join(", ")}
+					{elapsedMs !== null && <>{shown.length ? ", " : ""}<span data-testid="step-elapsed" className="text-foreground tabular-nums">{formatClock(elapsedMs)}</span>{` ${elapsedLabel}`}</>}
 				</p>
 				{children}
 			</div>

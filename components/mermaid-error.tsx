@@ -36,7 +36,7 @@ export const MermaidError = ({
 				{chart}
 			</pre>
 		</details>}
-		{!displayOnly && <Button className="mt-3" onClick={retry} size="sm" variant="outline">
+		{!displayOnly && <Button className="mt-3" onClick={retry} variant="quiet">
 			Retry
 		</Button>}
 	</div>

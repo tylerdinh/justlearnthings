@@ -80,11 +80,11 @@ function ToolRow({ tool, runtime, onItems }: { tool: ToolView; runtime: RuntimeS
 			>
 				<span className="flex shrink-0 gap-1.5">
 					{tool.state === "yours" ? (
-						<Button type="button" size="xs" variant="outline" className="cursor-pointer" disabled={busy} onClick={() => void apply("DELETE", { item: tool.item })}>Use download</Button>
+						<Button type="button" size="small" variant="quiet" className="cursor-pointer" disabled={busy} onClick={() => void apply("DELETE", { item: tool.item })}>Use download</Button>
 					) : (
 						<>
-							{tool.state === "not-set-up" && !settingUp && <Button type="button" size="xs" variant="outline" className="cursor-pointer" disabled={requesting} onClick={request}>Download</Button>}
-							<Button type="button" size="xs" variant="outline" className="cursor-pointer" aria-expanded={editing} onClick={() => { setDraft(""); setNote(null); setEditing((on) => !on); }}>Use mine…</Button>
+							{tool.state === "not-set-up" && !settingUp && <Button type="button" size="small" variant="quiet" className="cursor-pointer" disabled={requesting} onClick={request}>Download</Button>}
+							<Button type="button" size="small" variant="quiet" className="cursor-pointer" aria-expanded={editing} onClick={() => { setDraft(""); setNote(null); setEditing((on) => !on); }}>Use mine…</Button>
 						</>
 					)}
 				</span>
@@ -92,7 +92,7 @@ function ToolRow({ tool, runtime, onItems }: { tool: ToolView; runtime: RuntimeS
 			{editing && tool.state !== "yours" && (
 				<div className="flex gap-1.5 border-b border-border py-2.5">
 					<input type="text" aria-label={`${tool.label} path`} defaultValue="" onInput={(e) => setDraft(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") check(); }} className={INPUT} />
-					<Button type="button" size="xs" variant="outline" className="cursor-pointer" disabled={busy || !draft.trim()} onClick={check}>Check & use</Button>
+					<Button type="button" size="small" variant="quiet" className="cursor-pointer" disabled={busy || !draft.trim()} onClick={check}>Check & use</Button>
 				</div>
 			)}
 		</div>
