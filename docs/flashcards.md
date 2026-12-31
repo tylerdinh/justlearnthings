@@ -23,9 +23,9 @@ Your Main model writes the cards. Every claim gets at least one, and more only i
 
 ## Practicing in JLT
 
-Choose **Practice this set** beside **Export to Anki**. Click the card or press Space to flip it. Use the arrow keys or **Previous** and **Next** to browse. A cloze card shows a blank and any hint before revealing the highlighted answer.
+Choose **Practice this deck** beside **Export to Anki**. Click the card or press Space to flip it. Use the arrow keys or **Previous** and **Next** to browse. A cloze card shows a blank and any hint before revealing the highlighted answer.
 
-**Shuffle** starts a new order. **Restart** returns to the beginning of the current order. Choose **Back to deck** or press Escape to exit. Practice uses the cards available when you start and leaves the saved deck and Anki review history unchanged.
+**Shuffle** starts a new order. **Restart** returns to the beginning of the current order. Choose **Back to deck** or press Escape to exit; clicking outside the window doesn't close it. Practice uses the cards available when you start and leaves the saved deck and Anki review history unchanged.
 
 ## Exporting to Anki
 

@@ -139,6 +139,14 @@ submission conventions above.
   Clicking a row establishes the navigation position. Rename inputs keep their
   normal text-editing arrow keys; foreground menus/dialogs take priority.
 
+## Flashcard practice
+
+While a deck's practice window is open:
+
+- **Space** flips the card.
+- **←/→** go to the previous or next card, stopping at either end without wrapping.
+- **Esc** closes the window and returns to the deck.
+
 ## Search and menus
 
 - **Sessions search (Mod+Shift+F):** opens the sidebar if needed and focuses its
