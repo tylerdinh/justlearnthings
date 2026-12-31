@@ -14,7 +14,6 @@ import { SubscriptionRequestCycle, type SubscriptionDispatchLifecycle } from "..
 import { hasUnresolvedQuestion, reconstructRequestCause } from "../core/question-calls.ts";
 import { createJobRunner } from "../agent/subagents/runner.ts";
 import { createExtractionPipeline } from "../agent/subagents/extraction.ts";
-import type { ModelRole } from "../../config.ts";
 import {
 	deliverJobResult,
 	noteSteersDurable,
@@ -38,10 +37,9 @@ import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
 import {
 	extractionEnabled,
 	graphToolsEnabled,
-	resolveConversationSpec,
-	resolveRoleSpec,
+	resolveModel,
 } from "../core/settings-resolution.ts";
-import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope, ROLE_SLOT, type ModelSlotName } from "../core/settings.ts";
+import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope } from "../core/settings.ts";
 import { beginTurn, endTurn, isTurnRunning } from "./turn-liveness.ts";
 import { applyParkedDismissal } from "./dismissal-park.ts";
 import { sideConversationEntries } from "../core/side-chat.ts";
@@ -84,20 +82,18 @@ const jobRunner = createJobRunner({
 	jobStore: stores.jobStore,
 	deliver: deliverJobResult,
 	// Resolved per job so a settings change between dispatch and spawn applies.
-	engineFor: (role) =>
-		resolveEngine(role),
+	engine: resolveEngine,
 	// The agent layer may not read the key store, so the key check is injected here.
-	providerKeyMissing: (provider, tier) =>
-		providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider, [tier]),
+	providerKeyMissing: (provider) =>
+		providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider),
 	searchProvider,
 });
 // Shared by turn-triggered runs and notes imports so both hit the same single-flight registry.
 export const extraction = createExtractionPipeline({
 	...stores,
-	engineFor: (role) =>
-		resolveEngine(role),
-	providerKeyMissing: (provider, tier) =>
-		providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider, [tier]),
+	engine: resolveEngine,
+	providerKeyMissing: (provider) =>
+		providerKeyPresent(provider) ? null : providerKeyMissingEnvelope(provider),
 });
 
 setTurnRunner(async (chatId, input) => {
@@ -107,14 +103,14 @@ setTurnRunner(async (chatId, input) => {
 	return res.status;
 });
 // Undefined when no model is configured; callers refuse per need.
-function resolveEngine(role: ModelRole): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
-	return spec ? piEngineForSpec(spec, true, undefined, retentionForSlot(ROLE_SLOT[role])) : undefined;
+function resolveEngine(): PiEngine | undefined {
+	const model = resolveModel(stores.settingsStore.readSettings());
+	return model ? piEngineForSpec(model, true, undefined, cacheRetention) : undefined;
 }
 
-// Slot policy is independent of model overrides; read fresh per operation.
-function retentionForSlot(slot: ModelSlotName) {
-	return () => stores.settingsStore.readSettings()?.models?.[slot]?.cacheRetention;
+// Read fresh per operation.
+function cacheRetention() {
+	return stores.settingsStore.readSettings()?.models?.strong?.cacheRetention;
 }
 
 setJobRespawn((jobId) => void jobRunner.runJob(jobId));
@@ -179,9 +175,9 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 
 	// Model and key gates run before beginTurn and the write-ahead persist so a refusal has no effects.
 	const effective = effectiveSettings();
-	const conversation = resolveConversationSpec(record.settings, effective.models.strong);
+	const conversation = effective.model;
 	if (!conversation) {
-		const envelope = modelsNotConfigured(["strong"]);
+		const envelope = modelsNotConfigured();
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
 	}
@@ -194,7 +190,7 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 		}
 	}
 	if (!providerKeyPresent(conversation.provider)) {
-		const envelope = providerKeyMissingEnvelope(conversation.provider, ["strong"]);
+		const envelope = providerKeyMissingEnvelope(conversation.provider);
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
 	}
@@ -215,8 +211,8 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 	let conversationEngine: PiEngine;
 	let compactionEngine: PiEngine;
 	try {
-		conversationEngine = piEngineForSpec(conversation, () => callPurpose.background, lifecycle, retentionForSlot("strong"));
-		compactionEngine = piEngineForSpec(conversation, true, undefined, retentionForSlot("strong"));
+		conversationEngine = piEngineForSpec(conversation, () => callPurpose.background, lifecycle, cacheRetention);
+		compactionEngine = piEngineForSpec(conversation, true, undefined, cacheRetention);
 	}
 	catch { return Response.json({ error: conversation.provider === "chatgpt" ? chatGPTStreamError("model catalog") : isSubscriptionProvider(conversation.provider) ? nativeSubscriptionError(conversation.provider, "model catalog") : "The selected model is unavailable." }, { status: 503 }); }
 	const capturedConversation = JSON.stringify(conversation);
@@ -276,9 +272,9 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 		if (!freshSubmission) return true;
 		if (record.createdAt !== capturedSession.createdAt || record.kind !== capturedSession.kind) return false;
 		try {
-			const spec = resolveConversationSpec(record.settings, effectiveSettings().models.strong);
+			const spec = effectiveSettings().model;
 			if (!spec || JSON.stringify(spec) !== capturedConversation) return false;
-			const checked = piEngineForSpec(spec, () => callPurpose.background, lifecycle, retentionForSlot("strong"));
+			const checked = piEngineForSpec(spec, () => callPurpose.background, lifecycle, cacheRetention);
 			if (checked.level !== conversationEngine.level) return false;
 			assertNativeSubmissionTarget(record.messages, input);
 		} catch { return false; }
@@ -558,10 +554,10 @@ export async function handleChatInput(chatId: string, input: TurnInput): Promise
 					kickCompaction(() => {
 						const fresh = effectiveSettings();
 						const freshRecord = stores.chatStore.getChat(chatId);
-						const spec = resolveConversationSpec(freshRecord?.settings, fresh.models.strong);
+						const spec = fresh.model;
 						if (!spec || !connectionBackgroundAllowed(spec.provider)) return null;
 						let kickEngine: PiEngine;
-						try { kickEngine = piEngineForSpec(spec, true, undefined, retentionForSlot("strong")); } catch { return null; }
+						try { kickEngine = piEngineForSpec(spec, true, undefined, cacheRetention); } catch { return null; }
 						const kickModelId = `${kickEngine.model.provider}:${kickEngine.model.id}`;
 						if (!freshRecord) return null;
 						return {

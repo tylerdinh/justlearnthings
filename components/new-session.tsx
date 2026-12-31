@@ -201,7 +201,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 		setBusy(true);
 		setStartError(false);
 		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
-			starterRef.current, JSON.stringify(catalog?.slots.strong))
+			starterRef.current, JSON.stringify(catalog?.choice))
 			.then((target) => {
 				if (target) router.push(target);
 				else { startingRef.current = false; setBusy(false); }
@@ -225,8 +225,8 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 			setSetupOpen(true);
 			return;
 		}
-		const strong = catalog?.slots.strong?.model;
-		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) {
+		const model = catalog?.choice?.model;
+		if (selectedModelUnavailable(catalog, model ? `${model.provider}:${model.id}` : undefined)) {
 			openModelPicker();
 			return; // The learner replaces it explicitly, then sends again.
 		}
@@ -287,7 +287,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialTopic }: 
 								onClick={() => setSetupOpen(true)}
 								className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 hover:bg-accent cursor-pointer"
 							>
-								Set up your models
+								Choose a model
 							</button>
 						)
 					)

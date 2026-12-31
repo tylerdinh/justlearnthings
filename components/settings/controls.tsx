@@ -25,13 +25,14 @@ export function SettingsGroup({
 	children,
 	testid,
 }: {
-	label: string;
+	/** Left out when the page title already says it. */
+	label?: string;
 	children: React.ReactNode;
 	testid?: string;
 }) {
 	return (
 		<div data-testid={testid} className="mt-6 first:mt-0">
-			<p className="mb-1.5 text-[13px] text-jlt-mute">{label}</p>
+			{label && <p className="mb-1.5 text-[13px] text-jlt-mute">{label}</p>}
 			<div className="flex flex-col gap-2">{children}</div>
 		</div>
 	);

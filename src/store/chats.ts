@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { PATHS } from "../../config.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
-import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
+import type { ChatRecord, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { LhMessage } from "../core/native-messages.ts";
 import { activeProblemOf } from "../core/native-messages.ts";
@@ -156,14 +156,6 @@ function appendExtractionUsage(id: string, entry: ExtractionRunUsage): void {
 	writeChat(record);
 }
 
-function saveSettings(id: string, settings: ChatSettings): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	// Not conversation activity: updatedAt stays put so the sidebar order doesn't churn.
-	record.settings = settings;
-	writeChat(record);
-}
-
 // A rename must not reorder the sidebar, so updatedAt stays put.
 function renameChat(id: string, title: string): ChatRecord {
 	const record = getChat(id);
@@ -213,7 +205,6 @@ export const chatStore: ChatStore = {
 	saveMessages,
 	saveImageSnapshot,
 	saveTree,
-	saveSettings,
 	renameChat,
 	deleteChat,
 	appendTurnUsage,

@@ -24,8 +24,7 @@ import { registerJobAbort, unregisterJobAbort } from "./aborts.ts";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { ModelRole } from "../../../config.ts";
-import { ROLE_SLOT, modelsNotConfigured, type ModelSlotName, type ProviderKeyMissing } from "../../core/settings.ts";
+import { modelsNotConfigured, type ProviderKeyMissing } from "../../core/settings.ts";
 import type { ChatStore, JobStore } from "../../core/ports.ts";
 import { runDemoBuilder } from "./demo-builder.ts";
 import { runPdfReaderAgent } from "./pdf-reader.ts";
@@ -43,12 +42,12 @@ export interface JobRunnerDeps {
 	deliver: (steer: SteerMessage) => Promise<void>;
 	// Read fresh per job. undefined when nothing is configured: the job is refused
 	// rather than guessing a model.
-	engineFor: (role: ModelRole) => PiEngine | undefined;
+	engine: () => PiEngine | undefined;
 	// Resolved fresh per job. null or absent means web_search is unavailable;
 	// research and web_fetch still run without search credentials.
 	searchProvider?: () => SearchProvider | null;
 	// Injected because the agent layer may not read the key store. null = run.
-	providerKeyMissing?: (provider: string, tier: ModelSlotName) => ProviderKeyMissing | null;
+	providerKeyMissing?: (provider: string) => ProviderKeyMissing | null;
 }
 
 export interface JobRunner {
@@ -63,13 +62,6 @@ interface LoopContext {
 	chatId?: string;
 	onUsage: (step: UsageStepLike) => void;
 }
-
-const KIND_ROLE: Record<JobKind, ModelRole> = {
-	research: "researcher",
-	demo: "demoBuilder",
-	visual: "visualMaker",
-	pdf: "pdfReader",
-};
 
 export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 	const { chatStore, jobStore, deliver } = deps;
@@ -120,7 +112,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 			jobStore.updateJob(jobId, { status: "error", error: `unknown kind ${job.kind}`, activity: "failed" });
 			return;
 		}
-		const engine = deps.engineFor(KIND_ROLE[job.kind]);
+		const engine = deps.engine();
 		// A refusal steers a failure result like any failed job, so the teacher
 		// isn't left waiting on a job it already dispatched.
 		const refuse = async (reason: string): Promise<void> => {
@@ -154,14 +146,12 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 			await finishJob(jobId, failure);
 		};
 		if (!engine) {
-			const tier = ROLE_SLOT[KIND_ROLE[job.kind]];
-			const envelope = modelsNotConfigured([tier]);
+			const envelope = modelsNotConfigured();
 			console.info(`[job ${jobId}] refused — ${JSON.stringify(envelope)}`);
-			await refuse(`${envelope.error} (missing: ${tier})`);
+			await refuse(envelope.error);
 			return;
 		}
-		const keyRefusal =
-			deps.providerKeyMissing?.(engine.model.provider, ROLE_SLOT[KIND_ROLE[job.kind]]) ?? null;
+		const keyRefusal = deps.providerKeyMissing?.(engine.model.provider) ?? null;
 		if (keyRefusal) {
 			console.info(`[job ${jobId}] refused — ${JSON.stringify(keyRefusal)}`);
 			await refuse(keyRefusal.error);

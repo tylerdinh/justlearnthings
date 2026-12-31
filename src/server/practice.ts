@@ -7,8 +7,6 @@ import {
 	type InAppAnswer, type PracticeConfig, type PracticeFile, type PracticeResults, type PracticeSet, type PracticeStep, type PracticeSummary, type QuestionResult, type WorkLocation,
 } from "../core/practice.ts";
 import { accumulateJobUsage, piUsageToStep, type JobUsage } from "../core/contracts/jobs.ts";
-import { resolveRoleSpec } from "../core/settings-resolution.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { writePractice, type WriterClaim, type WriterSource } from "../agent/practice/writer.ts";
 import { gradeWork, readPage, type PageItem } from "../agent/practice/grader.ts";
 import { getHeadless } from "../agent/subagents/headless.ts";
@@ -17,6 +15,7 @@ import {
 	MAX_UPLOAD_BYTES, claimFiles, deletePracticeSet, listPracticeSets, newPracticeId, practiceDir, practiceFilePath,
 	readPracticeSet, sniffFileKind, stageUpload, sweepStagedUploads, writePracticeSet,
 } from "../store/practice.ts";
+import { appEngine, NO_IMAGES_MESSAGE, readsImages } from "./engine.ts";
 import { gradeInApp, gradeScans, UnclearScanError, type ScannedItem } from "./practice-grading.ts";
 import { compileTex } from "./latex.ts";
 import { extractPptx } from "./video-sources.ts";
@@ -30,17 +29,11 @@ export const STYLE_CHAR_CAP = 20_000;
 export const MAX_WORK_PAGES = 30;
 export const MAX_LINKED_CLAIMS = 200;
 
-type Role = "teacher" | "pdfReader";
 type Box = { x: number; y: number; width: number; height: number };
 
 function paddedBox(box: Box, pad = 0.015): Box {
 	const x = Math.max(0, box.x - pad), y = Math.max(0, box.y - pad);
 	return { x, y, width: Math.min(1 - x, box.width + 2 * pad), height: Math.min(1 - y, box.height + 2 * pad) };
-}
-
-function engineFor(role: Role): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
-	return spec ? piEngineForSpec(spec, true) : undefined;
 }
 
 function setupStatus(): { stage: FeatureStage; percent: number; failure: string | null } {
@@ -223,16 +216,13 @@ function fail(id: string, during: "generating" | "grading", error: unknown) {
 	update(id, (s) => ({ ...s, status: "failed", progress: undefined, error: { message, during, ...(error instanceof UnclearScanError ? { needsUpload: true } : {}) } }));
 }
 
-const NO_MAIN = "Set a Main model in Settings → Models.";
-
 async function generate(id: string): Promise<void> {
 	try {
 		const set = read(id);
 		if (!set) return;
 		const broken = await recheckOwnCopies(["latex"]);
 		if (broken.length) throw new Error(broken.join("\n"));
-		const engine = engineFor("teacher");
-		if (!engine) throw new Error(NO_MAIN);
+		const engine = appEngine();
 		const config = set.config;
 		const claims = linkedClaims(config.topics.flatMap((t) => t.claimIds)).slice(0, MAX_LINKED_CLAIMS);
 		const [scopeTexts, styleText] = await Promise.all([
@@ -397,9 +387,8 @@ async function grade(id: string): Promise<void> {
 		if ("answers" in sub) {
 			partition = gradeInApp(set.problems, sub.answers);
 		} else {
-			const vision = engineFor("pdfReader");
-			if (!vision) throw new Error("Set a Vision model in Settings → Models to grade uploaded work.");
-			if (!vision.model.input.includes("image")) throw new Error("Your Vision model can't read images. Pick one that can in Settings → Models.");
+			const engine = appEngine();
+			if (!readsImages(engine)) throw new Error(NO_IMAGES_MESSAGE);
 			const pages = sub.files.flatMap((f, file) => (f.kind === "pdf" || f.kind === "image" ? Array.from({ length: f.pages }, (_, i) => ({ file, page: i + 1 })) : []));
 			// Each page is read on its own, so pages run concurrently; results merge in page order below.
 			const stop = new AbortController();
@@ -410,7 +399,7 @@ async function grade(id: string): Promise<void> {
 				if (!image) throw new UnclearScanError(`Could not read page ${i + 1}. Replace the affected upload and try again.`);
 				const items = await readPage({
 					problems: set.problems, image: { data: image.bytes.toString("base64"), mimeType: image.mimeType },
-					label: `page ${i + 1} of ${pages.length}`, engine: vision, signal: stop.signal, onStep: onUsage(id, "read"),
+					label: `page ${i + 1} of ${pages.length}`, engine, signal: stop.signal, onStep: onUsage(id, "read"),
 				});
 				update(id, (s) => ({ ...s, progress: `Reading your work: ${++done} of ${pages.length} pages read` }));
 				return items;
@@ -433,9 +422,7 @@ async function grade(id: string): Promise<void> {
 		const grades = new Map<number, { score: number; wrong?: string; missedStep?: number }>();
 		if (toGrade.length > 0) {
 			if (!update(id, (s) => ({ ...s, progress: "Grading" }))) return;
-			const engine = engineFor("teacher");
-			if (!engine) throw new Error(NO_MAIN);
-			const out = await gradeWork({ items: toGrade, engine, onStep: onUsage(id, "grade") });
+			const out = await gradeWork({ items: toGrade, engine: appEngine(), onStep: onUsage(id, "grade") });
 			for (const g of out) grades.set(g.problem, g);
 		}
 

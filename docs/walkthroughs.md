@@ -10,7 +10,7 @@ Open **Walkthroughs** in the sidebar, **New walkthrough** in the command palette
 - **Length**: Short (2–3 chapters, about 3 minutes), Standard (4–6, about 8) or Long (7–10, about 15).
 - **Options**: optional instructions.
 
-Writing uses your Main model. One writer call submits the whole walkthrough, and the app checks it and sends problems back for another try (up to 6 turns). A Short walkthrough usually takes under a minute and a few cents.
+Your model writes it. One writer call submits the whole walkthrough, and the app checks it and sends problems back for another try (up to 6 turns). A Short walkthrough usually takes under a minute and a few cents.
 
 ## Watching
 

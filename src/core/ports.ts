@@ -4,7 +4,6 @@ import type { LhMessage } from "./native-messages.ts";
 import type {
 	ChatRecord,
 	ImageSnapshot,
-	ChatSettings,
 	ChatSummary,
 	GraphChain,
 	GraphNode,
@@ -37,8 +36,6 @@ export interface ChatStore {
 	appendTurnUsage(id: string, entry: TurnUsage): void;
 	/** Idempotent per startedAt. */
 	appendExtractionUsage(id: string, entry: ExtractionRunUsage): void;
-	/** Replace-whole. */
-	saveSettings(id: string, settings: ChatSettings): void;
 	/** Not conversation activity: updatedAt stays put so sidebar order doesn't churn. */
 	renameChat(id: string, title: string): ChatRecord;
 	/** False when the id is unknown. Graph-ledger purge and job cleanup are the caller's job. */

@@ -62,7 +62,6 @@ import {
 	DISCLOSURES,
 	MODELS_NOT_CONFIGURED_CODE,
 	type LhMessage,
-	type ModelSlotName,
 } from "@/src/core";
 import { sideEntryPoints, sideSegmentId, type ChatInput } from "@/src/core/questions";
 import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
@@ -130,20 +129,10 @@ const GRADIENT_H = 96;
 const COLLAPSE_DIST = 96;
 const EXPAND_DIST = 16;
 
-/** The transport throws the 503 body verbatim as the error message, so the
- * {code, missing} envelope survives to here. Any other text reads as null. */
-export function parseModelsRefusal(message: string | undefined): ModelSlotName[] | null {
-	if (!message) return null;
-	try {
-		const body = JSON.parse(message) as { code?: unknown; missing?: unknown };
-		if (body.code === MODELS_NOT_CONFIGURED_CODE && Array.isArray(body.missing)
-			&& body.missing.every((s) => typeof s === "string")) {
-			return body.missing as ModelSlotName[];
-		}
-		return null;
-	} catch {
-		return null;
-	}
+/** The transport throws the 503 body verbatim as the error message. */
+export function parseModelsRefusal(message: string | undefined): boolean {
+	if (!message) return false;
+	try { return (JSON.parse(message) as { code?: unknown }).code === MODELS_NOT_CONFIGURED_CODE; } catch { return false; }
 }
 
 /** The 503 body rides the error message verbatim; core's matcher decides, so
@@ -703,8 +692,6 @@ export function Chat({
 	const recordComposerText = useCallback((v: string) => {
 		textRef.current = v; composerEditRevision.current++;
 	}, []);
-	// Slot completeness is live, but the session's model comes from its own
-	// model control, never the current Strong pin.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 	const catalogRef = useRef(catalog);
 	catalogRef.current = catalog;
@@ -839,11 +826,11 @@ export function Chat({
 	// orphaned optimistic message), restore the draft, and open the dialog.
 	useEffect(() => {
 		if (!error) return;
-		const missing = parseModelsRefusal(error.message);
+		const noModel = parseModelsRefusal(error.message);
 		// A missing provider key also restores the draft. With another provider
-		// connected the session's model picker repairs it; otherwise setup does.
+		// connected the model picker repairs it; otherwise setup does.
 		const keyRefused = parseProviderKeyRefusal(error.message);
-		if (!missing && !keyRefused) return; // a real error keeps the honest banner
+		if (!noModel && !keyRefused) return; // a real error keeps the honest banner
 		// clearError() changes this effect's own dep and would cancel the work below,
 		// so the dismiss, draft restore and dialog open all land after the refetch.
 		let cancelled = false;
@@ -1718,7 +1705,7 @@ export function Chat({
 										onClick={() => setSetupOpen(true)}
 										className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 hover:bg-accent cursor-pointer"
 									>
-										Set up your models
+										Choose a model
 									</button>
 								</div>
 							)

@@ -20,12 +20,12 @@ export function useLessonStart() {
 	const start = async (opening: string, claims: readonly LessonClaim[] = []) => {
 		if (busy.current) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
-		const strong = catalog?.slots.strong?.model;
-		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return; }
+		const model = catalog?.choice?.model;
+		if (selectedModelUnavailable(catalog, model ? `${model.provider}:${model.id}` : undefined)) { openModelPicker(); return; }
 		busy.current = true;
 		setFailed(false);
 		try {
-			const target = await starter.current.start({ title: opening, ...(claims.length ? { graphContext: { propositions: claims } } : {}) }, fetch, JSON.stringify(catalog?.slots.strong));
+			const target = await starter.current.start({ title: opening, ...(claims.length ? { graphContext: { propositions: claims } } : {}) }, fetch, JSON.stringify(catalog?.choice));
 			router.push(target);
 		} catch {
 			busy.current = false;

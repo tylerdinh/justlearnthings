@@ -1,7 +1,6 @@
-// Saved choices always win over these defaults. Claude Code (your plan) wins over the Anthropic API when both exist.
+// A saved choice always wins over this default. Claude Code (your plan) wins over the Anthropic API when both exist.
 import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import type { ModelCatalogEntry } from "./contracts/models.ts";
-import type { ModelSlotName } from "./settings.ts";
 
 export const CLAUDE_PROVIDERS: readonly string[] = [CLAUDE_CODE_PROVIDER, "anthropic"];
 
@@ -10,8 +9,6 @@ export function claudeRank(provider: string): number {
 	const i = CLAUDE_PROVIDERS.indexOf(provider);
 	return i < 0 ? CLAUDE_PROVIDERS.length : i;
 }
-
-const FAMILY: Record<ModelSlotName, string> = { strong: "opus", cheap: "haiku", vision: "sonnet" };
 
 /** "claude-opus-5-5" → [5, 5]; dated snapshots ("-20251001") are not versions. */
 function version(id: string): number[] {
@@ -27,19 +24,11 @@ function newer(a: ModelCatalogEntry, b: ModelCatalogEntry): number {
 	return a.id.length - b.id.length; // the undated alias over its snapshot
 }
 
-/** Each slot's default: the newest model of its family (Main → Opus,
- *  Light → Haiku, Vision → Sonnet, which must read images) from the
- *  first Claude provider that has one. */
-export function claudeDefaults(models: readonly ModelCatalogEntry[]): Partial<Record<ModelSlotName, ModelCatalogEntry>> {
-	const out: Partial<Record<ModelSlotName, ModelCatalogEntry>> = {};
-	for (const slot of Object.keys(FAMILY) as ModelSlotName[]) {
-		for (const provider of CLAUDE_PROVIDERS) {
-			const pick = models
-				.filter((m) => m.provider === provider && m.id.toLowerCase().includes(FAMILY[slot]))
-				.filter((m) => slot !== "vision" || m.input.includes("image"))
-				.sort(newer)[0];
-			if (pick) { out[slot] = pick; break; }
-		}
+/** The newest Opus that reads images, from the first Claude provider that has one. */
+export function claudeDefault(models: readonly ModelCatalogEntry[]): ModelCatalogEntry | undefined {
+	for (const provider of CLAUDE_PROVIDERS) {
+		const pick = models.filter((m) => m.provider === provider && m.id.toLowerCase().includes("opus") && m.input.includes("image")).sort(newer)[0];
+		if (pick) return pick;
 	}
-	return out;
+	return undefined;
 }

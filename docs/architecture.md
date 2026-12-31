@@ -146,7 +146,7 @@ Extraction is the construction writer, not the only mutation: source/session/nod
 
 ## Flashcards
 
-[`server/flashcards.ts`](../src/server/flashcards.ts) turns claims into decks. The Main model writes cards in batches of 40 claims ([`writer.ts`](../src/agent/flashcards/writer.ts)). Each batch is saved as it lands, so a failed or interrupted run continues from the batch that failed. A deck remembers what it was made from and which claims it has written for, which is how it finds new claims.
+[`server/flashcards.ts`](../src/server/flashcards.ts) turns claims into decks. The model writes cards in batches of 40 claims ([`writer.ts`](../src/agent/flashcards/writer.ts)). Each batch is saved as it lands, so a failed or interrupted run continues from the batch that failed. A deck remembers what it was made from and which claims it has written for, which is how it finds new claims.
 
 [`anki-package.ts`](../src/server/anki-package.ts) builds the `.apkg` with Node's `node:sqlite` and `zlib`. Card ids are the Anki note guids and each note carries its card's last edit time, so a second import updates notes instead of adding them. [ADR 0004](adr/0004-anki-exports-use-our-own-note-types.md) covers the note types.
 
@@ -180,7 +180,7 @@ Model-written code that runs as a program goes in the video sandbox (`src/server
 
 Packaged Electron launches a private standalone Next child on loopback, sets data/auth paths, and loads a sandboxed renderer. Its navigation/permission and credential transport guards are desktop boundaries, not web multi-user authentication. [Desktop releases](desktop-release.md) covers tracing/packaging checks.
 
-[`models.ts`](../src/agent/models.ts) composes Pi providers and app bridges. Strong/Cheap/Vision slots have no factory model pins. Sessions retain explicit choices; background roles resolve independently. Missing configuration/readiness refuses rather than silently choosing another provider.
+[`models.ts`](../src/agent/models.ts) composes Pi providers and app bridges. The whole app runs on one chosen model ([ADR 0006](adr/0006-one-model-for-everything.md)), saved as `models.strong`, with no factory choice. Missing configuration/readiness refuses rather than silently choosing another provider.
 
 API environment values override saved keys. Packaged subscription refresh credentials stay in Electron main; web/dev uses server-owned connection files. Subscription routes do not fall back to API billing. [Claude Code](claude-code.md) retains native CLI authentication/routing but bridges Just Learn Things tools; [custom endpoints](custom-providers.md) bind authorization to URL/mode and resolve settings per operation. Neither route has inferred zero-dollar pricing. [Accounting](compaction-accounting.md) owns context/cache/cost semantics.
 

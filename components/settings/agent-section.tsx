@@ -16,18 +16,13 @@ import { Button } from "@/components/ui/button";
 import { PromptSegmentDialog, type PromptDeleteOutcome, type PromptSaveOutcome } from "./prompt-segment-dialog";
 import { PromptSegmentRow, promptSegmentName } from "./prompt-segment-row";
 import {
-	BACKGROUND_MODEL_ROLES,
-	ROLE_SLOT,
 	COMPACTION_THRESHOLD_FLOOR,
-	MODEL_SLOTS,
 	SEARCH_ENGINES,
 	resolveSettings,
 	isFileAccessFolder,
 	type AgentSettings,
-	type BackgroundModelRole,
 	type CompactionSettings,
 	type GraphSettings,
-	type ModelSlotName,
 	type ModelsSettings,
 	type SearchEngineId,
 } from "@/src/core";
@@ -35,24 +30,9 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
 import { SettingsGroup, SettingsRow, SettingsMenuTrigger, SettingsSegmentedControl, Toggle, CommitInput } from "./controls.tsx";
 import { ModelMenuList, ThinkingMenuList } from "./model-menu";
-import { composeSlotModel } from "./slot-model";
+import { composeModelChoice, emptyModelsNote } from "./model-choice";
 import { ChatGPTBackgroundAccess } from "./chatgpt-connection";
 import { NativeSubscriptionBackgroundAccess } from "./subscription-connections";
-
-const SLOT_META: Record<ModelSlotName, { label: string }> = {
-	strong: { label: "Main" },
-	cheap: { label: "Light" },
-	vision: { label: "Vision" },
-};
-
-const ROLE_LABEL: Record<BackgroundModelRole, string> = {
-	researcher: "Research",
-	demoBuilder: "Demos",
-	visualMaker: "Diagrams",
-	extractor: "Graph building",
-	auditor: "Graph checking",
-	sideQuestion: "Side questions",
-};
 
 export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
 
@@ -162,12 +142,12 @@ export function composeGraphTools(agent: AgentSettings | undefined, on: boolean)
 	return { ...agent, graphTools: { enabled: on } };
 }
 
-/** Retention is slot-only; Pi default removes the field. */
-export function composeSlotCacheRetention(models: ModelsSettings | undefined, slot: ModelSlotName, value: CacheRetention | undefined): ModelsSettings {
-	const next = { ...models?.[slot] };
-	if (value === undefined) delete next.cacheRetention;
-	else next.cacheRetention = value;
-	return { ...models, [slot]: next };
+/** The provider's own default removes the field. */
+export function composeCacheRetention(models: ModelsSettings | undefined, value: CacheRetention | undefined): ModelsSettings {
+	const strong = { ...models?.strong };
+	if (value === undefined) delete strong.cacheRetention;
+	else strong.cacheRetention = value;
+	return { strong };
 }
 
 /** null removes the pin so auto-activation takes over. */
@@ -291,7 +271,6 @@ export function AgentSection({
 }) {
 	const { catalog: body, failed: catalogFailed, refresh: refreshCatalog } = useModelCatalog();
 	const catalog = body?.models;
-	const slots = body?.slots;
 	const [folderInput, setFolderInput] = useState("");
 	const [folderError, setFolderError] = useState<string | null>(null);
 	const [search, setSearch] = useState<{ available: boolean; engine: string | null; reason: string } | null>(null);
@@ -305,8 +284,7 @@ export function AgentSection({
 	const [switchPending, setSwitchPending] = useState(false);
 	const switchingPrompt = useRef(false);
 	const [switchError, setSwitchError] = useState<string | null>(null);
-	const [openMenu, setOpenMenu] = useState<{ target: ModelSlotName | BackgroundModelRole | "search"; kind: "model" | "thinking" | "engine" | "cache" } | null>(null);
-	const [overridesOpen, setOverridesOpen] = useState(() => BACKGROUND_MODEL_ROLES.some((r) => agent?.models?.[r]?.model));
+	const [openMenu, setOpenMenu] = useState<"model" | "thinking" | "cache" | "search" | null>(null);
 	const showModels = !part || part === "models";
 	const showTools = !part || part === "prompts";
 	const showPrompts = !part || part === "prompts";
@@ -372,7 +350,7 @@ export function AgentSection({
 	useEffect(() => {
 		if (openMenu === null) return;
 		const onPointerDown = (e: PointerEvent) => {
-			const testid = openMenu.target === "search" ? "search-engine-menu" : `slot-${openMenu.kind}-menu-${openMenu.target}`;
+			const testid = openMenu === "search" ? "search-engine-menu" : `model-${openMenu}-menu`;
 			if (!interactions.isElementEligible(document.querySelector<HTMLElement>(`[data-testid="${testid}"]`))) return;
 			const target = e.target as Node;
 			if (menuAnchorRef.current?.contains(target)) return;
@@ -471,127 +449,102 @@ export function AgentSection({
 		compaction === undefined ? null : { version: 1, compaction },
 	).compaction;
 
+	const choice = models?.strong;
+	const modelId = choice?.model?.id ?? "";
+	const provider = choice?.model?.provider ?? "";
+	const chosen = catalog?.find((m) => m.id === modelId && m.provider === provider);
+	const levels = chosen?.supportedLevels ?? THINKING_LEVELS;
+
 	return (
 		<>
-			{showModels && <SettingsGroup label="Models" testid="group-models">
+			{showModels && <SettingsGroup testid="group-models">
+				{catalogFailed && <p role="alert" className="text-xs text-error">Model catalog could not be loaded. Check the connection and retry. <button type="button" className="underline" onClick={refreshCatalog}>Retry</button></p>}
+				<SettingsRow label="Model" testid="model-row">
+					{/* Anchor for outside-click: holds every trigger of the open menu. */}
+					<span ref={openMenu === "model" || openMenu === "thinking" ? menuAnchorRef : undefined} className="relative flex items-center gap-2">
+						<ChatGPTBackgroundAccess provider={choice?.model?.provider} /><NativeSubscriptionBackgroundAccess provider={choice?.model?.provider} />
+						<MenuTrigger
+							value={modelId ? prettyModel(modelId) : ""}
+							hint={modelId ? `${provider}:${modelId}` : undefined}
+							emptyLabel="Pick a model"
+							ariaLabel="Model"
+							testid="model-choice"
+							open={openMenu === "model"}
+							onClick={() => setOpenMenu(openMenu === "model" ? null : "model")}
+							widthClass="min-w-20"
+						/>
+						{modelId && <MenuTrigger
+							// No stored level: show the level the engine would resolve. Display-only.
+							value={choice?.thinkingLevel ?? (chosen ? defaultOrderLevel(levels) : "")}
+							emptyLabel="Thinking"
+							ariaLabel="Thinking"
+							testid="model-thinking"
+							open={openMenu === "thinking"}
+							onClick={() => setOpenMenu(openMenu === "thinking" ? null : "thinking")}
+							widthClass="w-20"
+						/>}
+						{openMenu === "model" && (
+							<MenuShell preferredSide="down" anchorTestid="model-choice" testid="model-model-menu"
+								onClose={() => { setOpenMenu(null); return "closed"; }}
+								menuClass="flex w-[22rem] flex-col rounded-lg border border-border bg-card p-2 text-xs">
+								<ModelMenuList
+									models={catalog}
+									effectiveId={modelId}
+									effectiveProvider={provider}
+									onPick={(entry) => {
+										// The stored level rides as-is (clamped server-side), else the default for this model.
+										onModelsChange(composeModelChoice(models, entry.provider, entry.id, populateLevel(choice?.thinkingLevel, entry.supportedLevels)));
+										setOpenMenu(null);
+									}}
+									footer={emptyModelsNote(catalog)}
+								/>
+							</MenuShell>
+						)}
+						{openMenu === "thinking" && (
+							<MenuShell preferredSide="down" anchorTestid="model-thinking" testid="model-thinking-menu"
+								onClose={() => { setOpenMenu(null); return "closed"; }}
+								menuClass="flex w-44 flex-col gap-0.5 rounded-lg border border-border bg-card p-2 text-xs">
+								<ThinkingMenuList
+									levels={levels.map(String)}
+									effectiveLevel={choice?.thinkingLevel ?? (chosen ? defaultOrderLevel(levels) : undefined)}
+									onPick={(level) => {
+										onModelsChange(composeModelChoice(models, provider, modelId, level as ThinkingLevel));
+										setOpenMenu(null);
+									}}
+								/>
+							</MenuShell>
+						)}
+					</span>
+				</SettingsRow>
 				<button
 					type="button"
 					data-testid="models-advanced"
 					aria-expanded={advancedModels}
 					onClick={() => { setAdvancedModels(!advancedModels); setOpenMenu(null); }}
-					className="mb-1 self-start text-xs text-muted-foreground hover:text-foreground"
+					className="self-start text-xs text-muted-foreground hover:text-foreground"
 				>{advancedModels ? "Hide advanced settings" : "Show advanced settings"}</button>
-				{catalogFailed && <p role="alert" className="text-xs text-error">Model catalog could not be loaded. Check the connection and retry. <button type="button" className="underline" onClick={refreshCatalog}>Retry</button></p>}
-				{MODEL_SLOTS.map((slot) => {
-					const override = models?.[slot];
-					const modelId = override?.model?.id ?? "";
-					const provider = override?.model?.provider ?? "";
-					const thinking = override?.thinkingLevel ?? "";
-					// The pin isn't shown, but still sets the thinking list when no override names a model.
-					const pin = slots?.[slot];
-					const coord = override?.model ?? pin?.model;
-					const chosen = coord ? catalog?.find((m) => m.id === coord.id && m.provider === coord.provider) : undefined;
-					const levels = chosen ? chosen.supportedLevels : THINKING_LEVELS;
-					const thisMenuOpen = openMenu?.target === slot ? openMenu.kind : null;
-					return (
-						<SettingsRow
-							key={slot}
-							label={SLOT_META[slot].label}
-							testid={`slot-row-${slot}`}
-						>
-							{/* Anchor for outside-click: holds both triggers of the open menu. */}
-							<span
-								ref={thisMenuOpen ? menuAnchorRef : undefined}
-								className={`relative flex items-center gap-2 ${advancedModels ? "shrink-0" : ""}`}
-							>
-								{slot !== "strong" && <><ChatGPTBackgroundAccess provider={coord?.provider} /><NativeSubscriptionBackgroundAccess provider={coord?.provider} /></>}
-								<MenuTrigger
-									value={modelId ? prettyModel(modelId) : ""}
-									hint={modelId ? `${provider}:${modelId}` : undefined}
-									emptyLabel="—"
-									ariaLabel={`${SLOT_META[slot].label} model`}
-									testid={`slot-model-${slot}`}
-									open={thisMenuOpen === "model"}
-									onClick={() => setOpenMenu(thisMenuOpen === "model" ? null : { target: slot, kind: "model" })}
-									widthClass="min-w-20"
-								/>
-								<MenuTrigger
-									// No stored level: show the level the engine would resolve. Display-only.
-									value={thinking || (chosen ? defaultOrderLevel(levels) : "")}
-									emptyLabel="—"
-									ariaLabel={`${SLOT_META[slot].label} thinking`}
-									testid={`slot-thinking-${slot}`}
-									open={thisMenuOpen === "thinking"}
-									onClick={() => setOpenMenu(thisMenuOpen === "thinking" ? null : { target: slot, kind: "thinking" })}
-									widthClass="w-20"
-								/>
-								{advancedModels && <MenuTrigger
-									value={cacheRetentionLabel(override?.cacheRetention)}
-									emptyLabel="Cache: default"
-									ariaLabel={`${SLOT_META[slot].label} cache retention`}
-									testid={`slot-cache-${slot}`}
-									open={thisMenuOpen === "cache"}
-									disabled={!override?.model}
-									onClick={() => setOpenMenu(thisMenuOpen === "cache" ? null : { target: slot, kind: "cache" })}
-									widthClass="w-40"
-								/>}
-								{advancedModels && thisMenuOpen === "cache" && <MenuShell
-									preferredSide="down"
-									anchorTestid={`slot-cache-${slot}`}
-									testid={`slot-cache-menu-${slot}`}
-									onClose={() => { setOpenMenu(null); return "closed"; }}
-									menuClass="flex w-80 flex-col gap-0.5 rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
-								>
-									<CacheRetentionMenu value={override?.cacheRetention} onPick={(value) => {
-										onModelsChange(composeSlotCacheRetention(models, slot, value));
-										setOpenMenu(null);
-									}} />
-								</MenuShell>}
-								{thisMenuOpen === "model" && (
-									<MenuShell
-										preferredSide="down"
-											anchorTestid={`slot-model-${slot}`}
-										testid={`slot-model-menu-${slot}`}
-										onClose={() => { setOpenMenu(null); return "closed"; }}
-										menuClass="flex w-[22rem] flex-col rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
-									>
-										<ModelMenuList
-											models={catalog ?? undefined}
-											effectiveId={modelId}
-											effectiveProvider={provider}
-											vision={slot === "vision"}
-											onPick={(entry) => {
-												// The stored level rides as-is (clamped server-side), else the default for this model.
-												const next = populateLevel(thinking || undefined, entry.supportedLevels);
-												onModelsChange(composeSlotModel(models, slot, entry.provider, entry.id, next));
-												setOpenMenu(null);
-											}}
-											footer={catalog && catalog.length === 0 ? "No models — add a provider key in Keys" : undefined}
-										/>
-									</MenuShell>
-								)}
-								{thisMenuOpen === "thinking" && (
-									<MenuShell
-										preferredSide="down"
-											anchorTestid={`slot-thinking-${slot}`}
-										testid={`slot-thinking-menu-${slot}`}
-										onClose={() => { setOpenMenu(null); return "closed"; }}
-										menuClass="flex w-44 flex-col gap-0.5 rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
-									>
-										<ThinkingMenuList
-											levels={levels.map(String)}
-											effectiveLevel={thinking || (chosen ? defaultOrderLevel(levels) : undefined)}
-											onPick={(level) => {
-												onModelsChange(composeSlotModel(models, slot, provider, modelId, level));
-												setOpenMenu(null);
-											}}
-										/>
-									</MenuShell>
-								)}
-							</span>
-						</SettingsRow>
-					);
-				})}
+				{advancedModels && <SettingsRow label="Cache" testid="model-cache-row">
+					<span ref={openMenu === "cache" ? menuAnchorRef : undefined} className="relative flex items-center gap-2">
+						<MenuTrigger
+							value={cacheRetentionLabel(choice?.cacheRetention)}
+							emptyLabel="Default"
+							ariaLabel="Cache retention"
+							testid="model-cache"
+							open={openMenu === "cache"}
+							disabled={!modelId}
+							onClick={() => setOpenMenu(openMenu === "cache" ? null : "cache")}
+							widthClass="w-40"
+						/>
+						{openMenu === "cache" && <MenuShell preferredSide="down" anchorTestid="model-cache" testid="model-cache-menu"
+							onClose={() => { setOpenMenu(null); return "closed"; }}
+							menuClass="flex w-80 flex-col gap-0.5 rounded-lg border border-border bg-card p-2 text-xs">
+							<CacheRetentionMenu value={choice?.cacheRetention} onPick={(value) => {
+								onModelsChange(composeCacheRetention(models, value));
+								setOpenMenu(null);
+							}} />
+						</MenuShell>}
+					</span>
+				</SettingsRow>}
 				<ModelCatalogRefreshRow />
 				<SettingsRow
 					label="Concurrent worker requests"
@@ -625,69 +578,6 @@ export function AgentSection({
 						{workerConcurrencyError && <p role="alert" className="text-xs text-error">{workerConcurrencyError}</p>}
 					</div>
 				</SettingsRow>
-			</SettingsGroup>}
-
-			{showModels && <SettingsGroup label="Override for one agent" testid="group-overrides">
-				<button
-					type="button"
-					data-testid="overrides-toggle"
-					aria-expanded={overridesOpen}
-					onClick={() => { setOverridesOpen(!overridesOpen); setOpenMenu(null); }}
-					className="mb-1 self-start text-xs text-jlt-mute hover:text-foreground"
-				>{overridesOpen ? "Hide" : "Show agents"}</button>
-				{overridesOpen && BACKGROUND_MODEL_ROLES.map((role) => {
-					const own = agent?.models?.[role]?.model;
-					const tier = SLOT_META[ROLE_SLOT[role]].label;
-					const isOpen = openMenu?.target === role && openMenu.kind === "model";
-					return (
-						<SettingsRow key={role} label={ROLE_LABEL[role]} hint={own ? `Instead of ${tier}` : `Uses ${tier}`} testid={`override-row-${role}`}>
-							<span ref={isOpen ? menuAnchorRef : undefined} className="relative flex items-center gap-2">
-								{own && (
-									<button
-										type="button"
-										data-testid={`override-clear-${role}`}
-										onClick={() => {
-											const nextModels = { ...agent?.models };
-											delete nextModels[role];
-											void onSectionChange({ ...agent, models: nextModels });
-										}}
-										className="text-xs text-jlt-mute hover:text-foreground"
-									>Use {tier}</button>
-								)}
-								<MenuTrigger
-									value={own ? prettyModel(own.id) : ""}
-									hint={own ? `${own.provider}:${own.id}` : undefined}
-									emptyLabel={`Same as ${tier}`}
-									ariaLabel={`${ROLE_LABEL[role]} model`}
-									testid={`override-model-${role}`}
-									open={isOpen}
-									onClick={() => setOpenMenu(isOpen ? null : { target: role, kind: "model" })}
-									widthClass="min-w-28"
-								/>
-								{isOpen && (
-									<MenuShell
-										preferredSide="down"
-										anchorTestid={`override-model-${role}`}
-										testid={`override-model-menu-${role}`}
-										onClose={() => { setOpenMenu(null); return "closed"; }}
-										menuClass="flex w-[22rem] flex-col rounded-lg border border-border bg-card p-2 text-xs"
-									>
-										<ModelMenuList
-											models={catalog ?? undefined}
-											effectiveId={own?.id ?? ""}
-											effectiveProvider={own?.provider ?? ""}
-											vision={ROLE_SLOT[role] === "vision"}
-											onPick={(entry) => {
-												void onSectionChange({ ...agent, models: { ...agent?.models, [role]: { ...agent?.models?.[role], model: { provider: entry.provider, id: entry.id } } } });
-												setOpenMenu(null);
-											}}
-										/>
-									</MenuShell>
-								)}
-							</span>
-						</SettingsRow>
-					);
-				})}
 			</SettingsGroup>}
 
 			{showTools && <SettingsGroup label="Tools" testid="group-tools">
@@ -777,7 +667,7 @@ export function AgentSection({
 				{(() => {
 					const engine = agent?.search?.engine ?? null;
 					const anyKey = SEARCH_ENGINES.some(({ id }) => engineKeys[id] === true);
-					const open = openMenu?.target === "search";
+					const open = openMenu === "search";
 					return (
 						<SettingsRow
 							label="Search engine"
@@ -792,7 +682,7 @@ export function AgentSection({
 									ariaLabel="Search engine"
 									testid="search-engine-trigger"
 									open={open}
-									onClick={() => setOpenMenu(open ? null : { target: "search", kind: "engine" })}
+									onClick={() => setOpenMenu(open ? null : "search")}
 									widthClass="min-w-20"
 									disabled={!anyKey}
 								/>

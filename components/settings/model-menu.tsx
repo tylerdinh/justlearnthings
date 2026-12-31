@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelCatalogEntry } from "@/src/core";
 import { claudeRank, CLAUDE_CODE_PROVIDER, CUSTOM_PROVIDER, fuzzyScore, subscriptionLabel } from "@/src/core";
 import { formatTokens } from "@/components/usage-format";
+import { selectableModels } from "./model-choice";
 import { SearchMenuList } from "./search-menu-list";
 import { SearchField } from "@/components/ui/search-field";
 
@@ -20,7 +21,6 @@ export function ModelMenuList({
 	effectiveProvider,
 	onPick,
 	footer,
-	vision,
 }: {
 	models: ModelCatalogEntry[] | undefined;
 	effectiveId: string | undefined;
@@ -28,20 +28,15 @@ export function ModelMenuList({
 	effectiveProvider?: string;
 	onPick: (entry: ModelCatalogEntry) => void;
 	footer?: string;
-	vision?: boolean;
 }) {
-	// Custom-endpoint models stay selectable: the endpoint may not report a modality.
-	const visionItems = vision
-		? models?.filter((m) => m.input.includes("image") || m.provider === CUSTOM_PROVIDER.id)
-		: models;
 	return (
 		<>
 			<SearchMenuList
-				items={visionItems}
+				items={selectableModels(models)}
 				itemKey={(m) => `${m.provider}/${m.id}`}
 				searchTerms={(m) => [m.provider, m.id, m.name]}
 				compare={(a, b) => claudeRank(a.provider) - claudeRank(b.provider) || a.id.localeCompare(b.id)}
-				prioritize={vision ? (m) => m.input.includes("image") : undefined}
+				prioritize={(m) => m.input.includes("image")}
 				isSelected={(m) => m.id === effectiveId && m.provider === (effectiveProvider ?? m.provider)}
 				onPick={onPick}
 				searchTestid="model-search"

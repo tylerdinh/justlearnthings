@@ -11,7 +11,7 @@ Open **Flashcards** in the sidebar, **New flashcard deck** in the command palett
 - **Cards**: **Front/back** asks a question. **Cloze** shows a sentence with one blank to fill in. **Both** picks the better type for each idea.
 - **Options**: optional instructions.
 
-Your Main model writes the cards. Every claim gets at least one, and more only if it holds more than one idea. Large decks are written 40 claims at a time, and cards appear as they're done. If writing stops partway, **Try again** continues from there and keeps the cards you have.
+Your model writes the cards. Every claim gets at least one, and more only if it holds more than one idea. Large decks are written 40 claims at a time, and cards appear as they're done. If writing stops partway, **Try again** continues from there and keeps the cards you have.
 
 ## Editing
 

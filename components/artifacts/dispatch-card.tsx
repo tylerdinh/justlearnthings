@@ -26,7 +26,7 @@ export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: J
 	}
 	// Missing models or keys are setup info, not an error.
 	if (isModelsRefusal(job.error)) {
-		return <DispatchRefusedCard label={label} line="needs model setup" button="Set up models" />;
+		return <DispatchRefusedCard label={label} line="needs a model" button="Choose a model" />;
 	}
 	if (isProviderKeyRefusal(job.error)) {
 		return <DispatchRefusedCard label={label} line="needs a provider key" button="Add a key" />;

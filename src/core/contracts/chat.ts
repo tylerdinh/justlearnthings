@@ -1,4 +1,3 @@
-import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { LhMessage } from "../native-messages.ts";
 import type { Phase3 } from "../phases.ts";
 import type { PlanNodeStatus, PlanTree } from "./plan.ts";
@@ -22,7 +21,6 @@ export interface ChatRecord {
 	turns?: TurnUsage[];
 	/** Append-only, including failed runs; idempotent by startedAt. */
 	extractions?: ExtractionRunUsage[];
-	settings?: ChatSettings;
 	/** Main requests append new exchanges; already-recorded teacher history is never rewritten. */
 	sideChats?: SideChatThread[];
 	/** Absent means 1. Reads refuse newer versions so a downgraded app cannot rewrite them. */
@@ -30,13 +28,6 @@ export interface ChatRecord {
 }
 
 export const CURRENT_CHAT_VERSION = 2;
-
-/** Each absent field falls back to the strong slot. Resolved when a turn is composed, not mid-request. */
-export interface ChatSettings {
-	model?: { provider: string; id: string };
-	/** Must be supported by the chosen model; the settings route enforces it. */
-	thinkingLevel?: ThinkingLevel;
-}
 
 /** Steps, not a sum: cost is computed at read time. */
 export interface ExtractionStageUsage {
@@ -175,7 +166,6 @@ export interface ChatSummary {
 	pendingQuestion: boolean;
 	/** A practice problem is posed but not concluded. */
 	pendingProblem: boolean;
-	settings?: ChatSettings;
 }
 
 // Live server state, never persisted.

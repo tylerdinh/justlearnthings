@@ -8,7 +8,7 @@ Just Learn Things supports **one custom OpenAI-compatible endpoint with multiple
 2. Enter the complete API base URL, such as `http://localhost:11434/v1`. Just Learn Things **does not append `/v1`**. HTTP/HTTPS and private-network addresses are supported; embedded credentials, query strings, fragments, and discovery redirects are rejected.
 3. Choose **Keyless** or **API key**. Keyless ignores saved/environment custom keys. API key uses `CUSTOM_OPENAI_API_KEY`; a real environment value overrides a saved value, and the editor identifies environment ownership.
 4. Optionally enter model IDs, separated by commas or whitespace, for servers without working model discovery.
-5. Click **Connect**, then select Strong, Cheap, and Vision models.
+5. Click **Connect**, then choose a model that reads images.
 
 A key is bound to the canonical endpoint URL and authentication mode. Changing the URL requires a new effective key or explicit consent to reuse it; it is never silently forwarded. Clearing authentication selects Keyless. Use this editor—not generic key management—to change custom credentials.
 
@@ -32,7 +32,7 @@ Reasoning support declares a capability; it does not enable execution. The norma
 
 ## Images
 
-All custom models are Vision-selectable; reported image-capable models appear first. Choose a backend that actually understands images.
+The app runs on one model, and it has to read images. All custom models can be selected, because an endpoint may not say; reported image-capable models appear first. Choose a backend that actually understands images.
 
 Every custom-engine image-bearing request attempts delivery even when discovery omitted image support. This includes file reads, PDF pages, and visual previews. A request-local model allowance lets Pi encode images without changing the catalog's capability claims. Text-only servers may reject them; errors surface without silent text-only fallback.
 

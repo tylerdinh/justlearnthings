@@ -10,7 +10,7 @@ const OPTIONS = [
 ] as const;
 
 export function cacheRetentionLabel(value: CacheRetention | undefined): string {
-	return `Cache: ${OPTIONS.find((option) => option.value === value)!.compact}`;
+	return OPTIONS.find((option) => option.value === value)!.compact;
 }
 
 export function CacheRetentionMenu({ value, onPick }: {

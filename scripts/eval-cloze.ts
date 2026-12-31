@@ -6,7 +6,7 @@
  *   npm run eval:cloze -- --notes <path>        up to 30 sentences from your own .md or .txt notes
  *   npm run eval:cloze -- [--notes <path>] --list    only print the sentences; calls no model
  *
- * Uses the Main model from the app's settings; LH_DATA_DIR and LH_AUTH_FILE say whose. Nothing is saved.
+ * Uses the model from the app's settings; LH_DATA_DIR and LH_AUTH_FILE say whose. Nothing is saved.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -15,7 +15,7 @@ import { ROOT } from "../config.ts";
 import { CLOZE_RULES, writeCards, type WrittenCard } from "../src/agent/flashcards/writer.ts";
 import { piEngineForSpec, type PiEngine } from "../src/agent/models.ts";
 import { runSubmitAgent } from "../src/agent/subagents/submit-agent.ts";
-import { resolveRoleSpec } from "../src/core/settings-resolution.ts";
+import { resolveModel } from "../src/core/settings-resolution.ts";
 import "../src/server/keys.ts"; // Loads saved keys and the custom endpoint, as the server does.
 import { stores } from "../src/server/stores.ts";
 
@@ -83,8 +83,8 @@ if (args.includes("--list")) {
 	process.exit(0);
 }
 
-const spec = resolveRoleSpec("teacher", stores.settingsStore.readSettings());
-if (!spec) fail("Set a Main model in the app's Settings → Models first, or point LH_DATA_DIR at the app's data folder.");
+const spec = resolveModel(stores.settingsStore.readSettings());
+if (!spec) fail("Choose a model in the app's Settings → Models first, or point LH_DATA_DIR at the app's data folder.");
 const engine = piEngineForSpec(spec, true);
 const areas = [...new Set(sentences.map((s) => s.area))];
 const results = await Promise.all(areas.map(async (area) => {

@@ -6,11 +6,10 @@ import {
 import { ankiFields, ankiTags } from "../core/anki-text.ts";
 import { accumulateJobUsage, piUsageToStep } from "../core/contracts/jobs.ts";
 import type { GraphSnapshot } from "../core/contracts.ts";
-import { resolveRoleSpec } from "../core/settings-resolution.ts";
-import { piEngineForSpec } from "../agent/models.ts";
 import { writeCards, type CardWriterInput, type WrittenCard } from "../agent/flashcards/writer.ts";
 import { deleteDeckRecord, listDeckRecords, newCardId, newDeckId, readDeck, writeDeck } from "../store/flashcards.ts";
 import { ankiPackage } from "./anki-package.ts";
+import { appEngine } from "./engine.ts";
 import { fieldsView } from "./fields.ts";
 import { graphView } from "./graph.ts";
 import { jobCost } from "./pricing.ts";
@@ -23,11 +22,7 @@ type WriteOptions = CardWriterInput & { signal: AbortSignal; onStep: NonNullable
 /** Replaced in tests, which have no model. */
 export const flashcardDeps = {
 	graph: (): Pick<GraphSnapshot, "propositions" | "nodeSessions" | "sessions" | "fileSources" | "walkthroughs"> => graphView(),
-	write: async (opts: WriteOptions): Promise<WrittenCard[]> => {
-		const spec = resolveRoleSpec("teacher", stores.settingsStore.readSettings());
-		if (!spec) throw new Error("Set a Main model in Settings → Models.");
-		return writeCards({ ...opts, engine: piEngineForSpec(spec, true) });
-	},
+	write: async (opts: WriteOptions): Promise<WrittenCard[]> => writeCards({ ...opts, engine: appEngine() }),
 };
 
 // globalThis: Next dev gives each route its own module copy.
