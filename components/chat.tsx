@@ -1129,6 +1129,7 @@ export function Chat({
 	// The spacer inside the scroller renders the tail the dock (outside it) reports.
 	// 208 ≈ gradient(96) + composer(~112), a pre-hydration guess replaced before paint.
 	const [dockReserve, setDockReserve] = useState(208);
+	const [questionFollows, setQuestionFollows] = useState(false);
 	const statsRequest = useRef<AbortController | null>(null);
 	const syncTurns = useCallback(async () => {
 		statsRequest.current?.abort();
@@ -1677,7 +1678,7 @@ export function Chat({
 						</div>
 
 						{/* Keeps at-rest transcript content scrolling clear of the overlay. */}
-						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />
+						<div aria-hidden data-testid="dock-spacer" style={{ height: questionFollows ? 0 : dockReserve }} />
 				</ConversationContent>
 				{/* An overlay sibling of the scroller (the use-stick-to-bottom pattern). */}
 				<DockOverlay
@@ -1704,6 +1705,7 @@ export function Chat({
 					phase={phases.at(-1) ?? "probe"}
 					onReserve={setDockReserve}
 					onLivePage={!paged || selectedPart === livePart}
+					onFollows={setQuestionFollows}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={
@@ -1911,20 +1913,22 @@ export function shouldStampGeometryMute(nextH: number, prevH: number, pending: b
 const QUESTION_GAP = 24;
 
 /**
- * How far to raise the dock from the bottom so a waiting question follows the text. Zero once the page scrolls,
- * where the question has to stay in reach.
+ * How far to raise the dock from the bottom so a waiting question follows the text. Null when the two don't fit
+ * on screen together: the page scrolls, and the question has to stay in reach at the bottom.
  */
-function useDockLift(follow: boolean, scrollRef: { current: HTMLElement | null }, blockRef: { current: HTMLElement | null }): number {
-	const [lift, setLift] = useState(0);
+function useDockLift(follow: boolean, scrollRef: { current: HTMLElement | null }, blockRef: { current: HTMLElement | null }): number | null {
+	const [lift, setLift] = useState<number | null>(null);
 	const observer = useRef<ResizeObserver | null>(null);
 	const observed = useRef<Element | null>(null);
 	const measure = useEffectEvent(() => {
 		const scroller = scrollRef.current;
 		const block = blockRef.current;
 		const text = scroller?.querySelector("[data-session-find-root]")?.lastElementChild;
-		if (!follow || !scroller || !block || !text || scroller.scrollHeight > scroller.clientHeight + 1) { setLift(0); return; }
-		const end = text.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
-		setLift(Math.max(0, Math.round(scroller.clientHeight - end - QUESTION_GAP - block.getBoundingClientRect().height)));
+		if (!follow || !scroller || !block || !text) { setLift(null); return; }
+		// From the top of the content, so scrolling doesn't change it.
+		const end = text.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop;
+		const room = Math.round(scroller.clientHeight - end - QUESTION_GAP - block.getBoundingClientRect().height);
+		setLift(room >= 0 ? room : null);
 	});
 	// Every render: new text, a turned page or a new question all arrive as one. Resizes in between (an image
 	// loading, the answer field growing) come from the observer.
@@ -1985,6 +1989,7 @@ export function DockOverlay({
 	setupCta,
 	queuedSteers,
 	onLivePage,
+	onFollows,
 }: {
 	pending: ReturnType<typeof pendingQuestionOf>;
 	onPrepareBuiltin: PrepareBuiltinSubmission;
@@ -2021,6 +2026,8 @@ export function DockOverlay({
 	queuedSteers: QueuedSteerLine[];
 	/** The page on screen is the one the question belongs to. */
 	onLivePage: boolean;
+	/** Whether the question follows the text, so the transcript needs no room for the dock. */
+	onFollows: (follows: boolean) => void;
 	setupCta?: React.ReactNode;
 }) {
 	const controller = useInteractionLayers();
@@ -2312,11 +2319,13 @@ export function DockOverlay({
 	});
 
 	const lift = useDockLift(ownsDock && onLivePage, scrollRef, blockRef);
+	const follows = lift !== null;
+	useIsoLayoutEffect(() => onFollows(follows), [follows, onFollows]);
 
 	return (
-		<div className="pointer-events-none absolute inset-x-0" style={{ right: sbInset, bottom: lift }}>
+		<div className="pointer-events-none absolute inset-x-0" style={{ right: sbInset, bottom: lift ?? 0 }}>
 			{/* Fades text that scrolls under the dock; nothing does when it follows the text. */}
-			<div className={cn("h-24 bg-gradient-to-t from-background via-background/85 to-transparent", lift > 0 && "invisible")} />
+			<div className={cn("h-24 bg-gradient-to-t from-background via-background/85 to-transparent", follows && "invisible")} />
 			<div ref={blockRef} className="relative bg-background pb-5">
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">

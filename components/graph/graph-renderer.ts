@@ -167,14 +167,18 @@ export class GraphRenderer {
 	fit(animated = true) {
 		const b = this.bounds(this.nodes.filter((n) => n.kind === "claim"));
 		if (!b || this.w === 0) return;
-		// Room on screen for the names, which don't scale; they sit right of their points.
-		const [side, ends] = this.opts.preview ? [36, 36] : [140, 90];
-		const k = Math.min(3, Math.max(0.02, Math.min(Math.max(60, this.w - side * 2) / b.w, Math.max(60, this.h - ends * 2) / b.h)));
+		const k = Math.min(3, Math.max(0.02, this.roomFor(b)));
 		this.fitK = k;
 		this.zoomer?.scaleExtent([k * 0.4, k * 10]);
 		// Leave room above the top cluster for its name.
 		this.flyTo(b.cx + (this.opts.preview ? 0 : 40) / k, b.cy - 16 / k, k, animated);
 		if (!animated) this.userMoved = false;
+	}
+
+	/** The closest zoom that shows all of `b` with room for the names, which don't scale. */
+	private roomFor(b: { w: number; h: number }): number {
+		const [side, ends] = this.opts.preview ? [36, 36] : [140, 90];
+		return Math.min(Math.max(60, this.w - side * 2) / b.w, Math.max(60, this.h - ends * 2) / b.h);
 	}
 
 	flyToGroup(path: string[]) {
@@ -193,7 +197,11 @@ export class GraphRenderer {
 		if (!n) return;
 		this.userMoved = true;
 		const claimLevelK = this.fitK * ((LEVEL_STEPS[this.maxDepth - 1] ?? 1.6) + 0.2);
-		this.flyTo(n.x ?? 0, n.y ?? 0, Math.max(this.tf.k, claimLevelK), true);
+		// Never so close that the claims it follows from or leads to leave the screen.
+		const near = new Set((this.model?.args ?? []).filter((a) => a.conclusion === id || a.premises.includes(id)).flatMap((a) => [a.conclusion, ...a.premises]));
+		const b = near.size > 0 ? this.bounds([...near].map((c) => this.nodeById.get(c)).filter((c) => c !== undefined)) : null;
+		if (!b) { this.flyTo(n.x ?? 0, n.y ?? 0, Math.max(this.tf.k, claimLevelK), true); return; }
+		this.flyTo(b.cx, b.cy, Math.min(Math.max(this.tf.k, claimLevelK), this.roomFor(b)), true);
 	}
 
 	destroy() {
