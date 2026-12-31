@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { button } from "@/components/flow/styles";
+import { HostDialog } from "@/components/host-dialog";
 import { MathInline, MathText } from "@/components/practice/math-text";
 import type { DeckRecord, Flashcard } from "@/src/core";
 import { ClozeText } from "./card-view";
@@ -20,20 +21,12 @@ function Face({ card, back }: { card: Flashcard; back: boolean }) {
 
 // Keep the editor mounted so unfinished edits and the scroll position survive practice.
 export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () => void }) {
-	const dialog = useRef<HTMLDialogElement>(null);
 	const flip = useRef<HTMLButtonElement>(null);
 	const [cards, setCards] = useState(deck.cards);
 	const [index, setIndex] = useState(0);
 	const [back, setBack] = useState(false);
 	const card = cards[index]!;
 	const last = index === cards.length - 1;
-
-	useEffect(() => {
-		const el = dialog.current!;
-		el.showModal();
-		flip.current?.focus();
-		return () => el.close();
-	}, []);
 
 	function go(to: number) {
 		if (to < 0 || to >= cards.length) return;
@@ -52,15 +45,28 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 		go(0);
 	}
 
+	function onKeyDown(e: KeyboardEvent<HTMLElement>) {
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		if (e.key === "ArrowLeft") go(index - 1);
+		else if (e.key === "ArrowRight") go(index + 1);
+		// A focused button already answers Space itself.
+		else if (e.key === " " && !(e.target as HTMLElement).closest("button")) setBack(!back);
+		else return;
+		e.preventDefault();
+	}
+
 	return (
-		<dialog ref={dialog} aria-label={`Practice ${deck.title}`} onCancel={onExit}
-			className="m-auto w-full max-w-3xl rounded-xl border border-border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/60 sm:p-8"
-			onKeyDown={(e) => {
-				if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-				if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-				e.preventDefault();
-				go(index + (e.key === "ArrowLeft" ? -1 : 1));
-			}}>
+		<HostDialog open aria-label={`Practice ${deck.title}`} initialFocusRef={flip}
+			onClose={(reason) => {
+				// A stray click outside would lose the place and the shuffled order.
+				if (reason === "backdrop") { flip.current?.focus(); return "blocked"; }
+				onExit();
+				return "closed";
+			}}
+			backdropProps={{ className: "fixed inset-0 flex items-center justify-center bg-black/60 p-4" }}
+			// Focusable, so the keys still work after a click on the window's own background.
+			frame={<div tabIndex={-1} onKeyDown={onKeyDown}
+				className="max-h-full w-full max-w-3xl overflow-y-auto rounded-xl border border-border bg-background p-5 text-foreground shadow-xl outline-none sm:p-8" />}>
 			<div className="mb-6 flex items-center justify-between gap-4 font-ui">
 				<h2 className="truncate text-lg font-medium">{deck.title}</h2>
 				<button type="button" className={button.quiet} onClick={onExit}>Back to deck</button>
@@ -83,6 +89,6 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 				<button type="button" className={button.quiet} disabled={!index} onClick={() => go(index - 1)}>← Previous</button>
 				<button type="button" className={button.primary} onClick={() => go(last ? 0 : index + 1)}>{last ? "Restart" : "Next →"}</button>
 			</div>
-		</dialog>
+		</HostDialog>
 	);
 }

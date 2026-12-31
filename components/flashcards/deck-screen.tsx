@@ -65,7 +65,7 @@ export function DeckScreen({ id, initial }: { id: string; initial?: DeckResponse
 		: deck && deck.cards.length > 0 ? (
 			<>
 				<a href={exportUrl(id)} download data-testid="deck-export" className={button.quiet}>Export to Anki</a>
-				<button type="button" className={button.primary} onClick={() => setPractice(deck)}>Practice this set</button>
+				<button type="button" className={button.primary} onClick={() => setPractice(deck)}>Practice this deck</button>
 			</>
 		) : null;
 
