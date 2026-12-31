@@ -3,7 +3,7 @@
 The rules for how Just Learn Things looks, reads and moves. Read this before adding or changing any interface.
 
 - If a change needs something this file doesn't allow, ask the maintainer first, then update this file in the same PR.
-- The linter checks [some of these rules](#shared-parts). The shared parts aren't all built yet, so follow these values in anything you add or change, and leave untouched screens alone.
+- The linter checks [some of these rules](#shared-parts). Screens are being rebuilt one at a time, so follow these values in anything you add or change, and leave untouched screens alone.
 - The evidence behind the learning rules is in [visual patterns for learning](research/2026-12-30-visual-patterns-for-learning.md).
 
 ## Principle
@@ -83,7 +83,7 @@ Dark only. Ink is the only accent.
 - **Corners:** 3px (`rounded-sm`) for buttons and fields, 4px (`rounded-md`) for cards, 6px (`rounded-lg`) for windows and menus.
 - **Depth:** no shadows or gradients. Use the card color and a line.
 - **Layout:** one column for lessons, forms and results.
-- **Buttons:** one main button on a screen, and it stays enabled.
+- **Buttons:** one main button on a screen, and it stays enabled. Buttons are 32px high, or 28px in tight places such as toolbars.
 
 ## Learning screens
 
@@ -107,6 +107,17 @@ Videos, walkthroughs and demonstrations are teaching material, so the time limit
 
 ## Shared parts
 
-Each of these exists once, and screens use it instead of copying its styles: button, field, option row, page header, card, result row, dialog.
+Each of these exists once. Use it instead of copying its styles.
+
+| Part | Where | Notes |
+|---|---|---|
+| Button | `components/ui/button.tsx` | main, quiet, plain, link or danger. `asChild` for links |
+| Card | `components/ui/card.tsx` | |
+| Form page, field, choices, number | `components/flow/form-parts.tsx` | `useMissing` says what's missing when the start button is pressed |
+| Option row | `OptionsRow`, same file | Pass only what differs from the usual |
+| Page header | `components/flow/page-bar.tsx` | Leave the title out when the page shows it as its heading |
+| Dialog | `components/host-dialog.tsx` | |
+
+A result row comes with the rebuilt results screen.
 
 The linter rejects new one-off text sizes, faint text, other corners, shadows and `·` separators in components. [Development](development.md) explains how violations from before the rules are tracked.

@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { StatsBar } from "@/components/stats-bar";
 import { PageBar } from "@/components/flow/page-bar";
 import { ProgressScreen, StepList, spanMs, useNow, type FlowStep } from "@/components/flow/step-list";
-import { button } from "@/components/flow/styles";
 import { costLabel, shortModel } from "@/components/flow/facts";
 import { buildGraphModel } from "@/components/graph/graph-model";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
@@ -74,9 +74,9 @@ function EndCard({ r, replay, onPractice, onDiscuss }: { r: WalkthroughRecord; r
 				</p>
 			)}
 			<div className="flex flex-wrap justify-center gap-2">
-				<button type="button" data-testid="walkthrough-practice" onClick={onPractice} className={button.primary}>Practice this</button>
-				<button type="button" data-testid="walkthrough-discuss" onClick={onDiscuss} className={button.quiet}>Discuss in a lesson</button>
-				<button type="button" onClick={replay} className={button.quiet}>Replay</button>
+				<Button variant="main" type="button" data-testid="walkthrough-practice" onClick={onPractice}>Practice this</Button>
+				<Button variant="quiet" type="button" data-testid="walkthrough-discuss" onClick={onDiscuss}>Discuss in a lesson</Button>
+				<Button variant="quiet" type="button" onClick={replay}>Replay</Button>
 			</div>
 		</div>
 	);
@@ -111,7 +111,7 @@ export function WalkthroughScreen({ id, initial }: { id: string; initial?: Walkt
 		void lesson.start(`I just watched a walkthrough, "${r.title}".${score} Help me check that I understand it.`, claims);
 	};
 
-	const actions = r?.status === "failed" ? <button type="button" className={button.primary} onClick={() => void retry()} disabled={retrying}>Try again</button> : null;
+	const actions = r?.status === "failed" ? <Button variant="main" type="button" onClick={() => void retry()} disabled={retrying}>Try again</Button> : null;
 	const model = shortModel(r?.models?.write);
 	const cost = costLabel(data?.cost ?? null);
 

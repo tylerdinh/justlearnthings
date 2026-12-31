@@ -8,7 +8,7 @@ import { useModelSetup } from "@/components/setup-cta";
 import { WalkthroughSetupNote, useRuntimeStatus } from "@/components/runtime-status";
 import { PageBar } from "@/components/flow/page-bar";
 import { ChipField, NOTES_ACCEPT } from "@/components/flow/chip-field";
-import { Field, FormPage, OptionsRow, Segmented, StartAction } from "@/components/flow/form-parts";
+import { Field, FormPage, OptionsRow, Segmented, StartAction, useMissing } from "@/components/flow/form-parts";
 import { inputBox } from "@/components/flow/styles";
 import { buildGraphModel } from "@/components/graph/graph-model";
 import { useGraphSnapshot } from "@/components/graph/use-graph-snapshot";
@@ -77,10 +77,10 @@ export function WalkthroughCreate() {
 		sources: c.sources.filter((f) => `file:${f.id}` !== key),
 	}));
 
-	const missing = config.topics.length === 0 && config.sources.length === 0 ? "Add a topic or notes" : null;
+	const { form, stopped, errorFor } = useMissing(config.topics.length === 0 && config.sources.length === 0 ? { field: "topics", message: "Add a topic or notes" } : null);
 
 	const go = async () => {
-		if (missing || busy) return;
+		if (busy || stopped()) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
 		setBusy(true);
 		setError(null);
@@ -95,9 +95,9 @@ export function WalkthroughCreate() {
 
 	return (
 		<div className="flex h-dvh flex-col">
-			<PageBar section={{ label: "Walkthroughs" }} title="New walkthrough" />
-			<FormPage title="New walkthrough" testid="walkthrough-create" onSubmit={() => void go()}>
-				<Field label="Topics and notes">
+			<PageBar section={{ label: "Walkthroughs" }} />
+			<FormPage ref={form} title="New walkthrough" testid="walkthrough-create" onSubmit={() => void go()}>
+				<Field label="Topics and notes" name="topics" error={errorFor("topics")}>
 					<ChipField<TopicSuggestion, PracticeFile>
 						label="Topics and notes"
 						testid="walkthrough-topic-field"
@@ -123,7 +123,7 @@ export function WalkthroughCreate() {
 					</div>
 				</Field>
 
-				<OptionsRow label="Options" summary={config.instructions.trim() ? "instructions" : "no instructions"} testid="walkthrough-options">
+				<OptionsRow label="Options" changed={[config.instructions.trim() && "instructions"]} testid="walkthrough-options">
 					<Field label="Instructions" id="walkthrough-instructions">
 						<textarea id="walkthrough-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
 							placeholder="Use a medical test as the running example"
@@ -134,7 +134,7 @@ export function WalkthroughCreate() {
 				<div className="flex flex-col gap-4">
 					<WalkthroughSetupNote status={runtime} />
 					{error && <p role="alert" className="font-ui text-sm text-error">{error}</p>}
-					<StartAction label="Make the walkthrough" testid="walkthrough-go" disabled={missing !== null} busy={busy} missing={missing} />
+					<StartAction label="Make the walkthrough" testid="walkthrough-go" busy={busy} />
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />

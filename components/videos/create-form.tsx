@@ -7,13 +7,13 @@ import { Toggle } from "@/components/settings/controls";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup } from "@/components/setup-cta";
 import { PageBar } from "@/components/flow/page-bar";
-import { Field, FormPage, OptionsRow, Segmented, StartAction, Stepper } from "@/components/flow/form-parts";
+import { Field, FieldError, FormPage, OptionsRow, Segmented, StartAction, Stepper, useMissing } from "@/components/flow/form-parts";
 import { ChipField, NOTES_ACCEPT, type Chip, type ChipSuggestion } from "@/components/flow/chip-field";
 import { useTopicSuggestions } from "@/components/practice/topic-suggestions";
 import { DEFAULT_FULL_MINUTES, FULL_MINUTES, hasVideoMaterial, type ChatListItem, type VideoFile, type VideoKind, type VideoSettings, type VideoSource } from "@/src/core";
 import { createButtonLabel } from "./video-view-model";
 import { takeVideoSeed } from "./video-seed";
-import { VideoSetupNote, useRuntimeStatus, videosBlocked } from "@/components/runtime-status";
+import { VideoSetupNote, toolsMessage, useRuntimeStatus, videosBlocked } from "@/components/runtime-status";
 import { createVideo, uploadVideoFile } from "./video-api";
 import { Tour } from "@/components/tour";
 import { useReferenceMaterialCheck } from "@/components/reference-material-check";
@@ -63,11 +63,12 @@ export function VideoCreate() {
 	const set = <K extends keyof VideoSettings>(k: K, v: VideoSettings[K]) => setS((c) => ({ ...c, [k]: v }));
 	const settings: VideoSettings = { ...s, minutes: s.kind === "short" ? 1 : s.minutes };
 	const hasMaterial = hasVideoMaterial(s);
-	const blocked = !hasMaterial || videosBlocked(runtime);
+	const { form, stopped, errorFor } = useMissing(!hasMaterial ? { field: "about", message: "Add what it's about" }
+		: videosBlocked(runtime) ? { field: "tools", message: toolsMessage(runtime, "videos") } : null);
 	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
 	const pickerRef = useRef<HTMLInputElement>(null);
 	const go = async () => {
-		if (blocked || busy) return;
+		if (busy || stopped()) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
 		checkMaterial(s.sources.some((x) => x.kind === "file"), "Make anyway", () => void make(), () => pickerRef.current?.click());
 	};
@@ -80,11 +81,11 @@ export function VideoCreate() {
 	const addSource = (source: VideoSource) => setS((c) => ({ ...c, sources: [...c.sources, source] }));
 	return (
 		<div className="flex h-dvh flex-col">
-			<PageBar section={{ label: "Videos" }} title="New" />
-			<FormPage title="New video" testid="video-create" onSubmit={() => void go()}>
+			<PageBar section={{ label: "Videos" }} />
+			<FormPage ref={form} title="New video" testid="video-create" onSubmit={() => void go()}>
 				<div><Segmented label="Full video or short" options={KINDS} value={s.kind} onChange={(k) => set("kind", k)} /></div>
 
-				<Field label="What it's about">
+				<Field label="What it's about" name="about" error={errorFor("about")}>
 					<ChipField<VideoSource, VideoFile> label="What it's about" testid="video-about" placeholder="Add a lesson or claims, or type a concept"
 						chips={aboutChips(s)} onRemove={remove} suggestions={suggestions} onPick={addSource}
 						typed={{ meta: "Concept", add: (text) => set("concept", text) }} commaCommits={false}
@@ -98,7 +99,7 @@ export function VideoCreate() {
 					</Field>
 				)}
 
-				<OptionsRow label="Options" testid="video-options" summary={s.review ? "review the script first" : "no script review"}>
+				<OptionsRow label="Options" testid="video-options" changed={[!s.review && "no script review"]}>
 					<label className="flex cursor-pointer items-center gap-2.5 font-ui text-[13px] text-jlt-strong">
 						<Toggle label="Let me review the script before it renders" checked={s.review} onChange={(v) => set("review", v)} />
 						Let me review the script before it renders
@@ -106,9 +107,12 @@ export function VideoCreate() {
 				</OptionsRow>
 
 				<div className="flex flex-col gap-4">
-					<VideoSetupNote status={runtime} />
+					<div data-field="tools">
+						<VideoSetupNote status={runtime} />
+						<FieldError>{errorFor("tools")}</FieldError>
+					</div>
 					{error && <p role="alert" className="font-ui text-sm text-error">{error}</p>}
-					<StartAction label={createButtonLabel(s.review, s.kind)} testid="video-go" disabled={blocked} busy={busy} missing={hasMaterial ? null : "Add what it's about"} />
+					<StartAction label={createButtonLabel(s.review, s.kind)} testid="video-go" busy={busy} />
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />

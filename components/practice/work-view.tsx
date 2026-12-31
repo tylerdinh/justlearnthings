@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { button, inputBox, sectionLabel } from "@/components/flow/styles";
+import { Button } from "@/components/ui/button";
+import { inputBox, sectionLabel } from "@/components/flow/styles";
 import { choiceLetter, numericInputIssue, NUMERIC_UNITS, type InAppAnswer, type PracticeFile, type PracticeSet } from "@/src/core";
 import { PaperView } from "./paper-view";
 import { FileDrop, FileRow, WORK_ACCEPT } from "./file-drop";
@@ -17,7 +18,7 @@ export function WorkView({ set, mode, onMode, onChange }: { set: PracticeSet; mo
 }
 
 function ChangeMode({ onClick }: { onClick: () => void }) {
-	return <button type="button" data-testid="change-mode" onClick={onClick} className={button.link}>Change how you take it</button>;
+	return <Button variant="link" type="button" data-testid="change-mode" onClick={onClick}>Change how you take it</Button>;
 }
 
 function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange: (next: SetResponse) => void; onChangeMode: () => void }) {
@@ -39,8 +40,8 @@ function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange
 			<div className="min-w-0 flex-1 overflow-auto bg-jlt-sunk px-8 py-8">
 				<PaperView set={set} />
 				<div className="mx-auto mt-4 flex max-w-[44rem] items-center gap-2">
-					<a href={`/api/practice/${set.id}/pdf?download=1`} className={button.quiet}>Download PDF</a>
-					<a href={`/api/practice/${set.id}/tex`} className={button.quiet}>Download .tex</a>
+					<Button asChild variant="quiet"><a href={`/api/practice/${set.id}/pdf?download=1`}>Download PDF</a></Button>
+					<Button asChild variant="quiet"><a href={`/api/practice/${set.id}/tex`}>Download .tex</a></Button>
 					<span className="flex-1" />
 					{!set.error?.needsUpload && <ChangeMode onClick={onChangeMode} />}
 				</div>
@@ -52,7 +53,7 @@ function PaperWork({ set, onChange, onChangeMode }: { set: PracticeSet; onChange
 				<FileDrop accept={WORK_ACCEPT} paste testid="work-drop" onAdded={(f) => setFiles((list) => [...list, f])} label="Drop a PDF or photos, or paste them" />
 				{error && <p role="alert" className="font-ui text-[13px] text-error">{error}</p>}
 				<div className="mt-2">
-					<button type="button" data-testid="grade-work" className={button.primary} disabled={files.length === 0 || sending} onClick={() => void handIn()}>Grade my work</button>
+					<Button variant="main" type="button" data-testid="grade-work" disabled={files.length === 0 || sending} onClick={() => void handIn()}>Grade my work</Button>
 				</div>
 			</aside>
 		</div>
@@ -181,7 +182,7 @@ function AnswerForm({ set, onChange, onChangeMode }: { set: PracticeSet; onChang
 				{issues.size > 0 && <p className="mb-3 font-ui text-[13px] text-error">
 					Fix or clear the highlighted fields before submitting. Check {issues.size === 1 ? "question" : "questions"} {[...issues.keys()].join(", ")}.
 				</p>}
-				<button type="button" data-testid="grade-answers" className={button.primary} disabled={sending || answered === 0 || issues.size > 0} onClick={() => void submit()}>Grade my answers</button>
+				<Button variant="main" type="button" data-testid="grade-answers" disabled={sending || answered === 0 || issues.size > 0} onClick={() => void submit()}>Grade my answers</Button>
 			</div>
 		</div>
 	);

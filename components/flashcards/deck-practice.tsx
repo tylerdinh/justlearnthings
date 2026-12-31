@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { button } from "@/components/flow/styles";
+import { Button } from "@/components/ui/button";
 import { HostDialog } from "@/components/host-dialog";
 import { MathInline, MathText } from "@/components/practice/math-text";
 import type { DeckRecord, Flashcard } from "@/src/core";
@@ -69,11 +69,11 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 				className="max-h-full w-full max-w-3xl overflow-y-auto rounded-xl border border-border bg-background p-5 text-foreground shadow-xl outline-none sm:p-8" />}>
 			<div className="mb-6 flex items-center justify-between gap-4 font-ui">
 				<h2 className="truncate text-lg font-medium">{deck.title}</h2>
-				<button type="button" className={button.quiet} onClick={onExit}>Back to deck</button>
+				<Button variant="quiet" type="button" onClick={onExit}>Back to deck</Button>
 			</div>
 			<div className="flex items-center justify-between font-ui text-sm text-jlt-mute">
 				<span aria-live="polite">Card {index + 1} of {cards.length} · {back ? "Back" : "Front"}</span>
-				<button type="button" className={button.link} disabled={cards.length < 2} onClick={shuffle}>Shuffle</button>
+				<Button variant="link" type="button" disabled={cards.length < 2} onClick={shuffle}>Shuffle</Button>
 			</div>
 			<div className="mt-3 mb-5 h-1 overflow-hidden rounded-full bg-jlt-active">
 				<div className="h-full bg-foreground motion-safe:transition-[width]" style={{ width: `${100 * (index + 1) / cards.length}%` }} />
@@ -86,8 +86,8 @@ export function DeckPractice({ deck, onExit }: { deck: DeckRecord; onExit: () =>
 				<span className="mt-4 font-ui text-xs text-jlt-mute">Click or press Space to flip</span>
 			</button>
 			<div className="mt-6 flex justify-center gap-4">
-				<button type="button" className={button.quiet} disabled={!index} onClick={() => go(index - 1)}>← Previous</button>
-				<button type="button" className={button.primary} onClick={() => go(last ? 0 : index + 1)}>{last ? "Restart" : "Next →"}</button>
+				<Button variant="quiet" type="button" disabled={!index} onClick={() => go(index - 1)}>← Previous</Button>
+				<Button variant="main" type="button" onClick={() => go(last ? 0 : index + 1)}>{last ? "Restart" : "Next →"}</Button>
 			</div>
 		</HostDialog>
 	);

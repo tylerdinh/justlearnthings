@@ -77,7 +77,7 @@ function ModelCatalogRefreshRow() {
 			{state && CATALOG_REFRESH_MESSAGES[state]}
 		</span>
 	}>
-		<Button type="button" variant="outline" size="icon-sm" aria-label="Refresh model catalog" title="Refresh model catalog" aria-busy={pending}
+		<Button type="button" variant="quiet" size="icon" aria-label="Refresh model catalog" title="Refresh model catalog" aria-busy={pending}
 			disabled={pending} onClick={() => void refresh()}>
 			<RefreshCw aria-hidden="true" className={pending ? "animate-spin" : undefined} />
 		</Button>
@@ -866,7 +866,7 @@ export function AgentSection({
 				{promptListStatus !== "ready" && <div className="flex items-center gap-2">
 					{promptListStatus === "failed" ? <p role="alert" className="text-xs text-error">Couldn't load prompt segments.</p> :
 						<p role="status" className="text-xs text-muted-foreground">{prompts ? "Refreshing prompt segments…" : "Loading prompt segments…"}</p>}
-					<Button type="button" size="xs" variant="outline" onClick={() => void readPrompts()}>Retry</Button>
+					<Button type="button" size="small" variant="quiet" onClick={() => void readPrompts()}>Retry</Button>
 				</div>}
 				{prompts && (
 					<div className="flex flex-col gap-4">

@@ -285,7 +285,7 @@
       "count": 1
     },
     "ui/text-size": {
-      "count": 6
+      "count": 5
     }
   },
   "components/flashcards/create-form.tsx": {
@@ -309,7 +309,7 @@
   },
   "components/flashcards/deck-screen.tsx": {
     "ui/text-size": {
-      "count": 6
+      "count": 3
     }
   },
   "components/flashcards/sidebar-flashcards.tsx": {
@@ -320,25 +320,6 @@
       "count": 7
     }
   },
-  "components/flow/chip-field.tsx": {
-    "ui/faint-text": {
-      "count": 4
-    },
-    "ui/text-size": {
-      "count": 9
-    }
-  },
-  "components/flow/form-parts.tsx": {
-    "ui/corner": {
-      "count": 2
-    },
-    "ui/faint-text": {
-      "count": 3
-    },
-    "ui/text-size": {
-      "count": 8
-    }
-  },
   "components/flow/list-detail.tsx": {
     "ui/faint-text": {
       "count": 1
@@ -347,31 +328,12 @@
       "count": 3
     }
   },
-  "components/flow/page-bar.tsx": {
-    "ui/faint-text": {
-      "count": 1
-    },
-    "ui/text-size": {
-      "count": 1
-    }
-  },
   "components/flow/step-list.tsx": {
     "ui/faint-text": {
       "count": 2
     },
-    "ui/no-middle-dot": {
-      "count": 2
-    },
     "ui/text-size": {
-      "count": 8
-    }
-  },
-  "components/flow/styles.ts": {
-    "ui/faint-text": {
-      "count": 5
-    },
-    "ui/text-size": {
-      "count": 7
+      "count": 6
     }
   },
   "components/graph-context-card.tsx": {
@@ -550,16 +512,13 @@
   },
   "components/practice-dock.tsx": {
     "ui/corner": {
-      "count": 2
+      "count": 1
     },
     "ui/text-size": {
-      "count": 6
+      "count": 5
     }
   },
   "components/practice/create-form.tsx": {
-    "ui/no-middle-dot": {
-      "count": 1
-    },
     "ui/text-size": {
       "count": 4
     }
@@ -605,7 +564,7 @@
   },
   "components/practice/results-summary.tsx": {
     "ui/text-size": {
-      "count": 8
+      "count": 7
     }
   },
   "components/practice/results-view.tsx": {
@@ -646,7 +605,7 @@
       "count": 2
     },
     "ui/text-size": {
-      "count": 16
+      "count": 14
     }
   },
   "components/queued-steers.tsx": {
@@ -678,12 +637,7 @@
       "count": 2
     },
     "ui/text-size": {
-      "count": 5
-    }
-  },
-  "components/selection-toolbar.tsx": {
-    "ui/text-size": {
-      "count": 1
+      "count": 3
     }
   },
   "components/session-find.tsx": {
@@ -880,14 +834,6 @@
       "count": 1
     }
   },
-  "components/ui/button.tsx": {
-    "ui/no-shadow": {
-      "count": 1
-    },
-    "ui/text-size": {
-      "count": 2
-    }
-  },
   "components/ui/search-field.tsx": {
     "ui/faint-text": {
       "count": 4
@@ -988,7 +934,7 @@
       "count": 5
     },
     "ui/text-size": {
-      "count": 14
+      "count": 13
     }
   },
   "components/walkthroughs/walkthrough-screen.tsx": {

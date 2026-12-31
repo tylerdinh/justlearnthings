@@ -949,7 +949,7 @@ export function Chat({
 		if (!sourceMessageId) return null;
 		const hasHistory = sideThread.threads.some((thread) => thread.anchor.messageId === sourceMessageId && thread.messages.length > 0);
 		return <div className="mt-1 flex justify-end">
-			<Button type="button" variant="ghost" size="icon-xs" data-testid="side-conversation-button" data-side-segment-id={sourceMessageId}
+			<Button type="button" variant="plain" size="icon-small" data-testid="side-conversation-button" data-side-segment-id={sourceMessageId}
 				data-has-history={hasHistory} aria-label={hasHistory ? "Open side conversation" : "Ask a side question"}
 				title={hasHistory ? "Open side conversation" : "Ask a side question"}
 				className={hasHistory ? "border border-border/60 text-muted-foreground" : "text-muted-foreground/40 hover:text-muted-foreground"}
@@ -1667,7 +1667,7 @@ export function Chat({
 								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
 									<span>Something went wrong: {error.message}</span>
 									{retryable && (
-										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
+										<Button variant="quiet" size="small" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
 											Retry
 										</Button>
 									)}
@@ -2280,7 +2280,7 @@ export function DockOverlay({
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
 					{setupCta}
-					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-md border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
+					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-md border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="plain" onClick={onRetrySync}>Retry syncing</Button></div>}
 					{/* A line disappears when its card lands. */}
 					<QueuedSteersBody steers={queuedSteers} />
 					{/* Mounted while a teach-phase check waits; it claims dictation until

@@ -1,6 +1,6 @@
 # Shared interface parts and linter rules: plan
 
-Status: **approved** (2026-12-30). PR 1 is built; PR 2 is next. Follows the interface spec, tylerdinh/justlearnthings#69 (`docs/ui.md`).
+Status: **approved** (2026-12-30). Both PRs are built, not merged. Follows the interface spec, tylerdinh/justlearnthings#69 (`docs/ui.md`).
 
 The linter stops new drift, then the duplicate parts become one set that every screen already uses. Rebuilding the screens comes after this.
 
@@ -49,8 +49,8 @@ Nothing on screen changes.
 | **Button** | `components/ui/button.tsx` and `components/flow/styles.ts`, each imported by 19 files | One `Button`: main, quiet, plain, link and danger. Links that look like buttons use the same styles. The button strings in `flow/styles.ts` go |
 | **Form fields** | `components/flow/form-parts.tsx`: field, choice, switch, number | Same parts, on the new sizes and corners. Numbers use Inter |
 | **Option row** | Always shows a summary, set or not | Shows only what's been changed, separated by commas; otherwise just its label |
-| **Start button** | Disabled, with a hint beside it | Enabled. Pressed too early, it puts the message under the empty field and moves there. If tools are still downloading, it moves to that status instead |
-| **Page header** | Title in the top bar and on the page | Title on the page only, for the four "new" forms, a deck, and progress screens |
+| **Start button** | Disabled, with a hint beside it | Enabled. Pressed too early, it puts the message beside the field's label, where suggestions can't cover it, and moves there. If tools aren't ready, it says so at their status instead |
+| **Page header** | Title in the top bar and on the page | Title on the page only, for the four "new" forms and a deck. Progress screens keep theirs in the top bar, because their heading is the step, such as "Writing the cards" |
 | **Card** | Box styles written out in dozens of places | One `Card`. Flashcards and form notices use it first; other screens switch when they're rebuilt |
 
 The dialog already exists as `HostDialog`. The result row waits for the results screen, its only user.

@@ -163,7 +163,7 @@ export function SidebarToggle() {
 		>
 			<Hint label="Open sidebar" action="toggle-sidebar">
 			<Button
-				variant="ghost"
+				variant="plain"
 				size="icon"
 				aria-label="Open sidebar"
 				aria-hidden={open}
@@ -436,7 +436,7 @@ function SessionsSidebar() {
 				    after the traffic lights; in the browser those classes are inert. */}
 				<div className="lh-drag lh-lights-gutter flex h-[42px] shrink-0 items-center justify-end px-2">
 					<Hint label="Close sidebar" action="toggle-sidebar">
-						<Button variant="ghost" size="icon" aria-label="Close sidebar" onClick={toggle} className="lh-no-drag size-7">
+						<Button variant="plain" size="icon-small" aria-label="Close sidebar" onClick={toggle} className="lh-no-drag">
 							<PanelLeftCloseIcon className="size-4" />
 						</Button>
 					</Hint>

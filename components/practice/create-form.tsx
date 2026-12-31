@@ -6,14 +6,15 @@ import { StatsBar } from "@/components/stats-bar";
 import { Toggle } from "@/components/settings/controls";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup } from "@/components/setup-cta";
-import { PracticeSetupNote, practiceBlocked, useRuntimeStatus } from "@/components/runtime-status";
+import { PracticeSetupNote, practiceBlocked, toolsMessage, useRuntimeStatus } from "@/components/runtime-status";
 import { PageBar } from "@/components/flow/page-bar";
 import { ChipField, NOTES_ACCEPT } from "@/components/flow/chip-field";
-import { Field, FormPage, OptionsRow, StartAction, Stepper, Tile } from "@/components/flow/form-parts";
+import { Field, FieldError, FormPage, OptionsRow, StartAction, Stepper, Tile, useMissing, type Missing } from "@/components/flow/form-parts";
 import { inputBox } from "@/components/flow/styles";
 import {
 	PRACTICE_LIMITS, QUESTION_TYPES, QUESTION_TYPE_LABEL, defaultPracticeConfig,
 	type PracticeConfig, type PracticeFile, type PracticeTopic, type QuestionMix, type QuestionType,
+	type RuntimeStatus,
 } from "@/src/core";
 import { useTopicSuggestions, type TopicSuggestion } from "./topic-suggestions";
 import { FileDrop, FileRow } from "./file-drop";
@@ -22,10 +23,10 @@ import { createPractice, uploadPracticeFile } from "./practice-api";
 import { Tour } from "@/components/tour";
 import { useReferenceMaterialCheck } from "@/components/reference-material-check";
 
-function missingNote(config: Pick<PracticeConfig, "types" | "topics" | "scope">): string | null {
-	if (config.topics.length === 0 && config.scope.length === 0) return "Add a topic or notes";
-	if (config.types.length === 0) return "Pick a question type";
-	return null;
+function missingFrom(config: Pick<PracticeConfig, "types" | "topics" | "scope">, runtime: RuntimeStatus | null): Missing | null {
+	if (config.topics.length === 0 && config.scope.length === 0) return { field: "topics", message: "Add a topic or notes" };
+	if (config.types.length === 0) return { field: "types", message: "Pick a question type" };
+	return practiceBlocked(runtime) ? { field: "tools", message: toolsMessage(runtime, "practice") } : null;
 }
 
 const MAX_PROBLEMS = PRACTICE_LIMITS.problems[1];
@@ -54,14 +55,12 @@ async function uploadNotes(file: File): Promise<PracticeFile> {
 	return uploaded;
 }
 
-function optionsSummary(config: PracticeConfig): string {
-	return [
-		config.timeLimitMin ? `${config.timeLimitMin} min time limit` : "No time limit",
-		config.scopeOnly ? "only what the notes cover" : "notes and beyond",
-		config.style ? `past paper: ${config.style.name}` : "no past paper",
-		config.instructions.trim() ? "instructions" : "no instructions",
-	].join(" · ");
-}
+const changedOptions = (config: PracticeConfig) => [
+	config.timeLimitMin && `${config.timeLimitMin} min time limit`,
+	!config.scopeOnly && "notes and beyond",
+	config.style && `past paper: ${config.style.name}`,
+	config.instructions.trim() && "instructions",
+].map((o) => o || null);
 
 export function PracticeCreate() {
 	const router = useRouter();
@@ -104,12 +103,12 @@ export function PracticeCreate() {
 		const { mix: _dropped, ...rest } = c;
 		return rest;
 	});
-	const missing = missingNote(config);
+	const { form, stopped, errorFor } = useMissing(missingFrom(config, runtime));
 	const { check: checkMaterial, dialog: materialDialog } = useReferenceMaterialCheck();
 	const pickerRef = useRef<HTMLInputElement>(null);
 
 	const generate = async () => {
-		if (missing || busy || practiceBlocked(runtime)) return;
+		if (busy || stopped()) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
 		checkMaterial(config.scope.length > 0, "Make anyway", () => void make(), () => pickerRef.current?.click());
 	};
@@ -128,9 +127,9 @@ export function PracticeCreate() {
 
 	return (
 		<div className="flex h-dvh flex-col">
-			<PageBar section={{ label: "Practice" }} title="New practice set" />
-			<FormPage title="New practice set" testid="practice-create" onSubmit={() => void generate()}>
-				<Field label="Topics and notes">
+			<PageBar section={{ label: "Practice" }} />
+			<FormPage ref={form} title="New practice set" testid="practice-create" onSubmit={() => void generate()}>
+				<Field label="Topics and notes" name="topics" error={errorFor("topics")}>
 					<ChipField<TopicSuggestion, PracticeFile>
 						label="Topics and notes"
 						testid="topic-field"
@@ -148,7 +147,7 @@ export function PracticeCreate() {
 					/>
 				</Field>
 
-				<Field label="Question types">
+				<Field label="Question types" name="types" error={errorFor("types")}>
 					<div className="flex flex-wrap gap-2 [&_button[role=checkbox]]:whitespace-nowrap">
 						{QUESTION_TYPES.map((t) => {
 							const count = mix?.[t];
@@ -177,7 +176,7 @@ export function PracticeCreate() {
 							onChange={(v) => set("problems", v ?? config.problems)} />}
 				</Field>
 
-				<OptionsRow label="More options" summary={optionsSummary(config)} testid="practice-options">
+				<OptionsRow label="More options" changed={changedOptions(config)} testid="practice-options">
 					<Field label="Time limit">
 						<Stepper label="Time limit" testid="practice-minutes" value={config.timeLimitMin} allowEmpty emptyLabel="None" unit="minutes"
 							min={PRACTICE_LIMITS.minutes[0]} max={PRACTICE_LIMITS.minutes[1]} onChange={(v) => set("timeLimitMin", v)} />
@@ -199,9 +198,12 @@ export function PracticeCreate() {
 				</OptionsRow>
 
 				<div className="flex flex-col gap-4">
-					<PracticeSetupNote status={runtime} />
+					<div data-field="tools">
+						<PracticeSetupNote status={runtime} />
+						<FieldError>{errorFor("tools")}</FieldError>
+					</div>
 					{error && <p role="alert" className="font-ui text-sm text-error">{error}</p>}
-					<StartAction label="Make practice set" testid="practice-generate" disabled={missing !== null || practiceBlocked(runtime)} busy={busy} missing={missing} />
+					<StartAction label="Make practice set" testid="practice-generate" busy={busy} />
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />

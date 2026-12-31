@@ -7,7 +7,7 @@ import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup } from "@/components/setup-cta";
 import { PageBar } from "@/components/flow/page-bar";
 import { ChipField } from "@/components/flow/chip-field";
-import { Field, FormPage, OptionsRow, Segmented, StartAction } from "@/components/flow/form-parts";
+import { Field, FormPage, OptionsRow, Segmented, StartAction, useMissing } from "@/components/flow/form-parts";
 import { inputBox } from "@/components/flow/styles";
 import { CARD_TYPES, CARD_TYPES_LABEL, type CardTypes, type DeckConfig, type DeckOrigin } from "@/src/core";
 import { createDeck } from "./flashcard-api";
@@ -42,10 +42,10 @@ export function DeckCreate() {
 	}, []);
 
 	const set = <K extends keyof DeckConfig>(key: K, value: DeckConfig[K]) => { setError(null); setConfig((c) => ({ ...c, [key]: value })); };
-	const missing = config.origins.length === 0 ? "Add something from your graph" : null;
+	const { form, stopped, errorFor } = useMissing(config.origins.length === 0 ? { field: "origins", message: "Add something from your graph" } : null);
 
 	const go = async () => {
-		if (missing || busy) return;
+		if (busy || stopped()) return;
 		if (!configured || zeroKeys) { setSetupOpen(true); return; }
 		setBusy(true);
 		setError(null);
@@ -59,9 +59,9 @@ export function DeckCreate() {
 
 	return (
 		<div className="flex h-dvh flex-col">
-			<PageBar section={{ label: "Flashcards" }} title="New deck" />
-			<FormPage title="New deck" testid="deck-create" onSubmit={() => void go()}>
-				<Field label="From your knowledge graph">
+			<PageBar section={{ label: "Flashcards" }} />
+			<FormPage ref={form} title="New deck" testid="deck-create" onSubmit={() => void go()}>
+				<Field label="From your knowledge graph" name="origins" error={errorFor("origins")}>
 					<ChipField<DeckOrigin, never>
 						label="From your knowledge graph"
 						testid="deck-origin-field"
@@ -81,7 +81,7 @@ export function DeckCreate() {
 					</div>
 				</Field>
 
-				<OptionsRow label="Options" summary={config.instructions.trim() ? "instructions" : "no instructions"} testid="deck-options">
+				<OptionsRow label="Options" changed={[config.instructions.trim() && "instructions"]} testid="deck-options">
 					<Field label="Instructions" id="deck-instructions">
 						<textarea id="deck-instructions" value={config.instructions} onChange={(e) => set("instructions", e.target.value)} rows={2}
 							placeholder="Ask for the conditions of each theorem"
@@ -91,7 +91,7 @@ export function DeckCreate() {
 
 				<div className="flex flex-col gap-4">
 					{error && <p role="alert" className="font-ui text-sm text-error">{error}</p>}
-					<StartAction label="Make the deck" testid="deck-go" disabled={missing !== null} busy={busy} missing={missing} />
+					<StartAction label="Make the deck" testid="deck-go" busy={busy} />
 				</div>
 			</FormPage>
 			<StatsBar turns={[]} />

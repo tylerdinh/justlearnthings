@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
 import { choiceLetter, pauseKey, plainProse, type RuntimeStatus, type Walkthrough } from "@/src/core";
+import { Button } from "@/components/ui/button";
 import { MathInline } from "@/components/practice/math-text";
-import { button } from "@/components/flow/styles";
 import { setupShown, useRequestFeature, useRuntimeStatus } from "@/components/runtime-status";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import type { Engine } from "./player/engine";
@@ -147,9 +147,9 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 					<div ref={boardRef} className="board" aria-live="off" />
 					{!started && (
 						<div className="wt-overlay">
-							<button type="button" data-testid="walkthrough-start" onClick={start} disabled={!player} className={`${button.primary} h-10 px-5 text-[15px]`}>
+							<Button variant="main" type="button" data-testid="walkthrough-start" onClick={start} disabled={!player}>
 								<PlayIcon className="size-4" />{player ? "Play the walkthrough" : failed ? "The player couldn't load" : "Loading…"}
-							</button>
+							</Button>
 							<small className="max-w-[34ch] text-center font-ui text-[12px] text-jlt-mute">Turn your sound on. Captions run underneath.</small>
 						</div>
 					)}
@@ -179,7 +179,7 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 								<MathInline text={plainProse(pause.explain)} />
 							</p>
 						)}
-						<button type="button" data-testid="walkthrough-continue" className={`${button.primary} mt-auto self-end`} disabled={picked === undefined} onClick={() => player?.continue()}>Continue</button>
+						<Button variant="main" type="button" data-testid="walkthrough-continue" className="mt-auto self-end" disabled={picked === undefined} onClick={() => player?.continue()}>Continue</Button>
 					</aside>
 				)}
 			</div>
@@ -200,9 +200,9 @@ export function WalkthroughPlayer({ id, walkthrough, answers: savedAnswers, onAn
 						{RATES.map((r) => <option key={r} value={r}>{`${r}×`}</option>)}
 					</select>
 				</label>
-				<button type="button" aria-pressed={snap?.voiceOn ?? true} onClick={() => { player?.setVoice(!player.voiceOn); refresh(); }} disabled={!player} className={button.quiet}>
+				<Button variant="quiet" type="button" aria-pressed={snap?.voiceOn ?? true} onClick={() => { player?.setVoice(!player.voiceOn); refresh(); }} disabled={!player}>
 					{snap?.voiceOn === false ? "Narration off" : "Narration on"}
-				</button>
+				</Button>
 			</div>
 
 			<nav aria-label="Chapters">

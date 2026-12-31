@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { LEGEND_HEX, VIDEO_APPROACHES, formatClock, isApproach, segmentWords, type ScenePart, type VideoRecord } from "@/src/core";
+import { Button } from "@/components/ui/button";
 import { Tex } from "@/components/graph/claim-panel";
 import { DetailLabel, ListDetail, ListItem, ListSection, ListText } from "@/components/flow/list-detail";
-import { button, inputBox } from "@/components/flow/styles";
+import { inputBox } from "@/components/flow/styles";
 import { reviewLength, segmentTags } from "./video-view-model";
 import { videoActions, type VideoAct } from "./video-api";
 
@@ -107,7 +108,7 @@ export function ScriptReview({ video, act, busy, error }: { video: VideoRecord; 
 				<input value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="Ask for changes" placeholder={'Ask for changes, like "slower in scene 4" or "use a hiker, not a hillside"'}
 					onKeyDown={(e) => { if (e.key === "Enter" && feedback.trim() && !busy) revise(); }}
 					className={`${inputBox} h-8 min-w-0 flex-1`} />
-				<button type="button" disabled={!feedback.trim() || busy} onClick={revise} className={button.quiet}>Rewrite</button>
+				<Button variant="quiet" type="button" disabled={!feedback.trim() || busy} onClick={revise}>Rewrite</Button>
 			</div>
 			{error && <p role="alert" className="mt-2 font-ui text-xs text-error">{error}</p>}
 		</ListDetail>
